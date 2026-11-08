@@ -6,7 +6,7 @@ import time
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 from app import config
-from app.github_client import get_installation_token, get_pr_diff, post_pr_comment
+from app.github_client import get_installation_token, get_pr_diff, new_http_client, post_pr_comment
 from app.github_events import REVIEW_ACTIONS, PullRequestEvent, parse_pull_request_event
 from app.llm import get_llm_client
 from app.review import format_review_comment, review_diff
@@ -60,36 +60,42 @@ async def run_review(pr_event: PullRequestEvent) -> None:
     """PR'ı uçtan uca inceler: token → kapsam kontrolü → diff → LLM → yorum."""
     try:
         started = time.perf_counter()
+        repo, number = pr_event.repo_full_name, pr_event.pr_number
 
-        # 5. App olarak token al
-        token = await get_installation_token(pr_event.installation_id)
+        # Bir inceleme boyunca tek HTTP istemcisi (bağlantı havuzu) kullanılır
+        async with new_http_client() as http:
+            # 5. App olarak token al
+            token = await get_installation_token(http, pr_event.installation_id)
 
-        # 6. Kapsam kontrolü: çok büyük PR'ları incelemeden geç, nedenini PR'a yaz
-        if pr_event.changed_lines > MAX_CHANGED_LINES:
-            url = await post_pr_comment(
-                token,
-                pr_event.repo_full_name,
-                pr_event.pr_number,
-                f"⚠️ Bu PR {pr_event.changed_lines} satır değişiklik içeriyor. "
-                f"Asistan en fazla {MAX_CHANGED_LINES} satırlık PR'ları inceler; inceleme atlandı.",
-            )
-            logger.info("PR çok büyük, inceleme atlandı: %s", url)
-            return
+            # 6. Kapsam kontrolü: çok büyük PR'ları incelemeden geç, nedenini PR'a yaz
+            if pr_event.changed_lines > MAX_CHANGED_LINES:
+                url = await post_pr_comment(
+                    http,
+                    token,
+                    repo,
+                    number,
+                    f"⚠️ Bu PR {pr_event.changed_lines} satır değişiklik içeriyor. "
+                    f"Asistan en fazla {MAX_CHANGED_LINES} satırlık PR'ları inceler; inceleme atlandı.",
+                )
+                logger.info("PR çok büyük, inceleme atlandı: %s", url)
+                return
 
-        # 7. PR'ın diff'ini çek
-        diff = await get_pr_diff(token, pr_event.repo_full_name, pr_event.pr_number)
-        logger.info("Diff alındı: %d dosya, %d karakter", diff.count("diff --git "), len(diff))
+            # 7. PR'ın diff'ini çek. Dosya sayısı sadece satır başındaki başlıklardan sayılır;
+            # "diff --git" metni kodun içinde de geçebilir (örn. bu projenin kendi kodu).
+            diff = await get_pr_diff(http, token, repo, number)
+            file_count = sum(1 for line in diff.splitlines() if line.startswith("diff --git "))
+            logger.info("Diff alındı: %d dosya, %d karakter", file_count, len(diff))
 
-        # 8. LLM ile incele
-        llm = get_llm_client()
-        result = await review_diff(diff, llm)
-        duration = time.perf_counter() - started
-        logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings), duration, llm.name)
+            # 8. LLM ile incele
+            llm = get_llm_client()
+            result = await review_diff(diff, llm)
+            duration = time.perf_counter() - started
+            logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings), duration, llm.name)
 
-        # 9. Sonucu PR'a yorum olarak yaz
-        comment = format_review_comment(result, pr_event.repo_full_name, pr_event.head_sha, llm.name, duration)
-        url = await post_pr_comment(token, pr_event.repo_full_name, pr_event.pr_number, comment)
-        logger.info("Yorum yazıldı: %s", url)
+            # 9. Sonucu PR'a yorum olarak yaz
+            comment = format_review_comment(result, repo, pr_event.head_sha, llm.name, duration)
+            url = await post_pr_comment(http, token, repo, number, comment)
+            logger.info("Yorum yazıldı: %s", url)
 
     except Exception:
         # Arka plan görevindeki hatalar GitHub'a dönmez; en azından terminalde görelim

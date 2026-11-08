@@ -1,4 +1,12 @@
-"""GitHub API ile konuşan fonksiyonlar: kimlik doğrulama ve PR verisi."""
+"""GitHub API ile konuşan fonksiyonlar: kimlik doğrulama ve PR verisi.
+
+Fonksiyonlar dışarıdan bir `httpx.AsyncClient` alır. Böylece bir inceleme boyunca
+(token → diff → yorum) tek bir bağlantı havuzu kullanılır, her istekte yeni
+TCP/TLS bağlantısı açılmaz. Kullanım:
+
+    async with new_http_client() as http:
+        token = await get_installation_token(http, installation_id)
+"""
 
 import time
 
@@ -8,6 +16,15 @@ import jwt
 from app import config
 
 GITHUB_API = "https://api.github.com"
+
+
+def new_http_client() -> httpx.AsyncClient:
+    """GitHub API için ayarlanmış bir HTTP istemcisi oluşturur."""
+    return httpx.AsyncClient(
+        base_url=GITHUB_API,
+        headers={"X-GitHub-Api-Version": "2022-11-28"},
+        timeout=30.0,  # Büyük diff'ler için varsayılan 5 sn kısa kalabilir
+    )
 
 
 def create_app_jwt() -> str:
@@ -25,51 +42,47 @@ def create_app_jwt() -> str:
     return jwt.encode(payload, config.GITHUB_PRIVATE_KEY, algorithm="RS256")
 
 
-async def get_installation_token(installation_id: int) -> str:
+async def get_installation_token(http: httpx.AsyncClient, installation_id: int) -> str:
     """App'in kurulu olduğu hesap/repo için 1 saat geçerli bir erişim token'ı alır."""
-    headers = {
-        "Authorization": f"Bearer {create_app_jwt()}",
-        "Accept": "application/vnd.github+json",
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"{GITHUB_API}/app/installations/{installation_id}/access_tokens",
-            headers=headers,
-        )
-        response.raise_for_status()
-        return response.json()["token"]
+    response = await http.post(
+        f"/app/installations/{installation_id}/access_tokens",
+        headers={
+            "Authorization": f"Bearer {create_app_jwt()}",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    response.raise_for_status()
+    return response.json()["token"]
 
 
-async def get_pr_diff(token: str, repo_full_name: str, pr_number: int) -> str:
+async def get_pr_diff(http: httpx.AsyncClient, token: str, repo_full_name: str, pr_number: int) -> str:
     """PR'daki değişiklikleri unified diff formatında (git diff çıktısı gibi) döndürür."""
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github.diff",  # JSON yerine ham diff iste
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.get(
-            f"{GITHUB_API}/repos/{repo_full_name}/pulls/{pr_number}",
-            headers=headers,
-        )
-        response.raise_for_status()
-        return response.text
+    response = await http.get(
+        f"/repos/{repo_full_name}/pulls/{pr_number}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github.diff",  # JSON yerine ham diff iste
+        },
+    )
+    response.raise_for_status()
+    return response.text
 
 
-async def post_pr_comment(token: str, repo_full_name: str, pr_number: int, body: str) -> str:
+async def post_pr_comment(
+    http: httpx.AsyncClient, token: str, repo_full_name: str, pr_number: int, body: str
+) -> str:
     """PR'a genel (satıra bağlı olmayan) bir yorum yazar ve yorumun linkini döndürür.
 
     GitHub'da her PR aynı zamanda bir issue'dur; genel yorumlar issues endpoint'inden yazılır.
     Satıra bağlı yorumlar ise İP2'de "pull request review" endpoint'i ile yazılacak.
     """
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github+json",
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"{GITHUB_API}/repos/{repo_full_name}/issues/{pr_number}/comments",
-            headers=headers,
-            json={"body": body},
-        )
-        response.raise_for_status()
-        return response.json()["html_url"]
+    response = await http.post(
+        f"/repos/{repo_full_name}/issues/{pr_number}/comments",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+        },
+        json={"body": body},
+    )
+    response.raise_for_status()
+    return response.json()["html_url"]
