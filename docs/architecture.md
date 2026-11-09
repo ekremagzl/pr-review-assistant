@@ -128,7 +128,11 @@ LLM çıktısı ve veri setindeki doğru cevaplar **aynı alanları** kullanır;
 | `LLM_PROVIDER` | `gemini` | İP3'te `ollama` eklenecek |
 | `LLM_MODEL` | `gemini-3.5-flash` | |
 | `LLM_THINKING_LEVEL` | `low` | `minimal` / `low` / `medium` / `high` |
+| `LLM_FALLBACK_MODELS` | `gemini-3.5-flash-lite,gemini-3.6-flash` | Ana model yoğunsa sırayla denenen yedekler |
+| `LLM_TIMEOUT_SECONDS` | `45` | Her model denemesi için zaman aşımı |
 | `GEMINI_API_KEY` | — | Google AI Studio anahtarı |
+
+**Yedek model zinciri:** Ücretsiz katmanda modeller yoğunken `503` veya `504` dönebiliyor ya da cevap vermeden bekletebiliyor. İstemci modelleri sırayla dener; bir model hata verir veya zaman aşımına uğrarsa sıradakine geçer. Yorumda incelemeyi gerçekte yapan model yazar. Hiçbir model cevap vermezse PR'a kısa bir bilgi notu yazılır. Ölçüm (9 Kasım): ana model 503 verdiğinde `3.5-flash-lite` devreye girdi ve 8 bilinen hatanın 6'sını doğru satırda buldu (toplam 35 sn).
 
 **Model seçimi (İP1 ölçümü):** Aynı test PR'ında `gemini-3.8-flash` 92 sn sürdü ve ücretsiz katmanda sık sık `503 UNAVAILABLE` verdi. `gemini-3.5-flash` (thinking=low) aynı 7 bulguyu aynı satırlarda 6–10 sn'de buldu. Varsayılan bu nedenle 3.5-flash'tır.
 

@@ -86,9 +86,22 @@ async def run_review(pr_event: PullRequestEvent) -> None:
             file_count = sum(1 for line in diff.splitlines() if line.startswith("diff --git "))
             logger.info("Diff alındı: %d dosya, %d karakter", file_count, len(diff))
 
-            # 8. LLM ile incele
+            # 8. LLM ile incele. Hiçbir model cevap vermezse (ücretsiz katmanda yoğunluk)
+            # PR sahibi sessizce beklemesin diye PR'a kısa bir bilgi notu yazılır.
             llm = get_llm_client()
-            result = await review_diff(diff, llm)
+            try:
+                result = await review_diff(diff, llm)
+            except Exception:
+                logger.exception("PR #%s: LLM incelemesi yapılamadı", number)
+                await post_pr_comment(
+                    http,
+                    token,
+                    repo,
+                    number,
+                    "⚠️ **PR İnceleme Asistanı:** Yapay zeka servisi şu an yoğun olduğu için inceleme yapılamadı. "
+                    "Birkaç dakika sonra PR'ı kapatıp yeniden açarak tekrar deneyebilirsiniz.",
+                )
+                return
             duration = time.perf_counter() - started
             logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings), duration, llm.name)
 

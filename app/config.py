@@ -32,4 +32,11 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
 # 3.5-flash + low: test PR'da 3.8-flash ile aynı bulgular, ~7 sn (3.8 ücretsiz katmanda sık 503 veriyor)
 LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash").strip()
 LLM_THINKING_LEVEL = os.getenv("LLM_THINKING_LEVEL", "low").strip().lower()
+# Ana model yoğunsa (503) veya zamanında cevap vermezse sırayla denenecek yedek modeller
+LLM_FALLBACK_MODELS = [
+    m.strip()
+    for m in os.getenv("LLM_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.6-flash").split(",")
+    if m.strip()
+]
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "45"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()

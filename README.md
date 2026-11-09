@@ -46,6 +46,8 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App:
 | `GEMINI_API_KEY` | https://aistudio.google.com/apikey |
 | `LLM_MODEL` | Varsayılan `gemini-3.5-flash` |
 | `LLM_THINKING_LEVEL` | Varsayılan `low` |
+| `LLM_FALLBACK_MODELS` | Ana model yoğunsa sırayla denenecek modeller. Varsayılan `gemini-3.5-flash-lite,gemini-3.6-flash` |
+| `LLM_TIMEOUT_SECONDS` | Her model denemesi için zaman aşımı. Varsayılan `45` |
 
 ### 4. Çalıştırma (yerel geliştirme)
 İki ayrı terminalde:
