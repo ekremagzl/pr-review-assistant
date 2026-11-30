@@ -98,9 +98,14 @@ Kurallar:
 - title, explanation, suggestion ve summary alanlarını Türkçe yaz."""
 
 
+def build_review_prompt(diff: str) -> str:
+    """Modele giden kullanıcı mesajı. Eğitim verisi de bu fonksiyonla üretilir; böylece
+    ince ayarlı model eğitimde gördüğü biçimin aynısıyla çağrılır."""
+    return f"Aşağıdaki pull request diff'ini incele:\n\n```diff\n{annotate_diff(diff)}\n```"
+
+
 async def review_diff(diff: str, llm: LLMClient) -> ReviewResult:
-    prompt = f"Aşağıdaki pull request diff'ini incele:\n\n```diff\n{annotate_diff(diff)}\n```"
-    return await llm.generate_json(SYSTEM_PROMPT, prompt, ReviewResult)
+    return await llm.generate_json(SYSTEM_PROMPT, build_review_prompt(diff), ReviewResult)
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,34 @@
+diff --git a/app/services/notifier.py b/app/services/notifier.py
+index 029ae26..e06c7fa 100644
+--- a/app/services/notifier.py
++++ b/app/services/notifier.py
+@@ -6,12 +6,26 @@
+ 
+ 
+ class Notifier:
+-    def __init__(self, sender):
++    def __init__(self, sender, muted_users=[]):
+         self.sender = sender
++        self.muted_users = muted_users
++
++    def mute(self, user_id):
++        self.muted_users.append(user_id)
+ 
+     def notify(self, user, subject, body):
+-        if not user.email_verified:
+-            logger.info("Skipping unverified user %s", user.id)
++        if not user.email_verified or user.id in self.muted_users:
++            logger.info("Skipping user %s", user.id)
+             return False
+         send_email(self.sender, user.email, subject, body)
+         return True
++
++    def notify_all(self, users, subject, body):
++        for user in users:
++            if not user.active:
++                users.remove(user)
++        return sum(self.notify(u, subject, body) for u in users)
++
++    def schedule_reminders(self, users, scheduler):
++        for user in users:
++            scheduler.add(lambda: self.notify(user, "Hatırlatma", "Sepetinizde ürün var"))

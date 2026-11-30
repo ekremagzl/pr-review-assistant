@@ -1,0 +1,36 @@
+diff --git a/app/services/email_templates.py b/app/services/email_templates.py
+index f24bd10..5c2edae 100644
+--- a/app/services/email_templates.py
++++ b/app/services/email_templates.py
+@@ -1,12 +1,27 @@
+ from string import Template
+ 
+-WELCOME = Template("Merhaba $name, hesabınız oluşturuldu.")
+-RESET = Template("Merhaba $name, şifre sıfırlama bağlantınız: $link")
++TEMPLATES = {
++    "welcome": Template("Merhaba $name, hesabınız oluşturuldu."),
++    "reset": Template("Merhaba $name, şifre sıfırlama bağlantınız: $link"),
++    "order_shipped": Template("Merhaba $name, $order_id numaralı siparişiniz kargoya verildi."),
++}
++
++
++def render(template_name: str, **values: str) -> str:
++    try:
++        template = TEMPLATES[template_name]
++    except KeyError:
++        raise ValueError(f"Bilinmeyen e-posta şablonu: {template_name}") from None
++    return template.substitute(**values)
+ 
+ 
+ def render_welcome(name):
+-    return WELCOME.substitute(name=name)
++    return render("welcome", name=name)
+ 
+ 
+ def render_reset(name, link):
+-    return RESET.substitute(name=name, link=link)
++    return render("reset", name=name, link=link)
++
++
++def render_order_shipped(name, order_id):
++    return render("order_shipped", name=name, order_id=order_id)

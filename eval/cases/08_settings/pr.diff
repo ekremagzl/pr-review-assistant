@@ -1,0 +1,37 @@
+diff --git a/app/core/settings.py b/app/core/settings.py
+new file mode 100644
+index 0000000..aafa93b
+--- /dev/null
++++ b/app/core/settings.py
+@@ -0,0 +1,31 @@
++import os
++
++import yaml
++
++DEFAULTS = {
++    "db_host": "localhost",
++    "db_user": "app",
++    "db_password": "Sup3rS3cret!2024",
++    "pool_size": 10,
++}
++
++
++def load_settings(path):
++    with open(path) as f:
++        data = yaml.unsafe_load(f)
++    settings = {**DEFAULTS, **(data or {})}
++    assert settings["pool_size"] > 0, "pool_size must be positive"
++    return settings
++
++
++def read_secret_file(path):
++    try:
++        with open(path) as f:
++            return f.read().strip()
++    except Exception:
++        pass
++
++
++def database_url(settings):
++    host = os.getenv("DB_HOST", settings["db_host"])
++    return f"postgresql://{settings['db_user']}@{host}/app"

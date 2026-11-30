@@ -83,8 +83,55 @@ class GeminiClient:
         raise RuntimeError(f"Hiçbir model cevap vermedi: {', '.join(self.models)}") from last_error
 
 
+class OllamaClient:
+    """Bilgisayarda çalışan yerel model (Ollama). Kod hiçbir dış servise gönderilmez.
+
+    Ollama'nın /api/chat endpoint'i, `format` alanına JSON şeması verilince cevabı bu
+    şemaya uygun üretir; Gemini'deki structured output'un yerel karşılığı.
+    """
+
+    def __init__(self, base_url: str, model: str, timeout_s: float = 600, num_ctx: int = 8192):
+        self.base_url = base_url
+        self.model = model
+        self.timeout_s = timeout_s
+        self.num_ctx = num_ctx
+        self.name = f"ollama/{model}"
+        self.last_stats: dict = {}  # son çağrının süre ve token bilgileri (değerlendirme için)
+
+    async def generate_json(self, system: str, prompt: str, schema: type[T]) -> T:
+        import httpx
+
+        body = {
+            "model": self.model,
+            "stream": False,
+            "format": schema.model_json_schema(),
+            # temperature 0: aynı girdiye her seferinde aynı cevap (deneylerin tekrarlanabilmesi için)
+            # num_predict: cevap uzunluğu sınırı. 10 bulgu ~1500 token tutar; model aynı bulguyu tekrar edip
+            # döngüye girerse 10 dk beklemek yerine burada kesilir (bozuk JSON hatası olarak kaydedilir).
+            "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx, "num_predict": 2048},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout_s) as http:
+            response = await http.post("/api/chat", json=body)
+            response.raise_for_status()
+            data = response.json()
+
+        ns = 1e9
+        self.last_stats = {
+            "input_tokens": data.get("prompt_eval_count", 0),
+            "output_tokens": data.get("eval_count", 0),
+            "total_s": data.get("total_duration", 0) / ns,
+        }
+        return schema.model_validate_json(data["message"]["content"])
+
+
 def get_llm_client() -> LLMClient:
     """.env ayarlarına göre doğru LLM istemcisini oluşturur."""
+    if config.LLM_PROVIDER == "ollama":
+        return OllamaClient(config.OLLAMA_BASE_URL, config.LLM_MODEL, config.OLLAMA_TIMEOUT_SECONDS, config.OLLAMA_NUM_CTX)
     if config.LLM_PROVIDER == "gemini":
         if not config.GEMINI_API_KEY:
             raise RuntimeError("GEMINI_API_KEY .env dosyasında tanımlı değil")

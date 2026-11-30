@@ -1,0 +1,250 @@
+{
+ "name": "C1_finetuned_v1",
+ "provider": "ollama",
+ "model": "ollama/pr-reviewer-7b (v1)",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 194.7,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Kod içine yazılmış gizli anahtar (hardcoded secret)",
+     "explanation": "Kodda 3 sorun bulundu (güvenlik, hata riski).",
+     "suggestion": "Gizli değerleri kaynak koda düz metin olarak yazılmaz; ortam değişkeninden okuyun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL injection",
+     "explanation": "SQL injection (string birleştirmeyle)",
+     "suggestion": "Değeri SQL sorgusuna eklemek yerine parametre olarak geçin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş listede sıfıra bölme",
+     "explanation": "Boş listede len(numbers) sıfır olur ve ZeroDivisionError fırlatılır.",
+     "suggestion": "Bölmeden önce listenin boş olup olmadığını kontrol edin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "medium",
+     "title": "İç içe O(n^2) döngüsü",
+     "explanation": "Gereksiz iç içe döngü (O(n^2) ve üstü)",
+     "suggestion": "Görülen elemanları bir set'te tutarak tek geçişte bulun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz deserialization (pickle)",
+     "explanation": "Güvensiz deserialization (pickle)",
+     "suggestion": "Dışarıdan gelen veri için json gibi güvenli bir format kullanın."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "high",
+     "title": "Komut enjeksiyonu",
+     "explanation": "Komut enjeksiyonu (shell=True)",
+     "suggestion": "shell=True ile kullanıcı girdisi kabuk komutu olarak çalıştırılıyor."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz True karşılaştırması",
+     "explanation": "Gereksiz True karşılaştırması",
+     "suggestion": "Doğrudan 'if user[\"is_premium\"]:' yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 543,
+    "total_s": 193.6290832
+   }
+  },
+  "02_refunds": {
+   "seconds": 21.0,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 853,
+    "output_tokens": 24,
+    "total_s": 20.0381622
+   }
+  },
+  "03_uploads": {
+   "seconds": 46.9,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 22,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz == False karşılaştırması",
+     "explanation": "Gereksiz '== False' karşılaştırması okunabilirliği düşürür.",
+     "suggestion": "Doğrudan 'if not path:' yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 99,
+    "total_s": 46.3437095
+   }
+  },
+  "04_sales_report": {
+   "seconds": 53.2,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL injection",
+     "explanation": "Kullanıcıdan gelen region değeri SQL injection'a açılıyor; string birleştirmeyle parametre olarak geçilmiyor.",
+     "suggestion": "Değeri parametre olarak geçin: cur.execute(\"... WHERE year = %s AND month = %s AND region = %s\", (year, month, region))"
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 919,
+    "output_tokens": 124,
+    "total_s": 52.5730388
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 51.5,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "medium",
+     "title": "Güvensiz JWT token okuma",
+     "explanation": "jwt.decode ile verify_signature=False veriliyor; token'lar kolayca değiştirilebilir.",
+     "suggestion": "verify_signature=False'u kaldırın; gerekiyorsa anahtarları doğrula."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 794,
+    "output_tokens": 106,
+    "total_s": 50.8305275
+   }
+  },
+  "06_notifier": {
+   "seconds": 51.8,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Değiştirilebilir varsayılan argüman",
+     "explanation": "Değiştirilebilir varsayılan argüman, nesneler arasında paylaşılır; bir çağrıda eklenen eleman sonraki çağrılarda da görünür.",
+     "suggestion": "Varsayılanı None yapın ve fonksiyon içinde yeni liste oluşturun."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 814,
+    "output_tokens": 130,
+    "total_s": 51.0272233
+   }
+  },
+  "07_inventory": {
+   "seconds": 74.0,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Gereksiz iç içe döngü (O(n^2) ve üstü)",
+     "explanation": "Gereksiz döngü (O(n^2) ve üstü); iç içe iki listede arama çok yavaşlar.",
+     "suggestion": "Görülen elemanları bir set'te tutarak tek geçişte bulun."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "None ile == karşılaştırması",
+     "explanation": "None ile == karşılaştırması, None değilde de False verebilir; doğru karşılaştırma 'is' ile veya '==' ile yapılmalı.",
+     "suggestion": "== kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 815,
+    "output_tokens": 209,
+    "total_s": 73.4142517
+   }
+  },
+  "08_settings": {
+   "seconds": 39.0,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz YAML yükleme",
+     "explanation": "yaml.unsafe_load güvenilmeyen verlerle kullanıldığında dosyadaki nesneler çalıştırılabilir.",
+     "suggestion": "yaml.safe_load kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 786,
+    "output_tokens": 99,
+    "total_s": 38.411096
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 19.9,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 848,
+    "output_tokens": 24,
+    "total_s": 19.2898989
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 20.4,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b",
+   "stats": {
+    "input_tokens": 869,
+    "output_tokens": 24,
+    "total_s": 19.8514879
+   }
+  }
+ }
+}

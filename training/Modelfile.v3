@@ -1,0 +1,38 @@
+# İnce ayarlı modelin v3 sürümünü (65 hata türü, 3000 örnek, örnek başına 1-9 hata) Ollama'ya tanıtır.
+# Kaggle'dan indirilen GGUF dosyasını training/output/ klasörüne koyup (proje klasöründen):
+#     ollama create pr-reviewer-7b-v3 -f training/Modelfile.v3
+# Sonra .env içinde: LLM_PROVIDER=ollama, LLM_MODEL=pr-reviewer-7b-v3
+#
+# Sohbet şablonu (TEMPLATE), ham qwen2.5-coder:7b modelinin Ollama şablonunun aynısıdır (araç çağırma
+# kısımları çıkarıldı). Eğitimde kullanılan Qwen-2.5 biçimiyle de aynıdır:
+#     <|im_start|>system ... <|im_end|> <|im_start|>user ... <|im_end|> <|im_start|>assistant ...
+# Böylece ham model (B) ile ince ayarlı model (C) arasındaki tek fark eğitilmiş ağırlıklar olur.
+
+FROM ./output/pr-reviewer-7b-v3.Q4_K_M.gguf
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and (ne .Role "assistant") $last }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+PARAMETER temperature 0

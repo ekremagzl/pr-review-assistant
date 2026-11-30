@@ -1,0 +1,12 @@
+{
+  "01_demo_user_service": {"path": "samples/user_service.py", "description": "İP1 demo PR'ı (#4): 8 klasik hata, çoğu eğitim şablonlarına çok benziyor"},
+  "02_refunds": {"path": "app/payments/refunds.py", "description": "Ödeme iadesi: kart numarası loglanıyor, timeout yok, hata durumunda KeyError, para yuvarlama"},
+  "03_uploads": {"path": "app/api/uploads.py", "description": "Mevcut dosyaya ekleme: path traversal, admin yetki kontrolü eksik, == False"},
+  "04_sales_report": {"path": "app/reports/sales.py", "description": "Rapor: % ile SQL, N+1 sorgu, tam sayı bölmesi, döngüde string birleştirme"},
+  "05_auth_tokens": {"path": "app/auth/tokens.py", "description": "Token: random ile güvenlik token'ı, sha1 şifre, JWT imza doğrulaması kapalı"},
+  "06_notifier": {"path": "app/services/notifier.py", "description": "Mevcut sınıfa ekleme: değiştirilebilir varsayılan, döngüde listeden silme, lambda geç bağlama"},
+  "07_inventory": {"path": "app/inventory/stock.py", "description": "Stok: kullanılmayan strip() sonucu, is ile string karşılaştırma, listede arama, == None"},
+  "08_settings": {"path": "app/core/settings.py", "description": "Ayarlar: sabit parola, yaml.unsafe_load, assert ile doğrulama, yutulan hata"},
+  "09_clean_pagination": {"path": "app/api/pagination.py", "description": "Hatasız: sayfalama yardımcıları (yanlış alarm ölçümü)"},
+  "10_clean_email_templates": {"path": "app/services/email_templates.py", "description": "Hatasız: mevcut dosyada yeniden düzenleme (yanlış alarm ölçümü)"}
+}

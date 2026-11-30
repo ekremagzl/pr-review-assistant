@@ -1,0 +1,44 @@
+diff --git a/app/inventory/stock.py b/app/inventory/stock.py
+new file mode 100644
+index 0000000..c267bce
+--- /dev/null
++++ b/app/inventory/stock.py
+@@ -0,0 +1,38 @@
++from dataclasses import dataclass
++
++
++@dataclass
++class Product:
++    sku: str
++    name: str
++    status: str
++    quantity: int
++
++
++def normalize_name(product):
++    product.name.strip().title()
++    return product
++
++
++def active_products(products):
++    return [p for p in products if p.status is "active"]
++
++
++def find_discontinued(products, discontinued_skus):
++    discontinued = list(discontinued_skus)
++    result = []
++    for product in products:
++        if product.sku in discontinued:
++            result.append(product)
++    return result
++
++
++def low_stock(products, threshold=5):
++    return [p for p in products if p.quantity < threshold]
++
++
++def restock(product, amount):
++    if amount == None:
++        return product
++    product.quantity += amount
++    return product

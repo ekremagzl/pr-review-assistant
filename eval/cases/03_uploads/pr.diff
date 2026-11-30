@@ -1,0 +1,45 @@
+diff --git a/app/api/uploads.py b/app/api/uploads.py
+index bda410c..ffabda9 100644
+--- a/app/api/uploads.py
++++ b/app/api/uploads.py
+@@ -2,8 +2,9 @@
+ import uuid
+ 
+ from fastapi import APIRouter, Depends, HTTPException, UploadFile
++from fastapi.responses import FileResponse
+ 
+-from app.auth import current_user
++from app.auth import current_user, require_admin
+ 
+ router = APIRouter(prefix="/uploads")
+ UPLOAD_DIR = "/var/app/uploads"
+@@ -13,6 +14,14 @@
+ @router.get("/")
+ def list_uploads(user=Depends(current_user)):
+     return sorted(os.listdir(os.path.join(UPLOAD_DIR, str(user.id))))
++
++
++@router.get("/download")
++def download_file(name: str, user=Depends(current_user)):
++    path = os.path.join(UPLOAD_DIR, str(user.id), name)
++    if os.path.exists(path) == False:
++        raise HTTPException(404, "File not found")
++    return FileResponse(path)
+ 
+ 
+ @router.post("/")
+@@ -30,3 +39,14 @@
+ def delete_own_file(name: str, user=Depends(current_user)):
+     os.remove(os.path.join(UPLOAD_DIR, str(user.id), os.path.basename(name)))
+     return {"deleted": name}
++
++
++@router.get("/admin/{owner_id}")
++def admin_list_files(owner_id: int, user=Depends(require_admin)):
++    return sorted(os.listdir(os.path.join(UPLOAD_DIR, str(owner_id))))
++
++
++@router.delete("/admin/{owner_id}/{name}")
++def admin_delete_file(owner_id: int, name: str, user=Depends(current_user)):
++    os.remove(os.path.join(UPLOAD_DIR, str(owner_id), os.path.basename(name)))
++    return {"deleted": name, "owner": owner_id}

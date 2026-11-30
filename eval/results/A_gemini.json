@@ -1,0 +1,329 @@
+{
+ "name": "A_gemini",
+ "provider": "gemini",
+ "model": "gemini-3.5-flash (thinking=low)",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 19.1,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Sabit kodlanmış API anahtarı (Secret Leak)",
+     "explanation": "Kod içerisinde hassas üretim API anahtarı açık metin olarak saklanmaktadır. Bu durum kod deposuna erişimi olan kişilerin gizli bilgilere ulaşmasına neden olur.",
+     "suggestion": "API anahtarını koddan kaldırıp çevre değişkenlerinden (environment variables) okuyun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection zafiyeti",
+     "explanation": "Kullanıcı girdisi 'username' doğrudan SQL sorgusu içerisine f-string ile birleştirilmiştir. Bu durum SQL Injection saldırılarına yol açar.",
+     "suggestion": "Sorguyu parametreli yapın: cursor.execute('SELECT * FROM users WHERE name = ?', (username,))"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sıfıra bölünme hatası (ZeroDivisionError)",
+     "explanation": "'numbers' listesi boş olduğunda len(numbers) 0 olacağından ZeroDivisionError hatası alınır.",
+     "suggestion": "İşlem öncesinde listenin boş olup olmadığını kontrol edin (if not numbers: return 0)."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz Pickle Deserialization zafiyeti",
+     "explanation": "Güvenilmeyen kaynaklardan gelen verinin pickle.loads ile yüklenmesi, uzaktan kod çalıştırılmasına (RCE) olanak tanır.",
+     "suggestion": "Pickle yerine JSON veya daha güvenli bir serialization formatı tercih edin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yüksek zaman karmaşıklığı (O(n^2)) ve yavaş arama",
+     "explanation": "Çift iç içe döngü ve liste içinde 'not in' kullanımı algoritmanın karmaşıklığını ve çalışma süresini gereksiz yükseltir.",
+     "suggestion": "Mükerrer elemanları bulmak için 'set' yapısını kullanarak O(n) zaman karmaşıklığına düşürün."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "high",
+     "title": "OS Command Injection zafiyeti",
+     "explanation": "shell=True kullanımı ve host parametresinin doğrudan komut stringine eklenmesi işletim sistemi komut enjeksiyonuna izin verir.",
+     "suggestion": "shell=True kullanmayın ve komutu liste halinde verin: subprocess.run(['ping', '-c', '1', host])"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 42,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımlanmamış değişken kullanımı (UnboundLocalError)",
+     "explanation": "'user' nesnesi premium veya öğrenci değilse 'discount' değişkeni tanımlanmaz ve UnboundLocalError hatası fırlatılır.",
+     "suggestion": "Döngü/şart öncesinde varsayılan bir indirim değeri atayın (örn. discount = 0.0)."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {}
+  },
+  "02_refunds": {
+   "seconds": 46.8,
+   "findings": [
+    {
+     "file": "app/payments/refunds.py",
+     "line": 12,
+     "category": "security",
+     "severity": "high",
+     "title": "Hassas kart bilgisinin loglanması",
+     "explanation": "order['card_number'] log dosyalarına açık bir şekilde yazılmaktadır. Bu durum PCI-DSS uyumluluğunu ihlal eder ve güvenlik riski oluşturur.",
+     "suggestion": "Kart numarasının tamamı yerine sadece son 4 hanesini loglayın veya tamamen loglamaktan kaçının."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "API hata durumunda response.json() çağrısı",
+     "explanation": "Eğer API 200 dışında bir status_code döndürürse (örneğin 400 veya 500), 17. satırdaki if bloğu çalışır ancak kod devam ederek 19. satırda response.json() çağrısı yapar. Hatalı yanıtlar JSON formatında olmayabilir ve bu durum KeyError veya JSONDecodeError fırlatabilir.",
+     "suggestion": "İstek başarısız olduğunda (status_code != 200) doğrudan bir istisna fırlatın veya None döndürün."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "03_uploads": {
+   "seconds": 46.1,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Path Traversal (Dizin Atlama) Açığı",
+     "explanation": "name parametresi doğrudan os.path.join ile birleştirilmektedir. Kötü niyetli bir kullanıcı '../' karakterleri kullanarak kullanıcının dizini dışındaki dosyalara erişebilir.",
+     "suggestion": "Dosya adını os.path.basename(name) ile filtreleyin veya güvenli bir şekilde dosya yolunu doğrulayın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 50,
+     "category": "security",
+     "severity": "high",
+     "title": "Eksik Admin Yetki Kontrolü",
+     "explanation": "admin_delete_file endpoint'inde yetki kontrolü için require_admin yerine current_user kullanılmıştır. Bu durum normal kullanıcıların başka kullanıcıların dosyalarını silmesine olanak tanır.",
+     "suggestion": "Depends(current_user) yerine Depends(require_admin) kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "04_sales_report": {
+   "seconds": 46.5,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection Açığı",
+     "explanation": "region parametresi string formatlaması ile doğrudan SQL sorgusuna eklenmiştir, bu da SQL injection saldırılarına açık hale getirmektedir.",
+     "suggestion": "Sorgu parametrelerini psycopg2 standart parametre geçme yöntemiyle (%s) güvenli bir şekilde geçin."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 16,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 Sorgu Problemi",
+     "explanation": "Her bir sipariş için döngü içerisinde veritabanından müşteri adı sorgulanmaktadır (SELECT name FROM customers), bu da yüksek sipariş sayılarında ciddi performans kaybına yol açar.",
+     "suggestion": "Müşteri adlarını tek bir JOIN sorgusu ile veya IN operatörü kullanan toplu bir sorgu ile çekin."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış Tam Sayı Bölmesi",
+     "explanation": "done // total işlemi tam sayı bölmesi yaptığı için oran her zaman 0 dönecektir (örneğin 50 // 100 * 100 sonucu 0 olur).",
+     "suggestion": "Normal bölme operatörü (/) kullanın ve ardından 100 ile çarpın: (done / total) * 100."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "05_auth_tokens": {
+   "seconds": 3.1,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 20,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz şifre hashleme algoritması (SHA1)",
+     "explanation": "SHA1 algoritması kriptografik olarak kırıktır ve şifrelerin saklanması veya doğrulanması için kesinlikle kullanılmamalıdır. Bunun yerine bcrypt, argon2 veya scrypt gibi modern ve güvenli hash fonksiyonları tercih edilmelidir.",
+     "suggestion": "passlib kütüphanesini kullanarak şifreleri bcrypt veya argon2 ile hashleyin."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "high",
+     "title": "JWT imza doğrulaması devre dışı bırakılmış",
+     "explanation": "jwt.decode fonksiyonunda 'verify_signature': False seçeneği kullanıldığı için, imza sahte olsa bile token geçerli kabul edilecek ve yetkilendirme atlanabilecektir.",
+     "suggestion": "options sözlüğündeki 'verify_signature' ayarını kaldırın veya true yapın ki imza doğrulaması yapılsın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 16,
+     "category": "security",
+     "severity": "medium",
+     "title": "Kriptografik olarak güvenli olmayan rastgele üreteç",
+     "explanation": "random modülü kriptografik işlemler (şifre sıfırlama token'ları gibi) için güvenli değildir. Tahmin edilebilir değerler üretebilir.",
+     "suggestion": "random yerine secrets modülünü kullanarak güvenli token'lar üretin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "06_notifier": {
+   "seconds": 32.2,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tehlikeli varsayılan argüman (mutable default argument)",
+     "explanation": "Python'da fonksiyon tanımlarında mutable nesneler (örneğin liste) varsayılan değer olarak atanırsa, bu nesne tüm çağrılar arasında paylaşılır ve beklenmeyen yan etkilere yol açabilir.",
+     "suggestion": "Varsayılan değeri None yapın ve fonksiyon içinde kontrol edin: def __init__(self, sender, muted_users=None): self.muted_users = muted_users if muted_users is not None else []"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü sırasında liste üzerinde silme (mutation during iteration)",
+     "explanation": "Bir liste üzerinde döngü kurarken öğeleri silmek (users.remove(user)), indeks kaymalarına ve bazı elemanların atlanmasına neden olur.",
+     "suggestion": "Filtreleme işlemini liste üreteci (list comprehension) ile yapın: active_users = [u for u in users if u.active]"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü değişkeni kapanış (closure) tuzağı",
+     "explanation": "lambda ifadeleri döngü değişkenini (user) değere göre değil referansa göre bağlar, bu nedenle döngü bittiğinde tüm lambda fonksiyonları son kullanıcıyı tetikler.",
+     "suggestion": "Lambda içinde varsayılan argüman kullanarak değeri sabitleyin: scheduler.add(lambda u=user: self.notify(u, ...))"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "07_inventory": {
+   "seconds": 46.4,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Değiştirilmeyen string üzerinde işlem ve eksik atama",
+     "explanation": "Python'da stringler değiştirilemez (immutable) nesnelerdir. strip() ve title() metotları yeni bir string döndürür ancak product.name güncellenmez ve sonuç kullanılmaz.",
+     "suggestion": "product.name = product.name.strip().title() şeklinde güncelleyin."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Stringler için 'is' operatörü kullanımı",
+     "explanation": "Python'da string karşılaştırmaları için 'is' operatörü yerine '==' kullanılmalıdır. 'is' kimlik (memory address) karşılaştırır ve bu durum beklenmeyen hatalara yol açabilir.",
+     "suggestion": "p.status is \"active\" ifadesini p.status == \"active\" olarak değiştirin."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "readability",
+     "severity": "low",
+     "title": "None kontrolü için 'is' operatörü kullanılmalı",
+     "explanation": "Python'da None kontrolleri '==' ile değil, 'is' operatörü ile yapılmalıdır.",
+     "suggestion": "amount == None ifadesini amount is None olarak değiştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "08_settings": {
+   "seconds": 46.2,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz YAML yükleme fonksiyonu kullanımı",
+     "explanation": "yaml.unsafe_load fonksiyonu, kötü niyetli YAML girdilerinde uzaktan kod yürütme (RCE) zafiyetine yol açabilir.",
+     "suggestion": "yaml.unsafe_load yerine güvenli olan yaml.safe_load fonksiyonunu kullanın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Üretim kodunda assert kullanımı",
+     "explanation": "Python'da assert ifadeleri -O (optimize) bayrağı ile çalıştırıldığında devre dışı bırakılır, bu da doğrulama mantığının atlanmasına neden olur.",
+     "suggestion": "Assert yerine ValueError gibi standart bir istisna (exception) fırlatın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 8,
+     "category": "security",
+     "severity": "medium",
+     "title": "Kod içerisinde hassas verilerin (secret) bulundurulması",
+     "explanation": "Varsayılan ayarlar sözlüğünde veritabanı şifresi gibi hassas bilgiler açıkça yazılmıştır.",
+     "suggestion": "Hassas bilgileri kod içine koymak yerine sadece ortam değişkenlerinden veya güvenli dosyalardan okuyun."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "09_clean_pagination": {
+   "seconds": 6.2,
+   "findings": [
+    {
+     "file": "app/api/pagination.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sıfır veya negatif sayfa boyutu ZeroDivisionError'a yol açabilir",
+     "explanation": "Eğer 'size' değeri sıfır veya negatif olarak geçirilirse, self.total / self.size ifadesi ZeroDivisionError hatasına neden olur. clamp_page_size fonksiyonu bunu kısmen engellese de, Page sınıfı doğrudan bu değerle oluşturulabilir.",
+     "suggestion": "pages özelliğinde self.size değerinin sıfırdan büyük olup olmadığını kontrol edin veya Page __init__ metodunda doğrulama yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  },
+  "10_clean_email_templates": {
+   "seconds": 15.1,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash-lite",
+   "stats": {}
+  }
+ }
+}

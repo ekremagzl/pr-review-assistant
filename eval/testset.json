@@ -1,0 +1,344 @@
+{
+ "cases": [
+  {
+   "id": "01_demo_user_service",
+   "path": "samples/user_service.py",
+   "description": "İP1 demo PR'ı (#4): 8 klasik hata, çoğu eğitim şablonlarına çok benziyor",
+   "mode": "new",
+   "diff": "diff --git a/samples/user_service.py b/samples/user_service.py\nnew file mode 100644\nindex 0000000..5a7b53b\n--- /dev/null\n+++ b/samples/user_service.py\n@@ -0,0 +1,42 @@\n+import pickle\n+import sqlite3\n+import subprocess\n+\n+API_KEY = \"a1b2c3d4e5f6-prod-secret\"\n+\n+\n+def get_user(db_path, username):\n+    conn = sqlite3.connect(db_path)\n+    cursor = conn.cursor()\n+    query = f\"SELECT * FROM users WHERE name = '{username}'\"\n+    cursor.execute(query)\n+    return cursor.fetchone()\n+\n+\n+def average(numbers):\n+    return sum(numbers) / len(numbers)\n+\n+\n+def load_session(data):\n+    return pickle.loads(data)\n+\n+\n+def find_duplicates(items):\n+    duplicates = []\n+    for i in range(len(items)):\n+        for j in range(len(items)):\n+            if i != j and items[i] == items[j] and items[i] not in duplicates:\n+                duplicates.append(items[i])\n+    return duplicates\n+\n+\n+def ping(host):\n+    return subprocess.run(f\"ping -c 1 {host}\", shell=True)\n+\n+\n+def get_discount(price, user):\n+    if user[\"is_premium\"] == True:\n+        discount = 0.2\n+    elif user[\"is_student\"]:\n+        discount = 0.1\n+    return price * (1 - discount)\n",
+   "bugs": [
+    {
+     "line": 5,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 9,
+     "categories": [
+      "performance",
+      "bug_risk"
+     ],
+     "ood": false
+    },
+    {
+     "line": 11,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 17,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false
+    },
+    {
+     "line": 21,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 26,
+     "categories": [
+      "performance"
+     ],
+     "ood": false
+    },
+    {
+     "line": 34,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 42,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false
+    }
+   ],
+   "maybe": [
+    {
+     "line": 38,
+     "categories": [
+      "readability"
+     ],
+     "ood": false
+    }
+   ]
+  },
+  {
+   "id": "02_refunds",
+   "path": "app/payments/refunds.py",
+   "description": "Ödeme iadesi: kart numarası loglanıyor, timeout yok, hata durumunda KeyError, para yuvarlama",
+   "mode": "new",
+   "diff": "diff --git a/app/payments/refunds.py b/app/payments/refunds.py\nnew file mode 100644\nindex 0000000..068f69f\n--- /dev/null\n+++ b/app/payments/refunds.py\n@@ -0,0 +1,31 @@\n+import logging\n+\n+import requests\n+\n+logger = logging.getLogger(__name__)\n+\n+PAYMENT_API = \"https://api.payments.example.com/v1\"\n+REFUND_WINDOW_DAYS = 14\n+\n+\n+def refund_order(order, reason):\n+    logger.info(\"Refund requested: order=%s card=%s\", order[\"id\"], order[\"card_number\"])\n+    response = requests.post(\n+        f\"{PAYMENT_API}/refunds\",\n+        json={\"order_id\": order[\"id\"], \"amount\": str(order[\"total\"]), \"reason\": reason},\n+    )\n+    if response.status_code != 200:\n+        logger.error(\"Refund failed for order %s: %s\", order[\"id\"], response.text)\n+    return response.json()[\"refund_id\"]\n+\n+\n+def split_payment(total, parts):\n+    if parts < 1:\n+        raise ValueError(\"parts must be at least 1\")\n+    share = round(total / parts, 2)\n+    return [share] * parts\n+\n+\n+def refundable_amount(order, refunds):\n+    already = sum(r[\"amount\"] for r in refunds if r[\"status\"] == \"succeeded\")\n+    return max(order[\"total\"] - already, 0)\n",
+   "bugs": [
+    {
+     "line": 12,
+     "categories": [
+      "security"
+     ],
+     "ood": true
+    },
+    {
+     "line": 13,
+     "categories": [
+      "bug_risk",
+      "performance"
+     ],
+     "ood": true
+    },
+    {
+     "line": 19,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    },
+    {
+     "line": 25,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "03_uploads",
+   "path": "app/api/uploads.py",
+   "description": "Mevcut dosyaya ekleme: path traversal, admin yetki kontrolü eksik, == False",
+   "mode": "modify",
+   "diff": "diff --git a/app/api/uploads.py b/app/api/uploads.py\nindex bda410c..ffabda9 100644\n--- a/app/api/uploads.py\n+++ b/app/api/uploads.py\n@@ -2,8 +2,9 @@\n import uuid\n \n from fastapi import APIRouter, Depends, HTTPException, UploadFile\n+from fastapi.responses import FileResponse\n \n-from app.auth import current_user\n+from app.auth import current_user, require_admin\n \n router = APIRouter(prefix=\"/uploads\")\n UPLOAD_DIR = \"/var/app/uploads\"\n@@ -13,6 +14,14 @@\n @router.get(\"/\")\n def list_uploads(user=Depends(current_user)):\n     return sorted(os.listdir(os.path.join(UPLOAD_DIR, str(user.id))))\n+\n+\n+@router.get(\"/download\")\n+def download_file(name: str, user=Depends(current_user)):\n+    path = os.path.join(UPLOAD_DIR, str(user.id), name)\n+    if os.path.exists(path) == False:\n+        raise HTTPException(404, \"File not found\")\n+    return FileResponse(path)\n \n \n @router.post(\"/\")\n@@ -30,3 +39,14 @@\n def delete_own_file(name: str, user=Depends(current_user)):\n     os.remove(os.path.join(UPLOAD_DIR, str(user.id), os.path.basename(name)))\n     return {\"deleted\": name}\n+\n+\n+@router.get(\"/admin/{owner_id}\")\n+def admin_list_files(owner_id: int, user=Depends(require_admin)):\n+    return sorted(os.listdir(os.path.join(UPLOAD_DIR, str(owner_id))))\n+\n+\n+@router.delete(\"/admin/{owner_id}/{name}\")\n+def admin_delete_file(owner_id: int, name: str, user=Depends(current_user)):\n+    os.remove(os.path.join(UPLOAD_DIR, str(owner_id), os.path.basename(name)))\n+    return {\"deleted\": name, \"owner\": owner_id}\n",
+   "bugs": [
+    {
+     "line": 21,
+     "categories": [
+      "security"
+     ],
+     "ood": true
+    },
+    {
+     "line": 22,
+     "categories": [
+      "readability"
+     ],
+     "ood": false
+    },
+    {
+     "line": 50,
+     "categories": [
+      "security"
+     ],
+     "ood": true
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "04_sales_report",
+   "path": "app/reports/sales.py",
+   "description": "Rapor: % ile SQL, N+1 sorgu, tam sayı bölmesi, döngüde string birleştirme",
+   "mode": "new",
+   "diff": "diff --git a/app/reports/sales.py b/app/reports/sales.py\nnew file mode 100644\nindex 0000000..4dc4ad7\n--- /dev/null\n+++ b/app/reports/sales.py\n@@ -0,0 +1,39 @@\n+from collections import defaultdict\n+\n+from app.db import get_connection\n+\n+\n+def monthly_sales(year, month, region):\n+    conn = get_connection()\n+    with conn.cursor() as cur:\n+        cur.execute(\n+            \"SELECT id, customer_id, total FROM orders WHERE year = %s AND month = %s AND region = '%s'\"\n+            % (year, month, region)\n+        )\n+        orders = cur.fetchall()\n+        names = {}\n+        for order_id, customer_id, total in orders:\n+            cur.execute(\"SELECT name FROM customers WHERE id = %s\", (customer_id,))\n+            row = cur.fetchone()\n+            names[order_id] = row[0] if row else \"?\"\n+    return orders, names\n+\n+\n+def completion_rate(done, total):\n+    if total == 0:\n+        return 0\n+    return done // total * 100\n+\n+\n+def to_csv(orders):\n+    csv = \"order_id,customer_id,total\\n\"\n+    for order_id, customer_id, total in orders:\n+        csv += f\"{order_id},{customer_id},{total:.2f}\\n\"\n+    return csv\n+\n+\n+def totals_by_customer(orders):\n+    totals = defaultdict(float)\n+    for _, customer_id, total in orders:\n+        totals[customer_id] += total\n+    return dict(totals)\n",
+   "bugs": [
+    {
+     "line": 11,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 16,
+     "categories": [
+      "performance"
+     ],
+     "ood": false
+    },
+    {
+     "line": 25,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    },
+    {
+     "line": 31,
+     "categories": [
+      "performance"
+     ],
+     "ood": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "05_auth_tokens",
+   "path": "app/auth/tokens.py",
+   "description": "Token: random ile güvenlik token'ı, sha1 şifre, JWT imza doğrulaması kapalı",
+   "mode": "new",
+   "diff": "diff --git a/app/auth/tokens.py b/app/auth/tokens.py\nnew file mode 100644\nindex 0000000..85a91cf\n--- /dev/null\n+++ b/app/auth/tokens.py\n@@ -0,0 +1,30 @@\n+import hashlib\n+import random\n+import string\n+from datetime import datetime, timedelta, timezone\n+\n+import jwt\n+\n+from app.config import JWT_SECRET\n+\n+RESET_TOKEN_LENGTH = 32\n+ACCESS_TOKEN_MINUTES = 30\n+\n+\n+def make_reset_token():\n+    alphabet = string.ascii_letters + string.digits\n+    return \"\".join(random.choice(alphabet) for _ in range(RESET_TOKEN_LENGTH))\n+\n+\n+def hash_password(password, salt):\n+    return hashlib.sha1((salt + password).encode()).hexdigest()\n+\n+\n+def issue_access_token(user_id):\n+    expires = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES)\n+    return jwt.encode({\"sub\": str(user_id), \"exp\": expires}, JWT_SECRET, algorithm=\"HS256\")\n+\n+\n+def read_access_token(token):\n+    payload = jwt.decode(token, JWT_SECRET, algorithms=[\"HS256\"], options={\"verify_signature\": False})\n+    return int(payload[\"sub\"])\n",
+   "bugs": [
+    {
+     "line": 16,
+     "categories": [
+      "security"
+     ],
+     "ood": true
+    },
+    {
+     "line": 20,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 29,
+     "categories": [
+      "security"
+     ],
+     "ood": true
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "06_notifier",
+   "path": "app/services/notifier.py",
+   "description": "Mevcut sınıfa ekleme: değiştirilebilir varsayılan, döngüde listeden silme, lambda geç bağlama",
+   "mode": "modify",
+   "diff": "diff --git a/app/services/notifier.py b/app/services/notifier.py\nindex 029ae26..e06c7fa 100644\n--- a/app/services/notifier.py\n+++ b/app/services/notifier.py\n@@ -6,12 +6,26 @@\n \n \n class Notifier:\n-    def __init__(self, sender):\n+    def __init__(self, sender, muted_users=[]):\n         self.sender = sender\n+        self.muted_users = muted_users\n+\n+    def mute(self, user_id):\n+        self.muted_users.append(user_id)\n \n     def notify(self, user, subject, body):\n-        if not user.email_verified:\n-            logger.info(\"Skipping unverified user %s\", user.id)\n+        if not user.email_verified or user.id in self.muted_users:\n+            logger.info(\"Skipping user %s\", user.id)\n             return False\n         send_email(self.sender, user.email, subject, body)\n         return True\n+\n+    def notify_all(self, users, subject, body):\n+        for user in users:\n+            if not user.active:\n+                users.remove(user)\n+        return sum(self.notify(u, subject, body) for u in users)\n+\n+    def schedule_reminders(self, users, scheduler):\n+        for user in users:\n+            scheduler.add(lambda: self.notify(user, \"Hatırlatma\", \"Sepetinizde ürün var\"))\n",
+   "bugs": [
+    {
+     "line": 9,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false
+    },
+    {
+     "line": 26,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    },
+    {
+     "line": 31,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "07_inventory",
+   "path": "app/inventory/stock.py",
+   "description": "Stok: kullanılmayan strip() sonucu, is ile string karşılaştırma, listede arama, == None",
+   "mode": "new",
+   "diff": "diff --git a/app/inventory/stock.py b/app/inventory/stock.py\nnew file mode 100644\nindex 0000000..c267bce\n--- /dev/null\n+++ b/app/inventory/stock.py\n@@ -0,0 +1,38 @@\n+from dataclasses import dataclass\n+\n+\n+@dataclass\n+class Product:\n+    sku: str\n+    name: str\n+    status: str\n+    quantity: int\n+\n+\n+def normalize_name(product):\n+    product.name.strip().title()\n+    return product\n+\n+\n+def active_products(products):\n+    return [p for p in products if p.status is \"active\"]\n+\n+\n+def find_discontinued(products, discontinued_skus):\n+    discontinued = list(discontinued_skus)\n+    result = []\n+    for product in products:\n+        if product.sku in discontinued:\n+            result.append(product)\n+    return result\n+\n+\n+def low_stock(products, threshold=5):\n+    return [p for p in products if p.quantity < threshold]\n+\n+\n+def restock(product, amount):\n+    if amount == None:\n+        return product\n+    product.quantity += amount\n+    return product\n",
+   "bugs": [
+    {
+     "line": 13,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    },
+    {
+     "line": 18,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": true
+    },
+    {
+     "line": 25,
+     "categories": [
+      "performance"
+     ],
+     "ood": true
+    },
+    {
+     "line": 35,
+     "categories": [
+      "readability"
+     ],
+     "ood": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "08_settings",
+   "path": "app/core/settings.py",
+   "description": "Ayarlar: sabit parola, yaml.unsafe_load, assert ile doğrulama, yutulan hata",
+   "mode": "new",
+   "diff": "diff --git a/app/core/settings.py b/app/core/settings.py\nnew file mode 100644\nindex 0000000..aafa93b\n--- /dev/null\n+++ b/app/core/settings.py\n@@ -0,0 +1,31 @@\n+import os\n+\n+import yaml\n+\n+DEFAULTS = {\n+    \"db_host\": \"localhost\",\n+    \"db_user\": \"app\",\n+    \"db_password\": \"Sup3rS3cret!2024\",\n+    \"pool_size\": 10,\n+}\n+\n+\n+def load_settings(path):\n+    with open(path) as f:\n+        data = yaml.unsafe_load(f)\n+    settings = {**DEFAULTS, **(data or {})}\n+    assert settings[\"pool_size\"] > 0, \"pool_size must be positive\"\n+    return settings\n+\n+\n+def read_secret_file(path):\n+    try:\n+        with open(path) as f:\n+            return f.read().strip()\n+    except Exception:\n+        pass\n+\n+\n+def database_url(settings):\n+    host = os.getenv(\"DB_HOST\", settings[\"db_host\"])\n+    return f\"postgresql://{settings['db_user']}@{host}/app\"\n",
+   "bugs": [
+    {
+     "line": 8,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 15,
+     "categories": [
+      "security"
+     ],
+     "ood": false
+    },
+    {
+     "line": 17,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": true
+    },
+    {
+     "line": 25,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "09_clean_pagination",
+   "path": "app/api/pagination.py",
+   "description": "Hatasız: sayfalama yardımcıları (yanlış alarm ölçümü)",
+   "mode": "new",
+   "diff": "diff --git a/app/api/pagination.py b/app/api/pagination.py\nnew file mode 100644\nindex 0000000..c33d145\n--- /dev/null\n+++ b/app/api/pagination.py\n@@ -0,0 +1,34 @@\n+from dataclasses import dataclass\n+from math import ceil\n+\n+DEFAULT_PAGE_SIZE = 20\n+MAX_PAGE_SIZE = 100\n+\n+\n+@dataclass(frozen=True)\n+class Page:\n+    items: list\n+    page: int\n+    size: int\n+    total: int\n+\n+    @property\n+    def pages(self) -> int:\n+        return ceil(self.total / self.size) if self.total else 0\n+\n+    @property\n+    def has_next(self) -> bool:\n+        return self.page < self.pages\n+\n+\n+def clamp_page_size(size: int | None) -> int:\n+    if size is None:\n+        return DEFAULT_PAGE_SIZE\n+    return max(1, min(size, MAX_PAGE_SIZE))\n+\n+\n+def paginate(items: list, page: int = 1, size: int | None = None) -> Page:\n+    size = clamp_page_size(size)\n+    page = max(page, 1)\n+    start = (page - 1) * size\n+    return Page(items=items[start:start + size], page=page, size=size, total=len(items))\n",
+   "bugs": [],
+   "maybe": []
+  },
+  {
+   "id": "10_clean_email_templates",
+   "path": "app/services/email_templates.py",
+   "description": "Hatasız: mevcut dosyada yeniden düzenleme (yanlış alarm ölçümü)",
+   "mode": "modify",
+   "diff": "diff --git a/app/services/email_templates.py b/app/services/email_templates.py\nindex f24bd10..5c2edae 100644\n--- a/app/services/email_templates.py\n+++ b/app/services/email_templates.py\n@@ -1,12 +1,27 @@\n from string import Template\n \n-WELCOME = Template(\"Merhaba $name, hesabınız oluşturuldu.\")\n-RESET = Template(\"Merhaba $name, şifre sıfırlama bağlantınız: $link\")\n+TEMPLATES = {\n+    \"welcome\": Template(\"Merhaba $name, hesabınız oluşturuldu.\"),\n+    \"reset\": Template(\"Merhaba $name, şifre sıfırlama bağlantınız: $link\"),\n+    \"order_shipped\": Template(\"Merhaba $name, $order_id numaralı siparişiniz kargoya verildi.\"),\n+}\n+\n+\n+def render(template_name: str, **values: str) -> str:\n+    try:\n+        template = TEMPLATES[template_name]\n+    except KeyError:\n+        raise ValueError(f\"Bilinmeyen e-posta şablonu: {template_name}\") from None\n+    return template.substitute(**values)\n \n \n def render_welcome(name):\n-    return WELCOME.substitute(name=name)\n+    return render(\"welcome\", name=name)\n \n \n def render_reset(name, link):\n-    return RESET.substitute(name=name, link=link)\n+    return render(\"reset\", name=name, link=link)\n+\n+\n+def render_order_shipped(name, order_id):\n+    return render(\"order_shipped\", name=name, order_id=order_id)\n",
+   "bugs": [],
+   "maybe": []
+  }
+ ]
+}
