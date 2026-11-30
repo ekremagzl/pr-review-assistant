@@ -56,6 +56,11 @@ python eval/run_eval.py --provider ollama --model pr-reviewer-7b-v3 --name C3_fi
 python eval/score.py eval/results/A_gemini.json eval/results/B_base_7b.json eval/results/C1_finetuned_v1.json eval/results/C2_finetuned_v2.json eval/results/C3_finetuned_v3.json
 ```
 
+`score.py --validate` her modelin yanına, bulguları botun doğrulama katmanından (`app/validate.py`) geçmiş
+halini de ekler. Modeller yeniden çalıştırılmaz; kayıtlı bulgulara botun yaptığı eleme uygulanır.
+Katman diff'te olmayan dosya/satıra yazılan ve aynı satırda aynı kategoride tekrar eden bulguları eler.
+Ham 7B'de yanlış alarmı 41'den 30'a indirir; hiçbir modelde doğru bulgu kaybettirmez.
+
 `run_eval.py` her PR'dan sonra sonucu kaydeder. Yarıda kesilirse aynı komut kaldığı yerden devam eder.
 Yerel modellerde `OLLAMA_TIMEOUT_SECONDS=1000` önerilir; ham 7B bazı PR'larda bu laptopta 10 dakikayı aşıyor.
 

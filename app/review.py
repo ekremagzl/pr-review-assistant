@@ -122,7 +122,8 @@ SEVERITY_ORDER = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
 
 
 def format_review_comment(
-    result: ReviewResult, repo_full_name: str, head_sha: str, model_name: str, duration_s: float
+    result: ReviewResult, repo_full_name: str, head_sha: str, model_name: str, duration_s: float,
+    rejected_count: int = 0,
 ) -> str:
     lines = ["## 🤖 PR İnceleme Asistanı", "", f"**Özet:** {result.summary}", ""]
 
@@ -143,5 +144,53 @@ def format_review_comment(
                 "",
             ]
 
-    lines += ["---", f"<sub>Model: `{model_name}` · Commit: `{head_sha[:7]}` · Süre: {duration_s:.1f} sn</sub>"]
+    footer = f"Model: `{model_name}` · Commit: `{head_sha[:7]}` · Süre: {duration_s:.1f} sn"
+    if rejected_count:
+        footer += f" · Doğrulama: {rejected_count} bulgu elendi"
+    lines += ["---", f"<sub>{footer}</sub>"]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Satır içi (inline) inceleme: özet + her bulgu için ilgili satıra bir yorum
+# ---------------------------------------------------------------------------
+SEVERITY_LABELS = {Severity.HIGH: "yüksek", Severity.MEDIUM: "orta", Severity.LOW: "düşük"}
+
+
+def format_inline_comment(f: Finding) -> str:
+    """Tek bir bulgunun, kodda ilgili satırın altına düşecek yorumu."""
+    return "\n".join([
+        f"{SEVERITY_ICONS[f.severity]} **{CATEGORY_LABELS[f.category]}** · önem: {SEVERITY_LABELS[f.severity]}",
+        f"**{f.title}**",
+        "",
+        f.explanation,
+        "",
+        f"**Öneri:** {f.suggestion}",
+    ])
+
+
+def inline_comments(result: ReviewResult) -> list[dict]:
+    """GitHub review API'sinin beklediği yorum listesi (önem derecesine göre sıralı).
+
+    Bulgular önce doğrulama katmanından geçmiş olmalı: satır, PR'da eklenen bir satır olmalı.
+    """
+    return [
+        {"path": f.file, "line": f.line, "side": "RIGHT", "body": format_inline_comment(f)}
+        for f in sorted(result.findings, key=lambda x: (SEVERITY_ORDER[x.severity], x.file, x.line))
+    ]
+
+
+def format_review_summary(
+    result: ReviewResult, model_name: str, head_sha: str, duration_s: float, rejected_count: int = 0
+) -> str:
+    """İncelemenin üst kısmı: özet ve bulguların kısa listesi. Ayrıntılar satır yorumlarındadır."""
+    lines = ["## 🤖 PR İnceleme Asistanı", "", f"**Özet:** {result.summary}", ""]
+    lines.append(f"**{len(result.findings)} bulgu** ilgili satırların yanına yorum olarak yazıldı:")
+    lines.append("")
+    for f in sorted(result.findings, key=lambda x: (SEVERITY_ORDER[x.severity], x.file, x.line)):
+        lines.append(f"- {SEVERITY_ICONS[f.severity]} [{CATEGORY_LABELS[f.category]}] {f.title} — `{f.file}:{f.line}`")
+    footer = f"Model: `{model_name}` · Commit: `{head_sha[:7]}` · Süre: {duration_s:.1f} sn"
+    if rejected_count:
+        footer += f" · Doğrulama: {rejected_count} bulgu elendi"
+    lines += ["", "---", f"<sub>{footer}</sub>"]
     return "\n".join(lines)

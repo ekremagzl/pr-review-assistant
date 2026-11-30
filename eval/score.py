@@ -16,6 +16,7 @@ Sayımlar:
 
 Kullanım:
     python eval/score.py eval/results/A_gemini.json eval/results/B_base_7b.json ...
+    python eval/score.py --validate ...   # her modelin yanına doğrulama katmanından geçmiş hali de eklenir
 """
 
 import json
@@ -170,13 +171,39 @@ def report(scores: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def validated_run(run: dict, testset: dict[str, dict]) -> dict:
+    """Bir çalıştırmanın bulgularını botun doğrulama katmanından (app/validate.py) geçirir.
+
+    Modeller yeniden çalıştırılmaz: kayıtlı bulgulara botun yaptığı elemenin aynısı uygulanır.
+    """
+    sys.path.insert(0, str(ROOT))
+    from app.review import Finding, ReviewResult
+    from app.validate import validate_result
+
+    results = {}
+    for case_id, r in run["results"].items():
+        raw = ReviewResult(summary="", findings=[Finding.model_validate(f) for f in r["findings"]])
+        kept, rejected = validate_result(raw, testset[case_id]["diff"])
+        results[case_id] = {**r, "findings": [f.model_dump(mode="json") for f in kept.findings],
+                            "rejected": len(rejected)}
+    return {**run, "name": run["name"] + " + doğrulama", "results": results}
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    paths = [Path(p) for p in sys.argv[1:]] or sorted((ROOT / "eval" / "results").glob("*.json"))
+    args = sys.argv[1:]
+    validate = "--validate" in args
+    paths = [Path(p) for p in args if p != "--validate"] or sorted((ROOT / "eval" / "results").glob("*.json"))
     if not paths:
         sys.exit("Sonuç dosyası yok. Önce eval/run_eval.py çalıştırın.")
     testset = load_testset()
-    scores = [score_run(json.loads(p.read_text(encoding="utf-8")), testset) for p in paths]
+    runs = []
+    for p in paths:
+        run = json.loads(p.read_text(encoding="utf-8"))
+        runs.append(run)
+        if validate:
+            runs.append(validated_run(run, testset))
+    scores = [score_run(run, testset) for run in runs]
     text = report(scores)
     print(text)
     out = ROOT / "eval" / "results" / "report.md"

@@ -3,13 +3,15 @@ import hmac
 import logging
 import time
 
+import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 from app import config
-from app.github_client import get_installation_token, get_pr_diff, new_http_client, post_pr_comment
+from app.github_client import get_installation_token, get_pr_diff, new_http_client, post_pr_comment, post_pr_review
 from app.github_events import REVIEW_ACTIONS, PullRequestEvent, parse_pull_request_event
 from app.llm import get_llm_client
-from app.review import format_review_comment, review_diff
+from app.review import format_review_comment, format_review_summary, inline_comments, review_diff
+from app.validate import validate_result
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 logger = logging.getLogger("pr-review")
@@ -105,8 +107,28 @@ async def run_review(pr_event: PullRequestEvent) -> None:
             duration = time.perf_counter() - started
             logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings), duration, llm.name)
 
-            # 9. Sonucu PR'a yorum olarak yaz
-            comment = format_review_comment(result, repo, pr_event.head_sha, llm.name, duration)
+            # 9. Doğrulama katmanı: diff'te olmayan dosya/satıra yazılan ve tekrar eden bulguları ele
+            result, rejected = validate_result(result, diff)
+            for r in rejected:
+                logger.info("Elendi (%s): %s:%s %s", r.reason, r.finding.file, r.finding.line, r.finding.title)
+
+            # 10. Sonucu PR'a yaz. Bulgu varsa satır içi inceleme: her bulgu ilgili satırın yanına düşer.
+            # GitHub incelemeyi reddederse (örn. 422: satır diff'te görünmüyor) bulgular kaybolmasın diye
+            # eski yönteme, tek parça genel yoruma dönülür.
+            if result.findings:
+                try:
+                    summary = format_review_summary(result, llm.name, pr_event.head_sha, duration, len(rejected))
+                    url = await post_pr_review(
+                        http, token, repo, number, pr_event.head_sha, summary, inline_comments(result)
+                    )
+                    logger.info("Satır içi inceleme yazıldı (%d yorum): %s", len(result.findings), url)
+                    return
+                except httpx.HTTPStatusError as e:
+                    logger.warning(
+                        "Satır içi inceleme reddedildi (%s): %s — genel yoruma dönülüyor",
+                        e.response.status_code, e.response.text[:300],
+                    )
+            comment = format_review_comment(result, repo, pr_event.head_sha, llm.name, duration, len(rejected))
             url = await post_pr_comment(http, token, repo, number, comment)
             logger.info("Yorum yazıldı: %s", url)
 

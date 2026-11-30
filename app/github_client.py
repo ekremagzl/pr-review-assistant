@@ -74,7 +74,7 @@ async def post_pr_comment(
     """PR'a genel (satıra bağlı olmayan) bir yorum yazar ve yorumun linkini döndürür.
 
     GitHub'da her PR aynı zamanda bir issue'dur; genel yorumlar issues endpoint'inden yazılır.
-    Satıra bağlı yorumlar ise İP2'de "pull request review" endpoint'i ile yazılacak.
+    Satıra bağlı yorumlar için post_pr_review kullanılır.
     """
     response = await http.post(
         f"/repos/{repo_full_name}/issues/{pr_number}/comments",
@@ -83,6 +83,40 @@ async def post_pr_comment(
             "Accept": "application/vnd.github+json",
         },
         json={"body": body},
+    )
+    response.raise_for_status()
+    return response.json()["html_url"]
+
+
+async def post_pr_review(
+    http: httpx.AsyncClient,
+    token: str,
+    repo_full_name: str,
+    pr_number: int,
+    commit_sha: str,
+    body: str,
+    comments: list[dict],
+) -> str:
+    """PR'a satır içi yorumlar içeren bir inceleme (review) yazar ve linkini döndürür.
+
+    Bir insanın "Files changed" sekmesinde bıraktığı yorumlar gibi görünür: her yorum ilgili
+    satırın altına düşer, geliştirici her birine ayrı cevap verebilir ya da "Resolve" diyebilir.
+
+    comments: [{"path": "app/x.py", "line": 12, "side": "RIGHT", "body": "..."}]
+      line = yeni dosyadaki satır numarası, side="RIGHT" = PR'ın yeni hali.
+    event="COMMENT": sadece yorum. "REQUEST_CHANGES" PR'ın birleştirilmesini engellerdi; bot bunu yapmaz.
+    commit_id: inceleme bu commit'e bağlanır. Arada yeni commit gelirse yorumlar eski sürümde kalır.
+
+    GitHub, diff'te görünmeyen bir satıra yazılan tek bir yorum yüzünden bile bütün incelemeyi
+    422 hatasıyla reddeder; bu yüzden yorumlar önce doğrulama katmanından (app/validate.py) geçer.
+    """
+    response = await http.post(
+        f"/repos/{repo_full_name}/pulls/{pr_number}/reviews",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+        },
+        json={"commit_id": commit_sha, "event": "COMMENT", "body": body, "comments": comments},
     )
     response.raise_for_status()
     return response.json()["html_url"]
