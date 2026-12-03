@@ -16,6 +16,7 @@ class PullRequestEvent:
     title: str
     head_sha: str         # İncelenen son commit
     changed_lines: int    # Eklenen + silinen satır (500 satır sınırı için)
+    base_sha: str = ""    # PR'ın hedef dalındaki commit: RAG bu hali indeksler
 
 
 def parse_pull_request_event(payload: dict) -> PullRequestEvent:
@@ -28,4 +29,5 @@ def parse_pull_request_event(payload: dict) -> PullRequestEvent:
         title=pr["title"],
         head_sha=pr["head"]["sha"],
         changed_lines=pr["additions"] + pr["deletions"],
+        base_sha=pr["base"]["sha"],
     )

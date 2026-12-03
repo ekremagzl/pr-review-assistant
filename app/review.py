@@ -98,14 +98,29 @@ Kurallar:
 - title, explanation, suggestion ve summary alanlarını Türkçe yaz."""
 
 
-def build_review_prompt(diff: str) -> str:
+CONTEXT_INTRO = """Diff'ten önce, değişen kodla ilgili depodaki kod parçaları veriliyor (RAG).
+
+## İlgili depo kodu (yalnızca bağlam)
+Bu kodlar PR'da DEĞİŞMEDİ; onlara bulgu yazma. Diff'teki satırları değerlendirirken kullan: çağrılan fonksiyon
+None dönebilir mi, argümanların sırası ve anlamı doğru mu, aynı türdeki kodda olan bir kontrol (yetki, doğrulama)
+burada eksik mi, çağrılan yardımcı fonksiyon güvensiz bir şey yapıyor mu? Bulguyu yine diff'teki satıra yaz;
+açıklamada hangi bağlam koduna dayandığını belirt."""
+
+
+def build_review_prompt(diff: str, context: str | None = None) -> str:
     """Modele giden kullanıcı mesajı. Eğitim verisi de bu fonksiyonla üretilir; böylece
-    ince ayarlı model eğitimde gördüğü biçimin aynısıyla çağrılır."""
-    return f"Aşağıdaki pull request diff'ini incele:\n\n```diff\n{annotate_diff(diff)}\n```"
+    ince ayarlı model eğitimde gördüğü biçimin aynısıyla çağrılır.
+
+    context: RAG'ın getirdiği depo kodu. Verilmezse mesaj İP2'deki ile birebir aynıdır
+    (RAG'sız ölçümler ve ince ayarlı modelin eğitim formatı değişmesin diye)."""
+    diff_block = f"```diff\n{annotate_diff(diff)}\n```"
+    if not context:
+        return f"Aşağıdaki pull request diff'ini incele:\n\n{diff_block}"
+    return f"Aşağıdaki pull request diff'ini incele. {CONTEXT_INTRO}\n\n{context}\n\n## Diff\n{diff_block}"
 
 
-async def review_diff(diff: str, llm: LLMClient) -> ReviewResult:
-    return await llm.generate_json(SYSTEM_PROMPT, build_review_prompt(diff), ReviewResult)
+async def review_diff(diff: str, llm: LLMClient, context: str | None = None) -> ReviewResult:
+    return await llm.generate_json(SYSTEM_PROMPT, build_review_prompt(diff, context), ReviewResult)
 
 
 # ---------------------------------------------------------------------------

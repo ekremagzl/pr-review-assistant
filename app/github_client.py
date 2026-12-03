@@ -68,6 +68,32 @@ async def get_pr_diff(http: httpx.AsyncClient, token: str, repo_full_name: str, 
     return response.text
 
 
+async def get_repo_tarball(http: httpx.AsyncClient, token: str, repo_full_name: str, ref: str) -> bytes:
+    """Reponun belirli bir commit'teki halini .tar.gz olarak indirir (RAG indeksi için).
+    GitHub geçici bir indirme adresine yönlendirir; yönlendirme izlenir."""
+    response = await http.get(
+        f"/repos/{repo_full_name}/tarball/{ref}",
+        headers={"Authorization": f"Bearer {token}"},
+        follow_redirects=True,
+        timeout=120.0,
+    )
+    response.raise_for_status()
+    return response.content
+
+
+async def get_file_at(http: httpx.AsyncClient, token: str, repo_full_name: str, path: str, ref: str) -> str | None:
+    """Bir dosyanın belirli bir commit'teki içeriği; dosya yoksa (ör. silinmiş) None."""
+    response = await http.get(
+        f"/repos/{repo_full_name}/contents/{path}",
+        params={"ref": ref},
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json"},
+    )
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.text
+
+
 async def post_pr_comment(
     http: httpx.AsyncClient, token: str, repo_full_name: str, pr_number: int, body: str
 ) -> str:

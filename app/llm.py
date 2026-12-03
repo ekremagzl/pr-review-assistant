@@ -83,11 +83,26 @@ class GeminiClient:
         raise RuntimeError(f"Hiçbir model cevap vermedi: {', '.join(self.models)}") from last_error
 
 
+def response_format(model: str, schema: type[BaseModel], mode: str) -> dict | str:
+    """Ollama'nın `format` alanı.
+
+    JSON şeması verilince Ollama (0.40) alanları alfabetik sırada yazdırıyor: önce category ve explanation,
+    sonra file ve line. İnce ayarlı modeller ise eğitimde file, line, category, ... sırasını öğrendi; v4'ün
+    3 doğrulama örneğinde bu sıra açıklamaları bozdu ve bir hatayı kaçırttı. İP2 test setinde etki küçük
+    (F1: v4 0,444 → 0,490, v2 0,596 → 0,542; 2026-12-03, tek çalıştırma). Eğitimdeki biçimi korumak için
+    ince ayarlı modellerde sadece geçerli JSON isteniyor. Ham modeller alan adlarını bilmediği için şemaya ihtiyaç duyuyor.
+    Cevap her durumda Pydantic ile doğrulanır.
+    """
+    if mode == "auto":
+        mode = "json" if model.rsplit("/", 1)[-1].startswith("pr-reviewer") else "schema"
+    return "json" if mode == "json" else schema.model_json_schema()
+
+
 class OllamaClient:
     """Bilgisayarda çalışan yerel model (Ollama). Kod hiçbir dış servise gönderilmez.
 
-    Ollama'nın /api/chat endpoint'i, `format` alanına JSON şeması verilince cevabı bu
-    şemaya uygun üretir; Gemini'deki structured output'un yerel karşılığı.
+    Ollama'nın /api/chat endpoint'i `format` alanıyla cevabı JSON'a zorlar; Gemini'deki
+    structured output'un yerel karşılığı (hangi modelde ne gönderildiği: response_format).
     """
 
     def __init__(self, base_url: str, model: str, timeout_s: float = 600, num_ctx: int = 8192):
@@ -104,7 +119,7 @@ class OllamaClient:
         body = {
             "model": self.model,
             "stream": False,
-            "format": schema.model_json_schema(),
+            "format": response_format(self.model, schema, config.OLLAMA_FORMAT),
             # temperature 0: aynı girdiye her seferinde aynı cevap (deneylerin tekrarlanabilmesi için)
             # num_predict: cevap uzunluğu sınırı. 10 bulgu ~1500 token tutar; model aynı bulguyu tekrar edip
             # döngüye girerse 10 dk beklemek yerine burada kesilir (bozuk JSON hatası olarak kaydedilir).
