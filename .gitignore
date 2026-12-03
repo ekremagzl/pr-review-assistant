@@ -228,3 +228,7 @@ training/data/
 training/data_v*/
 training/output/
 *.gguf
+
+# Web paneli
+node_modules/
+panel/dist/

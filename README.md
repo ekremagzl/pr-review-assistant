@@ -59,6 +59,16 @@ npx smee-client --url https://smee.io/<kanal> --target http://localhost:8000/web
 ```
 App'in kurulu olduğu repoda bir PR açın; birkaç saniye içinde asistanın yorumu görünür.
 
+### 5. Web paneli (inceleme geçmişi)
+Bot her incelemeyi PostgreSQL'e yazar (`docker compose up -d db`); veritabanı kapalıysa inceleme yine yapılır, sadece kaydedilmez.
+Panel için `.env` dosyasına uzun ve rastgele bir `PANEL_TOKEN` yazın (boşsa panel kapalıdır), sonra arayüzü derleyin:
+```bash
+cd panel
+npm ci --ignore-scripts
+npm run build
+```
+Uygulamayı yeniden başlatıp http://localhost:8000/panel/ adresini açın ve anahtarla girin. Arayüzü geliştirirken `npm run dev` kullanılabilir.
+
 ## Proje yapısı
 
 ```
@@ -69,6 +79,9 @@ app/
   review.py          İnceleme motoru (şema, prompt, yorum formatı)
   llm.py             Sağlayıcıdan bağımsız LLM katmanı (Gemini)
   config.py          Ayarlar
+  history.py         İnceleme geçmişi (PostgreSQL)
+  panel.py           Panel API'si (/api/reviews, PANEL_TOKEN ister)
+panel/               Web paneli (React + Vite)
 docs/                Mimari doküman, veri seti planı
 eval/                Değerlendirme scriptleri (İP2–İP3)
 tests/               Testler
