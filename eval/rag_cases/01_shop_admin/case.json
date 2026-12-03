@@ -1,0 +1,13 @@
+{
+  "repo": "local/shop-demo",
+  "description": "Admin paneline şifre sıfırlama ve sipariş istatistiği, siparişlere arama ve iptal eklenir.",
+  "notes": {
+    "shop/routes/admin.py:22": "reset_password'da @require_admin yok; diğer bütün admin metotlarında var",
+    "shop/routes/admin.py:25": "hash_password MD5 kullanıyor; docstring'i yeni şifrelerde kullanılmamasını söylüyor (security.py)",
+    "shop/routes/admin.py:26": "get_user kullanıcı yoksa None döndürüyor; user[\"email\"] TypeError verir (users.py)",
+    "shop/routes/admin.py:27": "send_email(to, subject): argümanlar ters, konu alıcı adresi yerine gidiyor (mail.py)",
+    "shop/routes/admin.py:34": "hiç sipariş yoksa sıfıra bölme",
+    "shop/routes/orders.py:21": "kullanıcı girdisi f-string ile SQL'e giriyor; db.raw parametre desteklemiyor",
+    "shop/routes/orders.py:24": "siparişin sahibi kontrol edilmiyor; get_order'da bu kontrol var (etiket fonksiyonun ortasında: def satırı da güncelleme satırı da ±3 içinde)"
+  }
+}

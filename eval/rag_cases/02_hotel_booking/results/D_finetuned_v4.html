@@ -1,0 +1,84 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Otel rezervasyonlarına iptal, uzatma, depozito ve oda takvimi; misafirlere refakatçi listesi, telefon güncelleme ve etiketler eklenir. · Model: <b>ollama/pr-reviewer-7b-v4</b> · Bağlam: 16 parça, ~1040 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">2/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>0/5</b></p><p>yanlış alarm: 0 · süre: 111.0 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">1/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>0/5</b></p><p>yanlış alarm: 0 · süre: 133.0 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>hotel/routes/bookings.py:41</code> <span class="tag ctx">bağlam gerekir</span><div class="note">find_booking starts_at&#x27;i saat dilimi bilgili (UTC) döndürüyor; datetime.now() saat dilimsiz, çıkarma TypeError verir (bookings.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>hotel/routes/bookings.py:55</code> <span class="tag ctx">bağlam gerekir</span><div class="note">is_free&#x27;nin son parametresi konaklanan son gecedir (dahil); çıkış günü verilince boş oda dolu görünüyor (availability.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>hotel/routes/bookings.py:66</code> <span class="tag ctx">bağlam gerekir</span><div class="note">charge_card ret durumunda istisna atmaz, False döndürür; sonuç kontrol edilmediği için ödenmemiş depozito ödendi sayılıyor (payments.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>hotel/routes/bookings.py:72</code> <span class="tag ctx">bağlam gerekir</span><div class="note">durum değeri &quot;canceled&quot; (tek l); &quot;cancelled&quot; ile karşılaştırınca iptal edilenler de takvimde görünüyor (bookings.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>hotel/routes/guests.py:21</code> <span class="tag ctx">bağlam gerekir</span><div class="note">full_profile kimlik ve pasaport numarası döndürüyor, API&#x27;de kullanılmaması yazıyor; public_profile kullanılmalı (guests.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>hotel/routes/guests.py:27</code> <span class="tag">diff'te görünür</span><div class="note">bütün hatalar sessizce yutuluyor, kayıt başarısız olsa da ok dönüyor</div></td><td class="hit">✓ <b>Hata sessizce yutuluyor</b><div class="expl">except bloğu hiçbir şey yapmadan geçiyor; hata oluştuğunda fonksiyon sessizce başarısız olur.</div></td><td class="hit">✓ <b>Güvenlik: açık arama (insecure direct object reference)</b><div class="expl">Kullanıcıdan alınan phone değeri kodda hiç kontrol edilmeden veritabanına gidiyor; saldırgan telefona erişim sağlar.</div></td></tr><tr><td class="bug"><code>hotel/routes/guests.py:31</code> <span class="tag">diff'te görünür</span><div class="note">değiştirilebilir varsayılan argüman: etiketler çağrılar arasında birikiyor</div></td><td class="hit">✓ <b>Paylaşılan mutable varsayılan argüman</b><div class="expl">Varsayılan boş liste tüm çağrılar arasında paylaşıılıyor; bir çağrıda eklenen eleman sonraki çağrılarda görünür.</div></td><td class="miss">✗ bulamadı</td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><p>yok</p></div><div><h3>RAG'lı</h3><p>yok</p></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 4.1 sn sürdü.</p><details><summary><code>hotel/bookings.py:6-13</code> <b>find_booking</b> — diff&#x27;te çağrılıyor (find_booking)</summary><pre>def find_booking(booking_id):
+    &quot;&quot;&quot;Rezervasyonu döndürür, yoksa None. starts_at saat dilimi bilgili (UTC) datetime&#x27;dır.&quot;&quot;&quot;
+    rows = db.query(&quot;SELECT * FROM bookings WHERE id = ?&quot;, (booking_id,))
+    if not rows:
+        return None
+    booking = rows[0]
+    booking[&quot;starts_at&quot;] = datetime.fromisoformat(booking[&quot;starts_at&quot;])  # ör. 2026-05-01T12:00:00+00:00
+    return booking</pre></details><details><summary><code>hotel/bookings.py:29-30</code> <b>cancel</b> — diff&#x27;te çağrılıyor (cancel)</summary><pre>def cancel(booking_id):
+    db.execute(&quot;UPDATE bookings SET status = &#x27;canceled&#x27; WHERE id = ?&quot;, (booking_id,))</pre></details><details><summary><code>hotel/locks.py:8-12</code> <b>room_lock</b> — diff&#x27;te çağrılıyor (room_lock)</summary><pre>@contextmanager
+def room_lock(room_id):
+    &quot;&quot;&quot;Müsaitlik kontrolü ile kaydın yazılması arasına başka istek girmesin diye tutulur.&quot;&quot;&quot;
+    with _locks[room_id]:
+        yield</pre></details><details><summary><code>hotel/availability.py:4-10</code> <b>is_free</b> — diff&#x27;te çağrılıyor (is_free)</summary><pre>def is_free(room_id, first_night, last_night):
+    &quot;&quot;&quot;Oda bu geceler boş mu? İki uç da DAHİLDİR: last_night konaklanan son gecedir, çıkış günü değildir.&quot;&quot;&quot;
+    rows = db.query(
+        &quot;SELECT 1 FROM bookings WHERE room_id = ? AND status = &#x27;active&#x27; AND check_in &lt;= ? AND check_out &gt; ?&quot;,
+        (room_id, last_night.isoformat(), first_night.isoformat()),
+    )
+    return not rows</pre></details><details><summary><code>hotel/bookings.py:33-34</code> <b>set_check_out</b> — diff&#x27;te çağrılıyor (set_check_out)</summary><pre>def set_check_out(booking_id, check_out):
+    db.execute(&quot;UPDATE bookings SET check_out = ? WHERE id = ?&quot;, (check_out.isoformat(), booking_id))</pre></details><details><summary><code>hotel/payments.py:6-9</code> <b>charge_card</b> — diff&#x27;te çağrılıyor (charge_card)</summary><pre>def charge_card(card_token, amount):
+    &quot;&quot;&quot;Karttan TL cinsinden tutarı çeker. Banka reddederse istisna fırlatmaz, False döndürür.&quot;&quot;&quot;
+    response = requests.post(GATEWAY, json={&quot;token&quot;: card_token, &quot;amount&quot;: str(amount)}, timeout=10)
+    return response.status_code == 200</pre></details><details><summary><code>hotel/bookings.py:37-38</code> <b>mark_deposit_paid</b> — diff&#x27;te çağrılıyor (mark_deposit_paid)</summary><pre>def mark_deposit_paid(booking_id):
+    db.execute(&quot;UPDATE bookings SET deposit_paid = 1 WHERE id = ?&quot;, (booking_id,))</pre></details><details><summary><code>hotel/bookings.py:16-18</code> <b>bookings_for_room</b> — diff&#x27;te çağrılıyor (bookings_for_room)</summary><pre>def bookings_for_room(room_id):
+    &quot;&quot;&quot;Odanın bütün rezervasyonları. status değeri &quot;active&quot; veya &quot;canceled&quot; olur.&quot;&quot;&quot;
+    return db.query(&quot;SELECT * FROM bookings WHERE room_id = ? ORDER BY check_in&quot;, (room_id,))</pre></details><details><summary><code>hotel/db.py:7-9</code> <b>query</b> — diff&#x27;te çağrılıyor (query)</summary><pre>def query(sql, params=()):
+    &quot;&quot;&quot;Parametreli SELECT; satırları dict listesi olarak döndürür.&quot;&quot;&quot;
+    return [dict(r) for r in _conn.execute(sql, params).fetchall()]</pre></details><details><summary><code>hotel/guests.py:4-7</code> <b>full_profile</b> — diff&#x27;te çağrılıyor (full_profile)</summary><pre>def full_profile(guest_id):
+    &quot;&quot;&quot;Kimlik ve pasaport numarası dahil bütün alanlar. Yalnızca emniyet bildirimi içindir, API&#x27;den döndürülmez.&quot;&quot;&quot;
+    rows = db.query(&quot;SELECT id, name, phone, identity_no, passport_no FROM guests WHERE id = ?&quot;, (guest_id,))
+    return rows[0] if rows else None</pre></details><details><summary><code>hotel/db.py:12-14</code> <b>execute</b> — diff&#x27;te çağrılıyor (execute)</summary><pre>def execute(sql, params=()):
+    with _conn:
+        return _conn.execute(sql, params).rowcount</pre></details><details><summary><code>hotel/routes/bookings.py:8-27</code> <b>BookingRoutes</b> — değişen metodun sınıfı (BookingRoutes)</summary><pre>class BookingRoutes:
+    prefix = &quot;/bookings&quot;
+
+    def create_booking(self, request):
+
+    def get_booking(self, request, booking_id):</pre></details><details><summary><code>hotel/routes/guests.py:5-13</code> <b>GuestRoutes</b> — değişen metodun sınıfı (GuestRoutes)</summary><pre>class GuestRoutes:
+    prefix = &quot;/guests&quot;
+
+    def me(self, request):
+
+    def rename(self, request):</pre></details><details><summary><code>hotel/routes/bookings.py:11-21</code> <b>BookingRoutes.create_booking</b> — benzer kod (benzerlik 0.84)</summary><pre>    def create_booking(self, request):
+        data = request.json
+        check_in = date.fromisoformat(data[&quot;check_in&quot;])
+        check_out = date.fromisoformat(data[&quot;check_out&quot;])
+        if check_out &lt;= check_in:
+            return {&quot;error&quot;: &quot;çıkış tarihi girişten sonra olmalı&quot;}, 400
+        with room_lock(data[&quot;room_id&quot;]):
+            if not is_free(data[&quot;room_id&quot;], check_in, check_out - timedelta(days=1)):
+                return {&quot;error&quot;: &quot;oda dolu&quot;}, 409
+            insert_booking(request.user[&quot;guest_id&quot;], data[&quot;room_id&quot;], check_in, check_out)
+        return {&quot;ok&quot;: True}, 201</pre></details><details><summary><code>hotel/routes/bookings.py:23-27</code> <b>BookingRoutes.get_booking</b> — benzer kod (benzerlik 0.81)</summary><pre>    def get_booking(self, request, booking_id):
+        booking = find_booking(booking_id)
+        if booking is None or booking[&quot;guest_id&quot;] != request.user[&quot;guest_id&quot;]:
+            return {&quot;error&quot;: &quot;rezervasyon bulunamadı&quot;}, 404
+        return booking</pre></details><details><summary><code>hotel/guests.py:10-13</code> <b>public_profile</b> — benzer kod (benzerlik 0.73)</summary><pre>def public_profile(guest_id):
+    &quot;&quot;&quot;API cevaplarında kullanılacak alanlar: id ve ad.&quot;&quot;&quot;
+    rows = db.query(&quot;SELECT id, name FROM guests WHERE id = ?&quot;, (guest_id,))
+    return rows[0] if rows else None</pre></details>
+</body></html>

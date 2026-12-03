@@ -1,0 +1,51 @@
+diff --git a/shop/routes/admin.py b/shop/routes/admin.py
+index da0b136..8b1e3b9 100644
+--- a/shop/routes/admin.py
++++ b/shop/routes/admin.py
+@@ -1,6 +1,7 @@
+ from shop import db
+-from shop.security import require_admin
+-from shop.users import get_user
++from shop.mail import send_email
++from shop.security import hash_password, require_admin
++from shop.users import get_user, set_password_hash
+ 
+ 
+ class AdminRoutes:
+@@ -17,3 +18,17 @@
+             return {"error": "kullanıcı bulunamadı"}, 404
+         db.execute("UPDATE users SET banned = 1 WHERE id = ?", (user_id,))
+         return {"ok": True}
++
++    def reset_password(self, request, user_id):
++        user = get_user(user_id)
++        new_password = request.json["password"]
++        set_password_hash(user_id, hash_password(new_password))
++        email = user["email"]
++        send_email("Şifreniz sıfırlandı", email)
++        return {"ok": True}
++
++    @require_admin
++    def order_stats(self, request):
++        orders = db.query("SELECT total FROM orders")
++        total = sum(o["total"] for o in orders)
++        return {"count": len(orders), "average": total / len(orders)}
+diff --git a/shop/routes/orders.py b/shop/routes/orders.py
+index 8510eac..bff67c9 100644
+--- a/shop/routes/orders.py
++++ b/shop/routes/orders.py
+@@ -15,3 +15,14 @@
+ 
+     def my_orders(self, request):
+         return db.query("SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC", (request.user["id"],))
++
++    def search_orders(self, request):
++        term = request.args.get("q", "")
++        return db.raw(f"SELECT * FROM orders WHERE note LIKE '%{term}%'")
++
++    def cancel_order(self, request, order_id):
++        order = db.find("orders", order_id)
++        if order is None:
++            return {"error": "sipariş bulunamadı"}, 404
++        db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
++        return {"ok": True}

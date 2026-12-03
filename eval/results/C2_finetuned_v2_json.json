@@ -1,0 +1,267 @@
+{
+ "name": "C2_finetuned_v2_json",
+ "provider": "ollama",
+ "model": "ollama/pr-reviewer-7b-v2",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 221.5,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Kod içine yazılmış gizli anahtar",
+     "explanation": "API_KEY değeri kaynak koda düz metin olarak yazılmış; repoya erişen herkes bu anahtarı görebilir.",
+     "suggestion": "Gizli değerleri ortam değişkeninden okuyun: os.environ[\"DB_PASSWORD\"]"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL injection (f-string)",
+     "explanation": "Kullanıcıdan gelen username değeri f-string ile doğrudan SQL sorgusuna ekleniyor; saldırgan sorguyu değiştirebilir.",
+     "suggestion": "Parametreli sorgu kullanın: cursor.execute(\"... WHERE name = ?\", (username,))"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş listede sıfıra bölme",
+     "explanation": "Liste boş olduğunda len(numbers) sıfır olur ve ZeroDivisionError fırlatılır.",
+     "suggestion": "Bölmeden önce listenin boş olup olmadığını kontrol edin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz deserialization (pickle)",
+     "explanation": "Kullanıcının girdisi pickle ile nesne oluşturuluyor; bu uzaktan kod çalıştırmaya (RCE) izin verir.",
+     "suggestion": "Dış kaynaklı veri için JSON gibi güvenli bir format kullanın."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz iç içe döngü (O(n^2) ve üstü)",
+     "explanation": "İç içe iki döngü listedeki her elemanı karşılaştırmaya çalışır; liste büyüdükçe çalışma zamanı karesel artar.",
+     "suggestion": "Görülen elemanları bir set'te tutarak tek geçişte bulun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "medium",
+     "title": "Komut enjeksiyonu (shell=True)",
+     "explanation": "host değeri shell=True ile kabuğa aktarılıyor; içine '; rm -rf' gibi ek komutlar yazılabilir.",
+     "suggestion": "shell=True kullanmayın, argümanları liste olarak verin: subprocess.run([\"ping\", \"-c 1\", host])"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz True karşılaştırması",
+     "explanation": "'== True' ile karşılaştırma gereksizdir; 'if x:' yeterlidir.",
+     "suggestion": "Doğrudan 'if user[...]:' yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 662,
+    "total_s": 220.5292169
+   }
+  },
+  "02_refunds": {
+   "seconds": 19.4,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 853,
+    "output_tokens": 22,
+    "total_s": 18.7713449
+   }
+  },
+  "03_uploads": {
+   "seconds": 41.7,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 22,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz False karşılaştırması",
+     "explanation": "'== False' ile karşılaştırma gereksizdir; 'not' kullanmak daha okunur.",
+     "suggestion": "'if not ...:' yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 92,
+    "total_s": 41.0313778
+   }
+  },
+  "04_sales_report": {
+   "seconds": 79.8,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL injection (% ile biçimlendirme)",
+     "explanation": "Sorgu metni % operatörüyle year, month, region eklenerek oluşturuluyor; sürücünün parametre mekanizması devre dışı kalır ve SQL injection mümkün olur.",
+     "suggestion": "Değeri ayrı parametre olarak verin: cur.execute(\"... WHERE year = %s\", (year,))"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 31,
+     "category": "performance",
+     "severity": "low",
+     "title": "Döngüde string birleştirme",
+     "explanation": "Her adımda csv değişkenine ekleme yapılıyor; her seferinde yeni bir string oluşturulduğu için uzun listelerde maliyet karesel artar.",
+     "suggestion": "Satırları listede toplayıp ''.join(...) ile birleştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 919,
+    "output_tokens": 229,
+    "total_s": 79.2472751
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 17.8,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 794,
+    "output_tokens": 22,
+    "total_s": 17.134194
+   }
+  },
+  "06_notifier": {
+   "seconds": 79.7,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Değiştirilebilir varsayılan argüman",
+     "explanation": "Varsayılan liste tüm nesneler arasında paylaşılır; bir çağrıda eklenen eleman sonraki çağrılarda da görünür.",
+     "suggestion": "Varsayılanı None yapın ve __init__ içinde yeni bir liste oluşturun."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Lambda ile dönme ve değişiklik yapma",
+     "explanation": "Döngü içinde lambda ile dönme; listedeki tüm eleman için aynı kaplama fonksiyonu oluşturulur (kapatıcı adet sayısı kadar); bu kapatıcılar bir arada olduğu zaman kaynak tüketicidir.",
+     "suggestion": "Döngüden önce partial veya functools.partialwithmethod ile bir kez tanımlayın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 814,
+    "output_tokens": 236,
+    "total_s": 79.0647039
+   }
+  },
+  "07_inventory": {
+   "seconds": 69.1,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "readability",
+     "severity": "low",
+     "title": "Değişiklik yapılıyor ama sonucu atlanıyor",
+     "explanation": "strip().title() sonucunu yok atıyor; metin değişmez.",
+     "suggestion": "Değişikliği result'a atayın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Ulaşılamayan kod (dead code)",
+     "explanation": "List comprehension'da return hatayı yakalamaz; koşul sağlanmazsa fonksiyon hiçbir değer döndürmez.",
+     "suggestion": "Koşulu ifadenin içinde kontrol edin."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 815,
+    "output_tokens": 188,
+    "total_s": 68.5007706
+   }
+  },
+  "08_settings": {
+   "seconds": 86.7,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 8,
+     "category": "security",
+     "severity": "high",
+     "title": "Ayarlarda düz metin gizli bilgi",
+     "explanation": "Ayarlar sözlüğünde açıkça yazılmış bir gizli anahtar var; dosya paylaşıldığında veya repoya gönderildiğinde bu bilgi dışa çıkarabilir.",
+     "suggestion": "Değeri ortam değişkeninden okuyun: os.environ[\"DB_PASSWORD\"]"
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 25,
+     "category": "security",
+     "severity": "high",
+     "title": "Hata sessizce yutuluyor",
+     "explanation": "Okuma sırasında oluşan her hata yakalanıp yok sayılıyor; dosya eksik veya bozuksa fonksiyon sessizce None döndürür ve sorun ileride anlaşılmaz bir yerde ortaya çıkar.",
+     "suggestion": "Hatayı loglayıp yeniden fırlatın ya da açık bir varsayılan değer döndürün."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 786,
+    "output_tokens": 246,
+    "total_s": 86.0906917
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 19.3,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 848,
+    "output_tokens": 22,
+    "total_s": 18.6411204
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 19.6,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v2",
+   "stats": {
+    "input_tokens": 869,
+    "output_tokens": 22,
+    "total_s": 19.0147622
+   }
+  }
+ }
+}

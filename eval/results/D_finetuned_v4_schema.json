@@ -1,0 +1,232 @@
+{
+ "name": "D_finetuned_v4_schema",
+ "provider": "ollama",
+ "model": "ollama/pr-reviewer-7b-v4",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 184.5,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Açık gizli anahtar",
+     "explanation": "Kodda bir gizli anahtar (API_KEY) açıkça yazılmış; dosya paylaşıldığında veya repoya gönderildiğinde gizli bilgi sızar.",
+     "suggestion": "Gizli değerleri ortam değişkeninden okuyun: os.environ[\"API_KEY\"]."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş liste için sıfıra bölme riski",
+     "explanation": "Boş listede len(numbers) sıfır olur ve ZeroDivisionError fırlatılır.",
+     "suggestion": "Bölmeden önce numbers'ın boş olup olmadığını kontrol edin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz deserialization (pickle)",
+     "explanation": "pickle.loads güvenilmeyen veriyle kullanıldığında uzaktan kod çalıştırmaya (RCE) izin verir.",
+     "suggestion": "Dışarıdan gelen veri için json gibi güvenli bir format okuyun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz iç içe döngü (O(n^2) ve üstü)",
+     "explanation": "İç içe iki döngü ve 'not in' araması liste üzerinde her elemanın kendisine göre bir kez kontrol eder; kompleksitesi O(n^2).",
+     "suggestion": "Görülen elemanları bir set'te tutarak tek geçişte bulun."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "dict['key'] yerine dict.get('key')",
+     "explanation": "dict['key'] ile dict.get('key') karşılaştırılınca TypeError oluşur çünkü dict['key'] None olduğunda KeyError fırlatır.",
+     "suggestion": "Değer için dict.get kullanın veya 'in' ile anahtar varlığını kontrol edin."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 511,
+    "total_s": 183.3762226
+   }
+  },
+  "02_refunds": {
+   "seconds": 10.4,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 853,
+    "output_tokens": 24,
+    "total_s": 9.716871
+   }
+  },
+  "03_uploads": {
+   "seconds": 41.7,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 23,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz False karşılaştırması",
+     "explanation": "Gereksiz boğazlama (unnecessary chaining) ile karşılaştırılıyor: if x == False: yerine if not x:",
+     "suggestion": "if not path:"
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 99,
+    "total_s": 41.0173542
+   }
+  },
+  "04_sales_report": {
+   "seconds": 50.8,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 16,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Döngüde ayrı sorgu (N+1)",
+     "explanation": "Döngüde her adımda yeni bir sorgu çalıştırılıyor; aynı veritabanına aynı adaletli bağlantı için döngü sayısı kadar istek oluşur.",
+     "suggestion": "Tek sorguda GROUP BY ile tüm değerleri çekin."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 919,
+    "output_tokens": 126,
+    "total_s": 50.1649832
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 39.9,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "high",
+     "title": "JWT imzası doğrulanmıyor",
+     "explanation": "JWT imzası doğrulanmıyor; imza değiştirilerek token oluşturulabilir ve doğrulamaya hiç geçmiyor.",
+     "suggestion": "options'da verify_signature=False'yi kaldırın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 794,
+    "output_tokens": 106,
+    "total_s": 39.198379
+   }
+  },
+  "06_notifier": {
+   "seconds": 44.0,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Döngüde liste değiştiriliyor",
+     "explanation": "Döngü sırasında liste değiştiriliyor; beklenmeyen elemanlar kaçaklanabilir.",
+     "suggestion": "Yeni bir liste oluşturun: [u for u in users if u.active] sayfadan önce."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 814,
+    "output_tokens": 112,
+    "total_s": 43.2952373
+   }
+  },
+  "07_inventory": {
+   "seconds": 71.8,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None ile 'is' karşılaştırması",
+     "explanation": "Koşulda '==' yerine 'is' kullanılıyor; type ile None karşılaştırılıyor.",
+     "suggestion": "'p.status is \"active\"' yazın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "dict values()'ü üzerinde 'in' kullanılıyor",
+     "explanation": "dict'in values()'ü üzerinde 'in' kullanmak anahtarları değil değerleri kontrol eder; aradığımız özellik bulunamaz.",
+     "suggestion": "'if product.sku in discontinued.values():' yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 815,
+    "output_tokens": 187,
+    "total_s": 71.1425443
+   }
+  },
+  "08_settings": {
+   "seconds": 44.0,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 8,
+     "category": "security",
+     "severity": "high",
+     "title": "Dışa açık ayar dosyası",
+     "explanation": "Dışarıdan okunabilen ayar dosyasında düz metin gizli bilgi (line 8)",
+     "suggestion": "Değerleri ortam değişkenine atayın: os.environ[\"DB_PASSWORD\"] sayfaya yazmayın."
+    }
+   ],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 786,
+    "output_tokens": 114,
+    "total_s": 43.335136
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 10.1,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 848,
+    "output_tokens": 24,
+    "total_s": 9.3546397
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 9.9,
+   "findings": [],
+   "error": null,
+   "model_used": "ollama/pr-reviewer-7b-v4",
+   "stats": {
+    "input_tokens": 869,
+    "output_tokens": 24,
+    "total_s": 9.2242254
+   }
+  }
+ }
+}

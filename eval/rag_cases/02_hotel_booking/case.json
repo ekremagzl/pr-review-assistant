@@ -1,0 +1,13 @@
+{
+  "repo": "local/hotel-demo",
+  "description": "Otel rezervasyonlarına iptal, uzatma, depozito ve oda takvimi; misafirlere refakatçi listesi, telefon güncelleme ve etiketler eklenir.",
+  "notes": {
+    "hotel/routes/bookings.py:41": "find_booking starts_at'i saat dilimi bilgili (UTC) döndürüyor; datetime.now() saat dilimsiz, çıkarma TypeError verir (bookings.py)",
+    "hotel/routes/bookings.py:55": "is_free'nin son parametresi konaklanan son gecedir (dahil); çıkış günü verilince boş oda dolu görünüyor (availability.py)",
+    "hotel/routes/bookings.py:66": "charge_card ret durumunda istisna atmaz, False döndürür; sonuç kontrol edilmediği için ödenmemiş depozito ödendi sayılıyor (payments.py)",
+    "hotel/routes/bookings.py:72": "durum değeri \"canceled\" (tek l); \"cancelled\" ile karşılaştırınca iptal edilenler de takvimde görünüyor (bookings.py)",
+    "hotel/routes/guests.py:21": "full_profile kimlik ve pasaport numarası döndürüyor, API'de kullanılmaması yazıyor; public_profile kullanılmalı (guests.py)",
+    "hotel/routes/guests.py:27": "bütün hatalar sessizce yutuluyor, kayıt başarısız olsa da ok dönüyor",
+    "hotel/routes/guests.py:31": "değiştirilebilir varsayılan argüman: etiketler çağrılar arasında birikiyor"
+  }
+}

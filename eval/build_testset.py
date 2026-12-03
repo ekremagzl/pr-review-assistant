@@ -50,7 +50,9 @@ def parse_labels(text: str):
             unknown = set(categories) - VALID
             if unknown:
                 raise ValueError(f"satır {number}: bilinmeyen kategori {unknown}")
-            labels.append({"line": number, "kind": kind, "categories": categories, "ood": "ood" in parts[1:]})
+            labels.append({"line": number, "kind": kind, "categories": categories, "ood": "ood" in parts[1:],
+                           # ctx: hata ancak başka dosyaya/fonksiyona bakınca anlaşılıyor (RAG ölçümü, eval/rag_cases)
+                           "needs_context": "ctx" in parts[1:]})
             line = line[: mark.start()]
         lines.append(line)
     return lines, labels

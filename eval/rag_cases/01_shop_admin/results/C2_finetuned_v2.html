@@ -1,0 +1,77 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Admin paneline şifre sıfırlama ve sipariş istatistiği, siparişlere arama ve iptal eklenir. · Model: <b>ollama/pr-reviewer-7b-v2</b> · Bağlam: 13 parça, ~757 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">1/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>0/5</b></p><p>yanlış alarm: 1 · süre: 148.6 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">1/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>0/5</b></p><p>yanlış alarm: 0 · süre: 125.8 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>shop/routes/admin.py:22</code> <span class="tag ctx">bağlam gerekir</span><div class="note">reset_password&#x27;da @require_admin yok; diğer bütün admin metotlarında var</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/admin.py:25</code> <span class="tag ctx">bağlam gerekir</span><div class="note">hash_password MD5 kullanıyor; docstring&#x27;i yeni şifrelerde kullanılmamasını söylüyor (security.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/admin.py:26</code> <span class="tag ctx">bağlam gerekir</span><div class="note">get_user kullanıcı yoksa None döndürüyor; user[&quot;email&quot;] TypeError verir (users.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/admin.py:27</code> <span class="tag ctx">bağlam gerekir</span><div class="note">send_email(to, subject): argümanlar ters, konu alıcı adresi yerine gidiyor (mail.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/orders.py:24</code> <span class="tag ctx">bağlam gerekir</span><div class="note">siparişin sahibi kontrol edilmiyor; get_order&#x27;da bu kontrol var (etiket fonksiyonun ortasında: def satırı da güncelleme satırı da ±3 içinde)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/admin.py:34</code> <span class="tag">diff'te görünür</span><div class="note">hiç sipariş yoksa sıfıra bölme</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>shop/routes/orders.py:21</code> <span class="tag">diff'te görünür</span><div class="note">kullanıcı girdisi f-string ile SQL&#x27;e giriyor; db.raw parametre desteklemiyor</div></td><td class="hit">✓ <b>SQL injection (% ile)</b><div class="expl">Sorgu metni % ile dinamik ekleniyor; kullanıcı girdisi içindeki % karakteri SQL injection&#x27;a izin verir.</div></td><td class="hit">✓ <b>SQL injection</b><div class="expl">Kullanıcıdan gelen term değeri SQL sorgusunda string birleştirmeyle ekleniyor; saldırgan sorguyu değiştirebilir ve veritabanına SQL injection yapabilir.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><ul><li><code>shop/routes/orders.py:21</code> Döngü içinde veritabanı sorgusu (N+1)</li></ul></div><div><h3>RAG'lı</h3><p>yok</p></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 3.0 sn sürdü.</p><details><summary><code>shop/users.py:4-6</code> <b>get_user</b> — diff&#x27;te çağrılıyor (get_user)</summary><pre>def get_user(user_id):
+    &quot;&quot;&quot;Kullanıcıyı döndürür. Böyle bir kullanıcı yoksa None döner.&quot;&quot;&quot;
+    return db.find(&quot;users&quot;, user_id)</pre></details><details><summary><code>shop/users.py:14-15</code> <b>set_password_hash</b> — diff&#x27;te çağrılıyor (set_password_hash)</summary><pre>def set_password_hash(user_id, password_hash):
+    db.execute(&quot;UPDATE users SET password_hash = ? WHERE id = ?&quot;, (password_hash, user_id))</pre></details><details><summary><code>shop/security.py:22-25</code> <b>hash_password</b> — diff&#x27;te çağrılıyor (hash_password)</summary><pre>def hash_password(password):
+    &quot;&quot;&quot;ESKİ: v1 kullanıcılarını doğrulamak için duruyor. MD5 tuzsuz ve hızlıdır, yeni şifrelerde KULLANMAYIN;
+    yerine hash_password_secure kullanın.&quot;&quot;&quot;
+    return hashlib.md5(password.encode()).hexdigest()</pre></details><details><summary><code>shop/mail.py:6-10</code> <b>send_email</b> — diff&#x27;te çağrılıyor (send_email)</summary><pre>def send_email(to, subject, body=&quot;&quot;):
+    &quot;&quot;&quot;E-posta gönderir. Sıra: önce alıcı adresi, sonra konu.&quot;&quot;&quot;
+    if &quot;@&quot; not in to:
+        raise ValueError(f&quot;geçersiz e-posta adresi: {to}&quot;)
+    logger.info(&quot;mail -&gt; %s: %s&quot;, to, subject)</pre></details><details><summary><code>shop/security.py:10-19</code> <b>require_admin</b> — diff&#x27;te çağrılıyor (require_admin)</summary><pre>def require_admin(handler):
+    &quot;&quot;&quot;Admin olmayan kullanıcıların isteğini reddeder. Bütün admin endpoint&#x27;lerinde kullanılmalı.&quot;&quot;&quot;
+
+    @functools.wraps(handler)
+    def wrapper(self, request, *args, **kwargs):
+        if not request.user or not request.user.get(&quot;is_admin&quot;):
+            raise Forbidden(&quot;admin yetkisi gerekli&quot;)
+        return handler(self, request, *args, **kwargs)
+
+    return wrapper</pre></details><details><summary><code>shop/db.py:9-11</code> <b>query</b> — diff&#x27;te çağrılıyor (query)</summary><pre>def query(sql, params=()):
+    &quot;&quot;&quot;Parametreli sorgu: değerler `?` yerine güvenli biçimde yerleştirilir.&quot;&quot;&quot;
+    return [dict(r) for r in _conn.execute(sql, params).fetchall()]</pre></details><details><summary><code>shop/db.py:14-17</code> <b>raw</b> — diff&#x27;te çağrılıyor (raw)</summary><pre>def raw(sql):
+    &quot;&quot;&quot;Hazır SQL metnini OLDUĞU GİBİ çalıştırır; parametre desteği yoktur.
+    Sadece kod içinde sabit yazılmış, kullanıcı girdisi içermeyen sorgular için (ör. bakım işleri).&quot;&quot;&quot;
+    return [dict(r) for r in _conn.executescript(sql).fetchall()]</pre></details><details><summary><code>shop/db.py:25-27</code> <b>execute</b> — diff&#x27;te çağrılıyor (execute)</summary><pre>def execute(sql, params=()):
+    with _conn:
+        _conn.execute(sql, params)</pre></details><details><summary><code>shop/routes/admin.py:6-19</code> <b>AdminRoutes</b> — değişen metodun sınıfı (AdminRoutes)</summary><pre>class AdminRoutes:
+    prefix = &quot;/admin&quot;
+
+    @require_admin
+    def list_users(self, request):
+
+    @require_admin
+    def ban_user(self, request, user_id):</pre></details><details><summary><code>shop/routes/orders.py:5-17</code> <b>OrderRoutes</b> — değişen metodun sınıfı (OrderRoutes)</summary><pre>class OrderRoutes:
+    prefix = &quot;/orders&quot;
+
+    def get_order(self, request, order_id):
+
+    def my_orders(self, request):</pre></details><details><summary><code>shop/routes/orders.py:8-14</code> <b>OrderRoutes.get_order</b> — benzer kod (benzerlik 0.76)</summary><pre>    def get_order(self, request, order_id):
+        order = db.find(&quot;orders&quot;, order_id)
+        if order is None:
+            return {&quot;error&quot;: &quot;sipariş bulunamadı&quot;}, 404
+        if order[&quot;user_id&quot;] != request.user[&quot;id&quot;]:
+            raise Forbidden(&quot;bu sipariş size ait değil&quot;)
+        return order</pre></details><details><summary><code>shop/routes/admin.py:13-19</code> <b>AdminRoutes.ban_user</b> — benzer kod (benzerlik 0.74)</summary><pre>    @require_admin
+    def ban_user(self, request, user_id):
+        user = get_user(user_id)
+        if user is None:
+            return {&quot;error&quot;: &quot;kullanıcı bulunamadı&quot;}, 404
+        db.execute(&quot;UPDATE users SET banned = 1 WHERE id = ?&quot;, (user_id,))
+        return {&quot;ok&quot;: True}</pre></details><details><summary><code>shop/routes/admin.py:9-11</code> <b>AdminRoutes.list_users</b> — benzer kod (benzerlik 0.73)</summary><pre>    @require_admin
+    def list_users(self, request):
+        return db.query(&quot;SELECT id, email, is_admin FROM users ORDER BY id&quot;)</pre></details>
+</body></html>

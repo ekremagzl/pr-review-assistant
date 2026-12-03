@@ -1,0 +1,101 @@
+diff --git a/hotel/routes/bookings.py b/hotel/routes/bookings.py
+index 9b71a19..0176c77 100644
+--- a/hotel/routes/bookings.py
++++ b/hotel/routes/bookings.py
+@@ -1,8 +1,16 @@
+-from datetime import date, timedelta
++from datetime import date, datetime, timedelta
+ 
+ from hotel.availability import is_free
+-from hotel.bookings import find_booking, insert_booking
++from hotel.bookings import (
++    bookings_for_room,
++    cancel,
++    find_booking,
++    insert_booking,
++    mark_deposit_paid,
++    set_check_out,
++)
+ from hotel.locks import room_lock
++from hotel.payments import charge_card
+ 
+ 
+ class BookingRoutes:
+@@ -25,3 +33,41 @@
+         if booking is None or booking["guest_id"] != request.user["guest_id"]:
+             return {"error": "rezervasyon bulunamadı"}, 404
+         return booking
++
++    def cancel_booking(self, request, booking_id):
++        booking = find_booking(booking_id)
++        if booking is None or booking["guest_id"] != request.user["guest_id"]:
++            return {"error": "rezervasyon bulunamadı"}, 404
++        if booking["starts_at"] - datetime.now() < timedelta(hours=24):
++            return {"error": "son 24 saatte iptal edilemez"}, 409
++        cancel(booking_id)
++        return {"ok": True}
++
++    def extend_booking(self, request, booking_id):
++        booking = find_booking(booking_id)
++        if booking is None or booking["guest_id"] != request.user["guest_id"]:
++            return {"error": "rezervasyon bulunamadı"}, 404
++        old_end = date.fromisoformat(booking["check_out"])
++        new_end = date.fromisoformat(request.json["check_out"])
++        if new_end <= old_end:
++            return {"error": "yeni çıkış tarihi daha geç olmalı"}, 400
++        with room_lock(booking["room_id"]):
++            if not is_free(booking["room_id"], old_end, new_end):
++                return {"error": "oda dolu"}, 409
++            set_check_out(booking_id, new_end)
++        return {"ok": True}
++
++    def pay_deposit(self, request, booking_id):
++        booking = find_booking(booking_id)
++        if booking is None or booking["guest_id"] != request.user["guest_id"]:
++            return {"error": "rezervasyon bulunamadı"}, 404
++        if booking["deposit_paid"]:
++            return {"error": "depozito zaten ödendi"}, 409
++        charge_card(request.json["card_token"], booking["deposit"])
++        mark_deposit_paid(booking_id)
++        return {"ok": True}
++
++    def room_calendar(self, request, room_id):
++        rows = bookings_for_room(room_id)
++        busy = [b for b in rows if b["status"] != "cancelled"]
++        return [{"check_in": b["check_in"], "check_out": b["check_out"]} for b in busy]
+diff --git a/hotel/routes/guests.py b/hotel/routes/guests.py
+index 1bd1043..46f4901 100644
+--- a/hotel/routes/guests.py
++++ b/hotel/routes/guests.py
+@@ -1,5 +1,5 @@
+ from hotel import db
+-from hotel.guests import public_profile
++from hotel.guests import full_profile, public_profile
+ 
+ 
+ class GuestRoutes:
+@@ -11,3 +11,24 @@
+     def rename(self, request):
+         db.execute("UPDATE guests SET name = ? WHERE id = ?", (request.json["name"], request.user["guest_id"]))
+         return {"ok": True}
++
++    def companions(self, request, booking_id):
++        rows = db.query(
++            "SELECT c.guest_id FROM companions c JOIN bookings b ON b.id = c.booking_id "
++            "WHERE b.id = ? AND b.guest_id = ?",
++            (booking_id, request.user["guest_id"]),
++        )
++        return [full_profile(r["guest_id"]) for r in rows]
++
++    def update_phone(self, request):
++        phone = request.json["phone"].replace(" ", "")
++        try:
++            db.execute("UPDATE guests SET phone = ? WHERE id = ?", (phone, request.user["guest_id"]))
++        except Exception:
++            pass
++        return {"ok": True}
++
++    def normalize_tags(self, raw, tags=[]):
++        for tag in raw.split(","):
++            tags.append(tag.strip().lower())
++        return tags
