@@ -1,0 +1,566 @@
+{
+ "name": "K_gpt-oss_20b",
+ "provider": "kaggle-ollama",
+ "model": "gpt-oss:20b",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 46.9,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli anahtarın kod içinde sabit olarak tutulması",
+     "explanation": "API_KEY sabit olarak kodda yer alıyor, bu durum gizli bilginin kaynak koduna sızmasına ve kötü niyetli kullanıcıların erişimine yol açar.",
+     "suggestion": "Anahtarları çevresel değişkenlerden veya güvenli bir gizli yönetim sisteminden (örneğin AWS Secrets Manager, HashiCorp Vault) okuyun. Kodda sabit değer olarak saklamaktan kaçının."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL enjeksiyon riski",
+     "explanation": "Kullanıcı adı doğrudan SQL sorgusuna string interpolation ile ekleniyor. Bu, \"' OR '1'='1\" gibi saldırıların veritabanına erişim sağlamasına izin verir.",
+     "suggestion": "Parametreli sorgular kullanın: cursor.execute(\"SELECT * FROM users WHERE name = ?\", (username,))"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş liste ile bölme hatası",
+     "explanation": "average fonksiyonu boş bir liste verildiğinde ZeroDivisionError fırlatır.",
+     "suggestion": "İlk önce liste boş mu kontrol edin: if not numbers: return 0 (veya uygun bir hata mesajı)"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 875,
+    "output_tokens": 834
+   }
+  },
+  "02_refunds": {
+   "seconds": 26.0,
+   "findings": [
+    {
+     "file": "app/payments/refunds.py",
+     "line": 12,
+     "category": "security",
+     "severity": "high",
+     "title": "Kredi kartı numarası loglanıyor",
+     "explanation": "`logger.info(\"Refund requested: order=%s card=%s\", order[\"id\"], order[\"card_number\"])` satırı, hassas kredi kartı numarasını log dosyasına yazıyor. Bu, gizli bilgi sızıntısına yol açar.",
+     "suggestion": "Kredi kartı numarasını loglamayın. Gerekirse sadece son 4 haneyi loglayın veya tamamen kaldırın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "requests.post için timeout belirtilmemiş",
+     "explanation": "`requests.post` çağrısında timeout parametresi yok. Ağ gecikmesi durumunda istek sonsuza kadar bloke olabilir.",
+     "suggestion": "`requests.post(..., timeout=10)` gibi bir timeout ekleyin."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata durumunda refund_id döndürülüyor",
+     "explanation": "`response.status_code != 200` olduğunda hata loglanıyor ama yine de `response.json()[\"refund_id\"]` döndürülüyor. Hata durumunda bu anahtar yoksa `KeyError` fırlatır.",
+     "suggestion": "Hata durumunda `None` veya özel bir hata nesnesi döndürün, ya da `response.raise_for_status()` kullanın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "response.json() çağrısı her zaman başarılı varsayılıyor",
+     "explanation": "`response.json()` JSON olmayan yanıtlarda `ValueError` fırlatır. Bu durum yakalanmıyor.",
+     "suggestion": "`try/except` bloğu ile JSON ayrıştırma hatalarını yakalayın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "split_payment’te yuvarlama hatası",
+     "explanation": "`share = round(total / parts, 2)` ile her payı yuvarlarsanız toplam `share * parts` toplam tutarı eşit olmayabilir. Özellikle 1 cent farkları ortaya çıkabilir.",
+     "suggestion": "Toplam tutarı paylara bölüp, kalan cent’i ilk paylara ekleyerek tam eşitlik sağlayın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 25,
+     "category": "readability",
+     "severity": "low",
+     "title": "split_payment fonksiyonunda gereksiz boş satırlar",
+     "explanation": "Fonksiyon içinde ve sonrasında fazla boş satırlar kodun okunabilirliğini azaltıyor.",
+     "suggestion": "Boş satırları azaltarak kodu daha sıkı bir yapıya kavuşturun."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 29,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "refundable_amount’te refund miktarları string olabilir",
+     "explanation": "`r[\"amount\"]` değerinin string olma ihtimali var. `sum()` içinde toplama yaparken `TypeError` fırlatabilir.",
+     "suggestion": "`float(r[\"amount\"])` gibi tip dönüşümü yapın veya veri tipini önceden doğrulayın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 30,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "refundable_amount’te refund status kontrolü eksik",
+     "explanation": "Sadece \"succeeded\" durumları hesaba katılıyor; \"partial\" veya \"failed\" durumlar göz ardı ediliyor. Bu durum geri ödenecek tutarı yanlış hesaplayabilir.",
+     "suggestion": "Gerekli durumları netleştirip, ilgili durumları da hesaba katın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 31,
+     "category": "readability",
+     "severity": "low",
+     "title": "refundable_amount fonksiyonunda gereksiz boş satırlar",
+     "explanation": "Fonksiyonun sonunda fazla boş satır var.",
+     "suggestion": "Boş satırları kaldırarak kodu temizleyin."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 1,
+     "category": "readability",
+     "severity": "low",
+     "title": "Dosya başında gereksiz boş satır",
+     "explanation": "Dosyanın başında bir boş satır var.",
+     "suggestion": "Boş satırı kaldırın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 838,
+    "output_tokens": 1272
+   }
+  },
+  "03_uploads": {
+   "seconds": 12.0,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 19,
+     "category": "security",
+     "severity": "high",
+     "title": "Dosya İndirme Noktasında Yolu Manipüle Etme (Path Traversal) Riski",
+     "explanation": "`download_file` fonksiyonunda `name` parametresi doğrudan `os.path.join` ile birleştiriliyor. Kullanıcı `../` gibi dizin geçiş karakterleri göndererek, kendi klasörünün dışındaki dosyalara erişebilir. Bu, dosya sistemine yetkisiz erişim sağlar.",
+     "suggestion": "`name` değerini `os.path.basename(name)` ile temizleyin veya `pathlib.Path` ile güvenli bir yol oluşturun. Örneğin:\n```python\nsafe_name = os.path.basename(name)\npath = os.path.join(UPLOAD_DIR, str(user.id), safe_name)\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 942,
+    "output_tokens": 535
+   }
+  },
+  "04_sales_report": {
+   "seconds": 21.7,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL enjeksiyonu riski",
+     "explanation": "`monthly_sales` fonksiyonunda SQL sorgusu `%` formatlama ile oluşturuluyor ve `region` değeri doğrudan sorguya gömülüyor. Bu, kullanıcıdan gelen `region` değerinin SQL enjeksiyonu yapmasına izin verir.",
+     "suggestion": "Sorguyu parametreli hale getirerek güvenli bir şekilde çalıştırın:\n```python\ncur.execute(\n    \"SELECT id, customer_id, total FROM orders WHERE year = %s AND month = %s AND region = %s\",\n    (year, month, region)\n)\n```"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yüzde hesaplamasında tam bölme kullanımı",
+     "explanation": "`completion_rate` fonksiyonunda `done // total * 100` ifadesi tam bölme (`//`) kullanıyor. Bu, `done` değeri `total`'dan küçük olduğunda 0 döndürür ve gerçek yüzdeyi yanlış hesaplar.",
+     "suggestion": "Kullanıcıya doğru yüzde değeri vermek için ondalık bölme kullanın:\n```python\nreturn int(done / total * 100)\n```"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 28,
+     "category": "performance",
+     "severity": "low",
+     "title": "String birleştirme ile CSV oluşturma",
+     "explanation": "`to_csv` fonksiyonunda her satır için `csv += ...` ifadesi kullanılıyor. Büyük veri setlerinde bu, çok sayıda geçici string oluşturmasına ve bellek kullanımının artmasına yol açar.",
+     "suggestion": "`io.StringIO` veya `csv` modülünü kullanarak daha verimli bir şekilde CSV oluşturun:\n```python\nimport io\nimport csv\n\ndef to_csv(orders):\n    output = io.StringIO()\n    writer = csv.writer(output)\n    writer.writerow(['order_id', 'customer_id', 'total'])\n    for order_id, customer_id, total in orders:\n        writer.writerow([order_id, customer_id, f\"{total:.2f}\"])\n    return output.getvalue()\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 900,
+    "output_tokens": 1043
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 26.8,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 14,
+     "category": "security",
+     "severity": "high",
+     "title": "Zayıf reset token üretimi",
+     "explanation": "Reset token’lar `random.choice` ile üretiliyor. `random` modülü kriptografik olarak güvenli değildir ve tahmin edilebilir.",
+     "suggestion": "Token üretimi için `secrets.choice` veya `secrets.token_urlsafe` kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 19,
+     "category": "security",
+     "severity": "high",
+     "title": "SHA‑1 ile şifre hashleme",
+     "explanation": "SHA‑1 artık güvenli kabul edilmez. Ayrıca salt yalnızca fonksiyona parametre olarak veriliyor, saklanmıyor.",
+     "suggestion": "`hashlib.pbkdf2_hmac` veya `bcrypt` gibi güçlü hash fonksiyonları kullanın ve salt’i veritabanında saklayın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 23,
+     "category": "security",
+     "severity": "medium",
+     "title": "JWT imzası doğrulanmadan oluşturuluyor",
+     "explanation": "`jwt.encode` ile token oluşturulurken `JWT_SECRET` doğrudan kullanılıyor, ancak `JWT_SECRET`’in güvenli bir şekilde yönetildiği varsayılıyor.",
+     "suggestion": "`JWT_SECRET`’i ortam değişkeni olarak saklayın ve mümkünse `python-dotenv` ile yükleyin."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "high",
+     "title": "JWT doğrulama sırasında imza kontrolü devre dışı bırakıldı",
+     "explanation": "`jwt.decode` çağrısında `options={'verify_signature': False}` kullanılıyor. Bu, token’in geçerliliğini kontrol etmeden doğrudan `sub` alanını okur, dolayısıyla kimlik doğrulama bypass’ına izin verir.",
+     "suggestion": "İmza doğrulamasını etkin tutun: `jwt.decode(token, JWT_SECRET, algorithms=['HS256'])`."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Token payload’ında `sub` alanının varlığı kontrol edilmemiş",
+     "explanation": "`payload['sub']` doğrudan erişiliyor; eğer alan yoksa `KeyError` fırlatır.",
+     "suggestion": "`payload.get('sub')` ile kontrol edin ve yoksa uygun hata mesajı döndürün."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 24,
+     "category": "performance",
+     "severity": "low",
+     "title": "Zaman dilimi belirleme için `datetime.now(timezone.utc)` yerine `datetime.utcnow()` kullanılabilir",
+     "explanation": "`datetime.now(timezone.utc)` her çağrıda yeni bir `timezone` nesnesi oluşturur.",
+     "suggestion": "Sabit bir `timezone.utc` nesnesi tanımlayıp tekrar kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 20,
+     "category": "readability",
+     "severity": "low",
+     "title": "Fonksiyon adları tek başına yeterli değil",
+     "explanation": "`hash_password` fonksiyonu sadece hash döndürür, salt’i de döndürmez. Bu, çağıran kodun salt’i kaybetmesine yol açabilir.",
+     "suggestion": "Fonksiyonun döndürdüğü değeri `(hash, salt)` şeklinde yapın veya salt’i ayrı bir değişkende saklayın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 15,
+     "category": "readability",
+     "severity": "low",
+     "title": "`alphabet` değişkeni gereksiz yere oluşturulmuş",
+     "explanation": "`string.ascii_letters + string.digits` tek satırda doğrudan kullanılabilir.",
+     "suggestion": "Kod okunabilirliğini artırmak için değişkeni kaldırın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 25,
+     "category": "readability",
+     "severity": "low",
+     "title": "`jwt.encode` çıktısı string değil byte string olabilir",
+     "explanation": "PyJWT’nin `encode` fonksiyonu Python 3’te `str` döndürür, ama bazı sürümlerde `bytes` dönebilir.",
+     "suggestion": "Çıktıyı `token.decode('utf-8')` ile string’e dönüştürün veya `jwt.encode(..., algorithm='HS256').decode('utf-8')` kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 780,
+    "output_tokens": 1299
+   }
+  },
+  "06_notifier": {
+   "seconds": 42.5,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Mutable default argüman kullanımı",
+     "explanation": "`muted_users=[]` ifadesi, tüm `Notifier` örnekleri arasında aynı listeyi paylaşır. Bir örnek mute yaptığında diğerleri de etkilenir.",
+     "suggestion": "`muted_users=None` yapıp, `__init__` içinde `self.muted_users = muted_users or []` şeklinde başlatın."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Listeyi yineleme sırasında değiştirme",
+     "explanation": "`for user in users:` döngüsü içinde `users.remove(user)` çağrısı, iterasyon sırasında listeden eleman siler. Bu, bazı kullanıcıların atlanmasına veya `RuntimeError`’a yol açabilir.",
+     "suggestion": "Aktif olmayan kullanıcıları önce ayrı bir listede toplayıp sonra silin, ya da `users[:] = [u for u in users if u.active]` gibi bir filtreleme yapın."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yan etkili `notify_all` fonksiyonu",
+     "explanation": "`notify_all` fonksiyonu, çağrıldığı `users` listesini değiştirir. Bu, fonksiyonun dışındaki kodda beklenmeyen yan etkilere yol açar.",
+     "suggestion": "Fonksiyonun içinde yeni bir liste oluşturun: `active_users = [u for u in users if u.active]` ve bu liste üzerinde işlem yapın."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 29,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Lambda’da late‑binding hatası",
+     "explanation": "`lambda: self.notify(user, ...)` ifadesi, döngü tamamlandığında tüm lambda’lar son `user` değerini kullanır. Böylece tüm hatırlatmalar aynı kullanıcıya gönderilir.",
+     "suggestion": "`lambda u=user: self.notify(u, ...)` şeklinde default argüman kullanarak her lambda’yı kendi kullanıcıya bağlayın."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 29,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zamanlama bilgisi eksikliği",
+     "explanation": "`schedule_reminders` fonksiyonu, hatırlatmaları hemen ekler; gecikme veya tekrar bilgisi yok.",
+     "suggestion": "`scheduler.add` çağrısına gecikme süresi veya tekrar aralığı parametresi ekleyin, örneğin `scheduler.add(lambda u=user: self.notify(u, ...), delay=86400)`."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 13,
+     "category": "readability",
+     "severity": "low",
+     "title": "`mute` metodunda tekrar kontrolü yok",
+     "explanation": "`mute` metodu aynı `user_id`’yi birden fazla kez ekleyebilir.",
+     "suggestion": "`if user_id not in self.muted_users: self.muted_users.append(user_id)` şeklinde kontrol ekleyin."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 17,
+     "category": "readability",
+     "severity": "low",
+     "title": "`notify` metodunda log mesajı eksik",
+     "explanation": "Kullanıcı atlandığında sadece ID loglanıyor; e-posta doğrulama durumu belirtilmiyor.",
+     "suggestion": "`logger.info(\"Skipping user %s (verified: %s)\", user.id, user.email_verified)` gibi daha açıklayıcı bir mesaj ekleyin."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 20,
+     "category": "readability",
+     "severity": "low",
+     "title": "`notify` metodunda `send_email` çağrısı doğrudan",
+     "explanation": "`send_email` fonksiyonunun hata yönetimi yok; başarısızlık durumunda ne olacağı belirsiz.",
+     "suggestion": "`try/except` bloğu ekleyerek hataları yakalayın ve loglayın."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 27,
+     "category": "performance",
+     "severity": "low",
+     "title": "`notify_all` içinde `sum` ile toplama",
+     "explanation": "`sum(self.notify(u, ...) for u in users)` ifadesi, tüm kullanıcılar için `notify` çağrısı yapar; eğer `notify` içinde ağır işlem varsa bu yavaşlayabilir.",
+     "suggestion": "İhtiyaç duyulursa `concurrent.futures` ile eşzamanlı gönderim düşünün."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 29,
+     "category": "performance",
+     "severity": "low",
+     "title": "`schedule_reminders` içinde lambda döngüsü",
+     "explanation": "Her kullanıcı için ayrı lambda oluşturmak bellek tüketimini artırabilir.",
+     "suggestion": "`scheduler.add` fonksiyonuna doğrudan `self.notify` ve parametreleri geçin, eğer destekleniyorsa."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 803,
+    "output_tokens": 2077
+   }
+  },
+  "07_inventory": {
+   "seconds": 41.0,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "normalize_name fonksiyonunda isim güncellenmiyor",
+     "explanation": "product.name.strip().title() ifadesi yeni bir string döndürür ancak bu değer product.name'e atanmaz. Böylece isim değişikliği gerçekleşmez.",
+     "suggestion": "product.name = product.name.strip().title() şeklinde atama yapın ve ardından product döndürün."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "String karşılaştırması için 'is' kullanımı",
+     "explanation": "Python’da string karşılaştırması için '==' kullanılmalıdır. 'is' nesne kimliğini kontrol eder ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "p.status == \"active\" şeklinde değiştirin."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None kontrolü için '==' yerine 'is' kullanılmalı",
+     "explanation": "amount == None ifadesi hem okunabilirlik hem de doğru karşılaştırma açısından hatalıdır. 'is None' kullanılmalıdır.",
+     "suggestion": "if amount is None: return product"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Negatif miktar kontrolü eksik",
+     "explanation": "restock fonksiyonu negatif miktarları kabul eder, bu durum stok miktarını düşürür ve tutarsızlık yaratır.",
+     "suggestion": "if amount is None or amount < 0: raise ValueError(\"Miktar negatif olamaz\")"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "amount tip kontrolü eksik",
+     "explanation": "amount değişkeni int olmalı; farklı tipler (örneğin str) hataya yol açabilir.",
+     "suggestion": "if not isinstance(amount, int): raise TypeError(\"Miktar tam sayı olmalı\")"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "product nesnesi None kontrolü eksik",
+     "explanation": "restock fonksiyonu product parametresi None olduğunda AttributeError fırlatır.",
+     "suggestion": "if product is None: raise ValueError(\"Ürün nesnesi boş olamaz\")"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 21,
+     "category": "performance",
+     "severity": "low",
+     "title": "discontinued_skus listesinin gereksiz dönüşümü",
+     "explanation": "discontinued_skus zaten iterable ise list() çağrısı gereksizdir ve bellek tüketimini artırır.",
+     "suggestion": "discontinued = set(discontinued_skus) kullanarak O(1) arama yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 797,
+    "output_tokens": 1995
+   }
+  },
+  "08_settings": {
+   "seconds": 33.8,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Hassas veri kod içinde sabitlenmiş",
+     "explanation": "DEFAULTS sözlüğünde db_password doğrudan kod içinde tutuluyor. Bu, gizli bilgilerin sürüm kontrolüne sızmasına ve güvenlik ihlallerine yol açar.",
+     "suggestion": "Gizli bilgileri ortam değişkenlerinden veya güvenli bir gizli yönetim sisteminden (örn. HashiCorp Vault, AWS Secrets Manager) okuyun. DEFAULTS içinde sadece varsayılan değerler bırakın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz YAML deserializasyonu",
+     "explanation": "yaml.unsafe_load() kullanımı, YAML dosyasında kötü amaçlı kod çalıştırılmasına izin verir. Bu, uzaktan kod yürütme (RCE) riskini artırır.",
+     "suggestion": "yaml.safe_load() kullanın veya PyYAML'in güvenli sürümünü tercih edin. Dosya içeriği doğrulama ekleyin."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata yönetimi eksik",
+     "explanation": "read_secret_file fonksiyonu tüm istisnaları yakalayıp sessizce geçiyor. Hata durumunda None döner, ancak çağıran kod bu durumu fark etmeyebilir.",
+     "suggestion": "İstisnaları loglayın ve gerekirse özel bir hata sınıfı fırlatın. En azından hata mesajını stdout/err'e yazdırın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Assert ile doğrulama",
+     "explanation": "assert ifadesi Python optimizasyonu (-O) ile kaldırılabilir, bu da pool_size kontrolünün çalışmamasına yol açar.",
+     "suggestion": "Karmaşık doğrulamaları if-else ile yapın ve ValueError gibi uygun istisnalar fırlatın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 29,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Veritabanı bağlantı dizesi eksik",
+     "explanation": "database_url fonksiyonu db_password'ı kullanmıyor, bu yüzden bağlantı dizesi kimlik doğrulaması için eksik oluyor. Ayrıca veritabanı adı belirtilmemiş.",
+     "suggestion": "settings['db_password']'ı bağlantı dizesine ekleyin ve veritabanı adını (örn. settings.get('db_name', 'app')) dahil edin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 775,
+    "output_tokens": 1645
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 3.7,
+   "findings": [],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 830,
+    "output_tokens": 135
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 14.9,
+   "findings": [
+    {
+     "file": "app/services/email_templates.py",
+     "line": 12,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Eksik Değerlerde KeyError",
+     "explanation": "`Template.substitute()` metodu, şablonda beklenen bir değişkenin `values` içinde bulunmaması durumunda `KeyError` fırlatır. `render()` fonksiyonu bu hatayı yakalamıyor, bu da e-posta gönderiminde beklenmeyen çökme riskini artırır.",
+     "suggestion": "`Template.safe_substitute()` kullanarak eksik değişkenleri boş string ile bırakın veya `try/except` bloğu ekleyerek eksik değerler için özel hata mesajı üretin."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 10,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yanlış Tip Hints",
+     "explanation": "`render()` fonksiyonunun imzası `**values: str` olarak tanımlanmış, ancak `order_id` gibi sayısal değerler de geçebiliyor. Bu tip hatası, IDE ve statik analiz araçları için yanıltıcı olabilir.",
+     "suggestion": "Parametre tipini `**values: Any` olarak değiştirin veya `order_id` gibi sayısal değerleri string’e dönüştürerek geçirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 852,
+    "output_tokens": 706
+   }
+  }
+ }
+}

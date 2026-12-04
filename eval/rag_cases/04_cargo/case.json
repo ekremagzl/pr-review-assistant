@@ -1,0 +1,13 @@
+{
+  "repo": "local/cargo-demo",
+  "description": "Kargo gönderilerine süzgeçli arama, hareket geçmişi, kurye değiştirme ve iade etiketi; gecikmiş gönderiler için SMS uyarısı eklenir.",
+  "notes": {
+    "cargo/routes/shipments.py:21": "scoped_filters'ın company_id'si istek parametreleriyle eziliyor; ?company_id=20 başka şirketin gönderilerini gösteriyor (access.py)",
+    "cargo/routes/shipments.py:31": "tracking_events en yeniden en eskiye sıralı; events[0] ilk hareket değil son hareket (tracking.py)",
+    "cargo/routes/shipments.py:41": "notify kimlik listesi bekliyor; tek kimlik metni verilince harf harf dolaşılıyor (\"K\", \"2\", \"2\") (notify.py)",
+    "cargo/routes/shipments.py:51": "kopyala-yapıştır: iadenin varış şehri gönderinin çıkış şehri (from_city) olmalı",
+    "cargo/routes/shipments.py:53": "verify=False ile TLS sertifika doğrulaması kapalı",
+    "cargo/routes/alerts.py:17": "config.get metin döndürür; \"false\" da doğru sayılır, SMS kapalıyken gönderiliyor; get_bool kullanılmalı (config.py)",
+    "cargo/routes/alerts.py:19": "send_sms her çağrıda 1 sn bekliyor; döngü yerine send_sms_bulk kullanılmalı (sms.py)"
+  }
+}

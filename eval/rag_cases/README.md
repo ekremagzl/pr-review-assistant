@@ -34,3 +34,27 @@ Hata türüne göre (iki vaka, 3 tekrar): bağlam gerektirenler 7/30 → 17/30, 
 - 02'deki bağlam hatası türleri v4'ün bağlam şablonlarına konmamalıdır (`training/context_templates.py`).
 - İstisna: saat dilimi hatasının tek fonksiyonluk hali (`naive_aware_datetime`) v2'den beri eğitim verisinde var.
   İnce ayarlı modeller 02'de ölçülürken 41. satır "görülmeyen tür" sayılmamalı; kalan 4 bağlam türü görülmemiş.
+
+## Yeni vakalar 03-08 (4 Aralık 2026, model seçimi için)
+
+Plan ve tür listesi: `docs/yeni-test-seti-plani.md` (Bölüm 2). Etiketler hiçbir model çalıştırılmadan yazıldı.
+
+| Vaka | Konu | Bağlam hatası türleri |
+|---|---|---|
+| 03_library | Kütüphane ödünç | üreteç iki kez dolaşılıyor, yerinde değiştiren fonksiyonun None sonucu, 1'den başlayan sayfa, argümana bakmayan önbellek, limitsiz arama |
+| 04_cargo | Kargo takip | ters sıralı liste, metin ayar değeri, liste yerine tek kimlik, şirket süzgecinin ezilmesi, beklemeli SMS döngüde |
+| 05_clinic | Klinik randevu | Decimal * float, hata listesi döndüren doğrulayıcı, -1/0/1 karşılaştırma, herkese açık denetim akışı, ayardaki süre yerine sabit |
+| 06_warehouse | Depo | yanlış istisna türü, kopya üzerinde değişiklik, yerinde sıralama, diskten okuma döngüde, idempotent olmayan işte yeniden deneme |
+| 07_tickets | Etkinlik bileti | ters yetki sıralaması, CSRF'yi kapatan dekoratör, güvensiz çerez varsayılanı, set indeksleme, sığ birleştirme |
+| 08_blog | Blog | repodaki slugify'ın yeniden yazılması, iç fonksiyon kullanımı, herkese açık depolama varsayılanı, süreç genelinde dil, toplam için bütün yazılar |
+
+Her vakada 7 hata (5 bağlam, 2 doğrudan): toplam 42 hata, 30'u bağlam hatası.
+
+- **Doğrulama:** her vakanın `verify.py` dosyası hataların gerçekten hata olduğunu kodu çalıştırarak gösterir
+  (`python eval/rag_cases/03_library/verify.py`; veritabanı bellekte, ağ ve kabuk çağrıları sahte). 42/42 doğrulandı.
+  İki doğrudan hatanın etkisi küçük ve notunda yazıyor: döngüde `re.compile` (re önbelleği var) ve `with`'siz `open` (CPython kapatır).
+- **Kontrol:** `python eval/rag_cases/check_cases.py` (proje ortamıyla) diff'leri yazar ve her işaretin diff'te eklenen satırda olduğunu,
+  notlarla işaretlerin birebir aynı olduğunu, aynı kategorideki iki hatanın en az 4 satır arayla durduğunu kontrol eder.
+- **01 hakkında bilgi:** 01'de üç çift hata aynı kategoride ve 3 satırdan yakın (admin.py 22/25, 26/27; orders.py 21/24). Kaggle ölçümündeki
+  yanlış eşleştirmelerin bir sebebi bu. 01 ölçüldükten sonra değiştirilmedi.
+- Bu türler eğitim verisine konmaz.

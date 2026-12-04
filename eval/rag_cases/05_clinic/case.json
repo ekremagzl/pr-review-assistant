@@ -1,0 +1,13 @@
+{
+  "repo": "local/clinic-demo",
+  "description": "Klinik randevularına online randevu alma (isteğe bağlı online ödeme), randevuyu öne alma ve iptal; laboratuvar sonucu için webhook eklenir.",
+  "notes": {
+    "clinic/routes/appointments.py:27": "0 < minutes > 120 yalnızca 120'den büyükleri yakalıyor; negatif ve sıfır süre geçiyor (0 < minutes <= 120 olmalı)",
+    "clinic/routes/appointments.py:31": "price_of Decimal döndürüyor; float ile çarpım TypeError verir, Decimal(\"1.03\") kullanılmalı (pricing.py)",
+    "clinic/routes/appointments.py:35": "validate_slot hata LİSTESİ döndürür, boş liste geçerli demek; not ile geçerli saatler reddediliyor, hatalılar kabul ediliyor (slots.py)",
+    "clinic/routes/appointments.py:42": "denetim akışını bütün personel görüyor; TC kimlik no ve şikâyet (sağlık bilgisi) yazılmamalı, patient_id yeterli (audit.py)",
+    "clinic/routes/appointments.py:50": "compare_slots -1/0/1 döndürür; -1 (daha erken) de doğru sayılıyor, öne alma hiç yapılamıyor; == 1 ya da >= 0 kontrol edilmeli (slots.py)",
+    "clinic/routes/appointments.py:60": "iptal sınırı ayarlarda CANCEL_WINDOW_HOURS = 48; kodda sabit 24 yazılmış, sözleşmeye aykırı (settings.py)",
+    "clinic/routes/webhooks.py:9": "gizli değer != ile karşılaştırılıyor; zamanlama saldırısına açık, hmac.compare_digest kullanılmalı"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "repo": "local/warehouse-demo",
+  "description": "Depo sistemine stok kodu kontrolü, sipariş için stok ayırma, hasarlı ürün düşme, toplama listesi, paketleme ve kargo alımı, etiket yazdırma eklenir.",
+  "notes": {
+    "warehouse/routes/orders.py:20": "desen her öğede yeniden derleniyor; döngü dışında (modül seviyesinde) bir kez derlenmeli. re'nin önbelleği yüzünden etkisi küçük",
+    "warehouse/routes/orders.py:28": "reserve OutOfStock fırlatır ve OutOfStock ValueError'dan türemez; yakalanmıyor, 409 yerine 500 dönüyor (stock.py)",
+    "warehouse/routes/orders.py:36": "get_bin kopya döndürür; kopyayı değiştirmek veritabanını değiştirmez, update_bin çağrılmalı (stock.py)",
+    "warehouse/routes/orders.py:44": "pick_route listeyi yerinde sıralar; lines da sıralandığı için irsaliye müşterinin sırasında değil (routing.py)",
+    "warehouse/routes/orders.py:50": "load_rules her çağrıda 2 MB'lık dosyayı okuyup ayrıştırır; önbellekli rules() kullanılmalı (rules.py)",
+    "warehouse/routes/orders.py:51": "with_retry yalnızca idempotent işler için; create_pickup her çağrıda yeni ücretli kayıt açar, zaman aşımında ikinci alım oluşur (retry.py, carrier.py)",
+    "warehouse/routes/orders.py:56": "yazıcı adı istekten geliyor ve os.system ile kabukta çalışıyor: komut enjeksiyonu"
+  }
+}

@@ -45,3 +45,54 @@ Aday ancak **üç şartı birden** sağlarsa ana model olur:
 
 Disk, trafik ve vergi dahil değil. GPU belleği sütunu makine türünün bilinen özelliğidir, fiyat dosyasından okunmadı. Yeni hesapta GPU kotası
 açık olmayabilir; kontrol edilmedi.
+
+## Sonuç (Kaggle T4 x2, Ollama 0.40.19, 4 Aralık 2026)
+
+Dört modelin dördü de tamamen ekran kartı belleğine sığdı (`ollama ps`, GPU payı %100).
+
+| Model | İP2 F1 (P / R) | İP2 yanlış alarm | Demo RAG'lı: bağlam hatası (puanlayıcı → elle doğrulanan) | Demo RAG'lı yanlış alarm | İP2 ort. süre |
+|---|---|---|---|---|---|
+| `qwen3-coder:30b` | **0,732** (0,68 / 0,79) | 12 | 6 → **3** | 6 | 10,7 sn |
+| `gpt-oss:20b` | 0,571 (0,50 / 0,67) | 22 | 8 → **8** | 1 | 26,9 sn |
+| `mistral-small3.2:24b` | 0,625 (0,65 / 0,61) | 11 | 2 | 1 | 32,4 sn |
+| `qwen2.5-coder:7b` (kontrol) | 0,313 (0,26 / 0,39) | 37 | 5 | 7 | 51,0 sn |
+
+**Elle doğrulama (kural 2):** Puanlayıcı yalnızca satır (±3) ve kategoriye bakıyor. Eşleşen bulguların açıklamaları okundu.
+- `qwen3-coder:30b`: `admin.py:26` (get_user None) ile `admin.py:27` (send_email argümanları ters) eşleşmeleri yanlış: bulgular zayıf şifre ve boş e-posta gövdesinden bahsediyor. `bookings.py:55` açıklaması karışık (tarihleri "ters çevirme"den bahsediyor), sayılmadı. Doğru sayılanlar: MD5, saat dilimi, ödeme sonucu. `bookings.py:66` doğru bulundu, ama puanlayıcı yanlış bulguyla eşleştirmiş (doğru açıklama yanlış alarm listesinde).
+- `gpt-oss:20b`: sekiz eşleşmenin sekizi doğru. `admin.py:26` için puanlayıcı yanlış bulguyu eşleştirmiş; doğru açıklama (user None) yanlış alarm listesinde.
+
+**Kontrol modeli:** Laptoptaki B 0,385, Kaggle 0,313. Sebep bulundu: `02_refunds` PR'ında model aynı cümleyi 4096 token boyunca tekrarladı (yarım JSON, 0 bulgu; laptopta bu PR'da 3 doğru vardı). Diğer dokuz PR'ın beşinde sonuç aynı ya da bir bulgu farklı; GPU/CPU hesap farkı ve daha uzun cevap sınırı yanlış alarmı biraz artırdı. "Çok farklı" sayılmadı.
+
+**Kurala göre:** Hiçbir aday üç şartı birden sağlamadı. `qwen3-coder:30b` 1. şartı geçiyor, 2. (3/10) ve 3. (6 yanlış alarm) şartları geçmiyor. `gpt-oss:20b` 2. ve 3. şartları geçiyor, 1. şartı (0,571) geçmiyor. `mistral-small3.2:24b` 1. ve 2. şartı geçmiyor. Kural "hiçbiri geçmezse v5" diyor. Karar kullanıcıda; kural değiştirilirse raporda açıkça yazılacak.
+
+**Ek bilgi (kural dışı):** İP2'de `gpt-oss:20b`'nin 22 yanlış alarmının 10'u, `qwen3-coder:30b`'nin 12'sinin 5'i doğru satırda ama farklı kategoride. Temiz iki PR'da `qwen3-coder:30b` hiç yanlış alarm vermedi. Sunucu: 13,4 GB'lık `gpt-oss:20b` 16 GB'lık T4'e (`g4dn.xlarge`, 0,658 $/saat) sığar; 19,8 GB'lık `qwen3-coder:30b` 24 GB'lık karta (`g6.xlarge`, 1,006 $/saat) ihtiyaç duyar.
+
+## Kural değişikliği (4 Aralık 2026, yeni set hazırlanmadan ve hiçbir model çalıştırılmadan yazıldı)
+
+**Ne değişti:** Kural "hiçbiri geçmezse v5" diyordu. Kullanıcı v5 yerine kararı daha büyük, görülmemiş bir sette vermeyi seçti.
+**Neden:** Eski set küçük (İP2: 10 PR; RAG: 2 demo, 10 bağlam hatası). Sonuçlar birbirine ters (biri 1. şartta, öteki 2. ve 3. şartta iyi),
+fark birkaç hataya dayanıyor. v5'e 18 günde yer açmak panel, AWS ve raporu riske atıyordu. Değişiklik sonuç görüldükten sonra yapıldığı için
+raporda açıkça yazılacak.
+
+**Finalistler:** `qwen3-coder:30b` ve `gpt-oss:20b`. `mistral-small3.2:24b` iki şartı birden geçmediği için çıkarıldı.
+
+**Yeni set:** `docs/yeni-test-seti-plani.md`. Etiketler model çalıştırılmadan yazılır ve değiştirilmez.
+
+**Şartlar** (aynı üç şart, yeni setin boyutuna göre ölçeklendi):
+
+1. Bölüm 1'de (diff'ten görülen hatalar, RAG'sız) F1 en az **0,65**.
+2. Bölüm 2'de (RAG'lı vakalar) bağlam hatalarının en az **%40**'ı bulunur (eski 4/10). Elle doğrulanır.
+3. Bölüm 2'de (RAG'lı) yanlış alarm, vaka başına ortalama en fazla **1** (eski: 2 demoda en fazla 2).
+
+**Elle doğrulama:** Eski ölçümde puanlayıcı iki kez doğru açıklamayı yanlış alarm listesine koydu. Bu yüzden her bağlam hatası için
+±3 satırdaki bütün bulgular okunur. Hatayı doğru açıklayan bir bulgu varsa hata bulunmuş sayılır, puanlayıcının eşleştirdiği öteki bulgu
+yanlış alarm olur. Toplam yanlış alarm sayısı bu takastan etkilenmez. 1. şart puanlayıcıyla hesaplanır, eskisi gibi.
+
+**Karar:**
+- İkisi de geçerse 1. bölüm F1'i yüksek olan seçilir. Fark 0,03'ten azsa küçük olan (`gpt-oss:20b`, sunucusu daha ucuz) seçilir.
+- Biri geçerse o seçilir.
+- İkisi de geçmezse daha çok şartı geçen seçilir. Eşitse 2. şartta oranı yüksek olan seçilir: projenin ana katkısı RAG
+  (danışman, 1 Aralık: "RAG yoksa projenin anlamı yok"). Hedefe ulaşılamadığı raporda açıkça yazılır. v5'e bu takvimde dönülmez.
+
+**Raporlanacak sayı:** Seçim bu sette yapılacağı için iki finalistten iyisinin sayısı biraz iyimser olur. Bölüm 3 (gerçek hatalar) seçimde
+kullanılmaz; seçimden etkilenmeyen sayı odur.

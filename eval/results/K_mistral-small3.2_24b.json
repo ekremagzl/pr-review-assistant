@@ -1,0 +1,405 @@
+{
+ "name": "K_mistral-small3.2_24b",
+ "provider": "kaggle-ollama",
+ "model": "mistral-small3.2:24b",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 57.9,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli API anahtarı",
+     "explanation": "Kodda doğrudan gizli bir API anahtarı saklanıyor.",
+     "suggestion": "API anahtarını çevre değişkenlerinden veya güvenli bir gizli bilgiler depolama sisteminden alınız."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection Riski",
+     "explanation": "Kullanıcı girdisi doğrudan SQL sorgusuna yerleştiriliyor.",
+     "suggestion": "Parametreli sorgular kullanınız. Örneğin: 'cursor.execute(\"SELECT * FROM users WHERE name = ?\", (username,))'"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz Deserialization",
+     "explanation": "pickle.loads kullanılarak güvenli olmayan deserialization gerçekleştiriliyor.",
+     "suggestion": "Güvenli bir deserialization yöntemi kullanınız veya güvenilir kaynaklardan gelen veriler için doğrulama yapınız."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "medium",
+     "title": "Shell Injection Riski",
+     "explanation": "subprocess.run kullanılarak shell komutu çalıştırılıyor.",
+     "suggestion": "shell=True parametresini kaldırınız ve komutu doğrudan liste olarak geçirin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 24,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Verimsiz Döngü",
+     "explanation": "find_duplicates fonksiyonunda iki tane iç içe döngü kullanılıyor, bu O(n^2) zaman karmaşıklığına neden oluyor.",
+     "suggestion": "Daha verimli bir yöntem kullanınız. Örneğin: from collections import Counter; Counter(items).items()"
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 888,
+    "output_tokens": 582
+   }
+  },
+  "02_refunds": {
+   "seconds": 28.6,
+   "findings": [
+    {
+     "file": "app/payments/refunds.py",
+     "line": 13,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli bilgi sızıntısı riski",
+     "explanation": "Sipariş bilgilerini loglamak, kredi kartı numarasını içerebiliyor. Bu bilgiler log dosyalarında saklanırsa güvenlik riski oluşturabilir.",
+     "suggestion": "Loglamadan önce hassas bilgileri silin veya onaylanmış bir loglama çözümü kullanın."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata durumunda None döndürme",
+     "explanation": "API isteği başarısız olursa, hata mesajını loglayıp response.json()'u çağırıyor. Bu durumda response.json() None döndürebilir ve hata oluşturabilir.",
+     "suggestion": "Başarısız durumda None veya hata mesajını döndürün."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yuvarlama hatası",
+     "explanation": "Toplam tutarı parçalara bölmek için round() fonksiyonunu kullanıyor. Bu, toplamın kesirli kısmı 0.005 veya daha fazla ise yuvarlama hatasına neden olabilir.",
+     "suggestion": "Yuvarlama hatasını önlemek için decimal modülünü kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 854,
+    "output_tokens": 432
+   }
+  },
+  "03_uploads": {
+   "seconds": 30.5,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Dosya indirme işleminde yolu manipüle edilebilir",
+     "explanation": "Kullanıcı tarafından sağlanan 'name' parametresi doğrudan dosya yolu oluşturmak için kullanılıyor. Bu, dosya yolu traversal saldırılarına açık olabilir.",
+     "suggestion": "Dosya adı geçerliliğini kontrol edin ve yalnızca izin verilen karakterleri kabul edin. Ayrıca, kullanıcının yalnızca kendi dosyalarına erişmesine izin veren bir kontrol ekleyin."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 45,
+     "category": "security",
+     "severity": "medium",
+     "title": "Yönetici yetkilendirme kontrolü eksikliği",
+     "explanation": "Yönetici listesi ve silme işlevleri, yalnızca yöneticiler tarafından erişilebilir olmalıdır. Ancak, 'require_admin' bağımlılığı yalnızca 'admin_list_files' işlevine uygulanmaktadır.",
+     "suggestion": "Her iki işlev için de 'require_admin' bağımlılığını kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 51,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya silme işleminde hata yönetimi eksikliği",
+     "explanation": "Dosya silme işlemi sırasında olası hata durumları (örneğin, dosya mevcut değil) ele alınmamaktadır.",
+     "suggestion": "Dosya silme işlemini try-except bloklarıyla sarın ve olası hata durumlarını ele alın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 969,
+    "output_tokens": 452
+   }
+  },
+  "04_sales_report": {
+   "seconds": 24.9,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection Risk",
+     "explanation": "SQL sorgusunda string birleştirme kullanımı (string formatlama) SQL injection'a açık.",
+     "suggestion": "Parametreli sorgular kullanın ve string birleştirmeyi kaldırın."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 16,
+     "category": "performance",
+     "severity": "medium",
+     "title": "N+1 Sorunu",
+     "explanation": "Her sipariş için ayrı bir SQL sorgusu çalıştırılıyor, bu büyük verilerde performans sorunlarına neden olabilir.",
+     "suggestion": "Siparişleri ve müşterileri tek bir sorguda almak için JOIN kullanın."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış Tamamlanma Oranı Hesaplama",
+     "explanation": "Tamamlanma oranı hesaplanırken tamsayı bölme operatörü (//) kullanılıyor, bu tam sayı sonuçları verecektir.",
+     "suggestion": "Ondalık sayı sonuçları almak için normal bölme operatörü (/) kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 910,
+    "output_tokens": 370
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 27.1,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 19,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvenli olmayan şifreleme algoritması",
+     "explanation": "SHA-1 algoritması kullanılarak şifreler hashleniyor. SHA-1 artık güvenli bir algoritma değildir ve kolayca kırılabilir.",
+     "suggestion": "SHA-256 veya bcrypt gibi daha güvenli bir algoritma kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 28,
+     "category": "security",
+     "severity": "high",
+     "title": "JWT imzası doğrulanmıyor",
+     "explanation": "JWT token'ları okurken imza doğrulama devre dışı bırakıldı. Bu, token'ların değiştirilmesine ve yetkisiz erişime izin verebilir.",
+     "suggestion": "Imza doğrulamasını etkinleştirin ve güvenli bir algoritma kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 23,
+     "category": "security",
+     "severity": "medium",
+     "title": "JWT_SECRET sabitinin güvenliği",
+     "explanation": "JWT_SECRET sabiti dosyada doğrudan kullanılıyor. Bu, gizli anahtarın sızıntı riskini artırır.",
+     "suggestion": "Gizli anahtarı daha güvenli bir şekilde yönetin, örneğin çevre değişkenlerinden veya güvenli bir gizli anahtar yönetim sisteminden alın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 796,
+    "output_tokens": 408
+   }
+  },
+  "06_notifier": {
+   "seconds": 32.7,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Default mutable argüman",
+     "explanation": "Notifier sınıfının __init__ metodunda default mutable argüman (muted_users=[]) kullanımı, tüm Notifier örnekləri arasında paylaşılan aynı liste referansını kullanmaya neden olur.",
+     "suggestion": "Default argüman olarak None kullanın ve None kontrolü ekleyin: def __init__(self, sender, muted_users=None): if muted_users is None: self.muted_users = []"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Liste üzerinde döngü yaparken silme",
+     "explanation": "notify_all metodunda liste üzerinde döngü yaparken aynı listeyi değiştirme (remove) büyük sorunlara neden olabilir. Bu, liste üzerinde döngü yaparken listeyi değiştirmeyi gerektiren durumlarda olası referans hatalarına veya beklenmeyen davranışlara neden olabilir.",
+     "suggestion": "Döngüden önce pasif kullanıcıları filtreleyin: users = [u for u in users if u.active]"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Lambda fonksiyonu ile kapalı değişken",
+     "explanation": "schedule_reminders metodunda lambda fonksiyonu kullanımı, her döngüde aynı kullanıcı referansını kullanmaya neden olur. Bu, beklenmeyen davranışlara neden olabilir.",
+     "suggestion": "Lambda fonksiyonu yerine fonksiyonu kapatan bir fonksiyon kullanın: scheduler.add(lambda u=user: self.notify(u, \"Hatırlatma\", \"Sepetinizde ürün var\"))"
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 807,
+    "output_tokens": 496
+   }
+  },
+  "07_inventory": {
+   "seconds": 29.2,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dize işlemi sonucu kaybediliyor",
+     "explanation": "normalize_name fonksiyonu, product.name üzerinde strip() ve title() yöntemlerini çağırıyor ancak sonuçları atıyor. Bu nedenle, dize işlemi sonucu kaybediliyor ve orijinal dize değişmiyor.",
+     "suggestion": "Sonucu atamak için product.name = product.name.strip().title() kullanın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None kontrolü için yanlış karşılaştırma",
+     "explanation": "restock fonksiyonu, amount == None ile None kontrolü yapıyor. Python'da None kontrolü için is None kullanılması önerilir.",
+     "suggestion": "amount == None ifadesini amount is None ile değiştirin."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 21,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Verimsiz discontinued SKU kontrolü",
+     "explanation": "find_discontinued fonksiyonu, discontinued_skus listesini bir listeye dönüştürüyor ve her ürün için bu liste içinde bir SKU araması yapıyor. Bu, büyük veriler için verimsiz olabilir.",
+     "suggestion": "discontinued_skus listesini bir kümeye dönüştürerek ve in operatörünü kullanarak performansı artırın. Örneğin: discontinued = set(discontinued_skus)."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 807,
+    "output_tokens": 442
+   }
+  },
+  "08_settings": {
+   "seconds": 32.9,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 8,
+     "category": "security",
+     "severity": "high",
+     "title": "Sabit şifre kullanımı",
+     "explanation": "Kodda sabit bir şifre (Sup3rS3cret!2024) kullanılıyor. Bu tür sabit değerler, depolama sistemlerinde veya kod tabanında saklanması durumunda güvenlik açığı oluşturabilir.",
+     "suggestion": "Şifreleri sabit olarak kodda saklamayın. Bunun yerine, çevre değişkenleri veya güvenli bir gizli bilgiler yönetim sistemi kullanın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz YAML Yükleme",
+     "explanation": "Kod, `yaml.unsafe_load` kullanarak YAML dosyalarını yükliyor. Bu, güvenlik açığına neden olabilir, özellikle de YAML dosyalarının içeriğinin kontrol edilmediği durumlarda.",
+     "suggestion": "Güvenli YAML yükleme için `yaml.safe_load` kullanın. Bu, YAML dosyalarının içeriğinin güvenli bir şekilde yüklenmesini sağlar."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 21,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Genel Hata Yönetimi",
+     "explanation": "`read_secret_file` fonksiyonunda genel bir hata yönetimi kullanılıyor. Bu, hataların doğru bir şekilde işlenmesini ve hata ayıklamasını zorlaştırabilir.",
+     "suggestion": "Genel hata yönetimi yerine, belirli hata türlerini yakalayın ve uygun hata mesajları döndürün. Örneğin, `FileNotFoundError` veya `PermissionError` gibi belirli hataları yakalayın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 774,
+    "output_tokens": 499
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 46.1,
+   "findings": [
+    {
+     "file": "app/api/pagination.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sınır Durumu",
+     "explanation": "Eğer items listesi boşsa veya None ise, start değişkeni negatif olabilir ve bu da Python'da liste dilimleme işleminde hata verebilir.",
+     "suggestion": "items listesi boş veya None ise, boş bir liste döndürmek veya uygun bir hata mesajı vermek gibi bir kontrol ekleyin."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış Tip",
+     "explanation": "items parametresi list olarak belirtilmiş, ancak None olma ihtimali de var. Bu, fonksiyonun beklediği tip ile uyuşmazlık yaratabilir.",
+     "suggestion": "items parametresi için None kontrolü ekleyin veya tip belirlemesini None olarak da kabul edecek şekilde güncelleyin."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Sıfır Bölme Riski",
+     "explanation": "Eğer size 0 ise, ceil fonksiyonu sıfıra bölme hatası verebilir.",
+     "suggestion": "size 0 olma ihtimalini kontrol edin ve uygun bir değer döndürün."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 31,
+     "category": "performance",
+     "severity": "low",
+     "title": "Büyük Veride Verimsizlik",
+     "explanation": "items[start:start + size] ifadesi, büyük veriler için verimsiz olabilir çünkü Python listelerinin dilimleme işlemi O(n) zaman karmaşıklığına sahiptir.",
+     "suggestion": "Eğer items listesi çok büyükse, veritabanı sorgusu veya diğer verimsiz veri yapıları kullanarak bu işlemi optimize edin."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 31,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması Zor Kod",
+     "explanation": "items[start:start + size] ifadesi, başlangıç ve bitiş indekslerini hesaplamak için birden fazla işlemi içerdiği için anlaşılması zor olabilir.",
+     "suggestion": "Bu işlemi daha anlaşılır hale getirmek için ayrı bir fonksiyon veya değişken kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 838,
+    "output_tokens": 706
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 14.1,
+   "findings": [
+    {
+     "file": "app/services/email_templates.py",
+     "line": 12,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Şablon bulunamama durumu",
+     "explanation": "Kullanıcı tarafından sağlanan template_name değeri TEMPLATES sözlüğünde bulunamazsa, KeyError fırlatılır ve ValueError'a dönüştürülür. Ancak, bu durumda kullanıcıya daha net bir hata mesajı verilmemektedir.",
+     "suggestion": "Hata mesajını daha net hale getirmek için, kullanıcıya hangi şablonların mevcut olduğunu belirtin. Örneğin: 'raise ValueError(f"
+    }
+   ],
+   "error": null,
+   "model_used": "mistral-small3.2:24b",
+   "stats": {
+    "input_tokens": 883,
+    "output_tokens": 198
+   }
+  }
+ }
+}

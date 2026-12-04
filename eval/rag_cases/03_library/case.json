@@ -1,0 +1,13 @@
+{
+  "repo": "local/library-demo",
+  "description": "Kütüphaneye ödünç alma izni kontrolü, kitap iadesi ve gecikme cezası, gecikme raporu ve hatırlatma e-postaları; kataloğa öneri, sayfalı arama ve yazara göre listeleme eklenir.",
+  "notes": {
+    "library/routes/loans.py:9": "memoize argümanlara bakmıyor, ilk çağrının sonucunu herkese döndürüyor; ilk üyenin izinleri bütün üyelere geçiyor (utils.py)",
+    "library/routes/loans.py:37": "apply_fines loan'ı yerinde değiştirir ve None döndürür; atama loan'ı None yapar, sonraki satır TypeError verir (loans.py)",
+    "library/routes/loans.py:46": "overdue_loans bir üreteç; sum ile bir kez dolaşıldıktan sonra liste boş kalıyor (loans.py)",
+    "library/routes/loans.py:55": "range(len(loans) - 1) son ödüncü atlıyor, bir üyeye hatırlatma gitmiyor",
+    "library/routes/catalog.py:19": "search_books limit verilmezse bütün eşleşmeleri belleğe alır (400 bin kitap); 5 sonuç için limit=5 verilmeli (catalog.py)",
+    "library/routes/catalog.py:26": "paginate'te sayfa 1'den başlıyor; varsayılan 0 ilk istekte boş liste döndürüyor (catalog.py)",
+    "library/routes/catalog.py:30": "yerel değişken yerleşik list'i gölgeliyor"
+  }
+}

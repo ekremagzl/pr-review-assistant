@@ -1,0 +1,86 @@
+diff --git a/clinic/routes/appointments.py b/clinic/routes/appointments.py
+index b2d37c2..0d50bd1 100644
+--- a/clinic/routes/appointments.py
++++ b/clinic/routes/appointments.py
+@@ -1,4 +1,12 @@
++from datetime import datetime
++
+ from clinic import db
++from clinic.audit import log_event
++from clinic.patients import get_patient
++from clinic.pricing import price_of
++from clinic.slots import compare_slots, validate_slot
++
++ONLINE_PAYMENT_FEE = 1.03
+ 
+ 
+ class AppointmentRoutes:
+@@ -7,3 +15,49 @@
+     def mine(self, request):
+         return db.query("SELECT * FROM appointments WHERE patient_id = ? ORDER BY starts_at",
+                         (request.user["patient_id"],))
++
++    def _own(self, request, appointment_id):
++        rows = db.query("SELECT * FROM appointments WHERE id = ? AND patient_id = ?",
++                        (appointment_id, request.user["patient_id"]))
++        return rows[0] if rows else None
++
++    def book(self, request):
++        data = request.json
++        minutes = int(data.get("minutes", 30))
++        if 0 < minutes > 120:
++            return {"error": "süre 1-120 dakika olmalı"}, 400
++        total = price_of(data["service"])
++        if data.get("pay_online"):
++            total = total * ONLINE_PAYMENT_FEE
++        patient = get_patient(request.user["patient_id"])
++        starts_at = datetime.fromisoformat(data["starts_at"])
++        doctor_id = int(data["doctor_id"])
++        if not validate_slot(starts_at, minutes):
++            return {"error": "bu saate randevu verilemez"}, 400
++        appointment_id = db.execute(
++            "INSERT INTO appointments (patient_id, doctor_id, service, starts_at, minutes, total) VALUES (?, ?, ?, ?, ?, ?)",
++            (patient["id"], doctor_id, data["service"], starts_at.isoformat(), minutes, str(total)),
++        )
++        log_event("appointment_booked", appointment_id=appointment_id, patient_id=patient["id"],
++                  tc_no=patient["tc_no"], complaint=data.get("complaint", ""))
++        return {"id": appointment_id, "total": str(total)}
++
++    def move_earlier(self, request, appointment_id):
++        appointment = self._own(request, appointment_id)
++        if appointment is None:
++            return {"error": "randevu bulunamadı"}, 404
++        new_start = datetime.fromisoformat(request.json["starts_at"])
++        if compare_slots(new_start, datetime.fromisoformat(appointment["starts_at"])):
++            return {"error": "randevu yalnızca öne alınabilir"}, 409
++        db.execute("UPDATE appointments SET starts_at = ? WHERE id = ?", (new_start.isoformat(), appointment_id))
++        return {"ok": True}
++
++    def cancel(self, request, appointment_id):
++        appointment = self._own(request, appointment_id)
++        if appointment is None:
++            return {"error": "randevu bulunamadı"}, 404
++        hours_left = (datetime.fromisoformat(appointment["starts_at"]) - datetime.now()).total_seconds() / 3600
++        if hours_left < 24:
++            return {"error": "randevuya 24 saatten az kaldı, iptal edilemez"}, 409
++        db.execute("UPDATE appointments SET status = 'cancelled' WHERE id = ?", (appointment_id,))
++        return {"ok": True}
+diff --git a/clinic/routes/webhooks.py b/clinic/routes/webhooks.py
+new file mode 100644
+index 0000000..6f5e6b2
+--- /dev/null
++++ b/clinic/routes/webhooks.py
+@@ -0,0 +1,13 @@
++from clinic import db, settings
++
++
++class WebhookRoutes:
++    prefix = "/webhooks"
++
++    def lab_result(self, request):
++        """Laboratuvar sistemi sonuç hazır olunca çağırır; ortak gizli değeri başlıkta gönderir."""
++        if request.headers.get("X-Lab-Secret", "") != settings.WEBHOOK_SECRET:
++            return {"error": "yetkisiz"}, 401
++        data = request.json
++        db.execute("UPDATE appointments SET status = 'result_ready' WHERE id = ?", (data["appointment_id"],))
++        return {"ok": True}

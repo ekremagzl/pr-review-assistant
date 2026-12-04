@@ -1,0 +1,475 @@
+{
+ "name": "K_qwen3-coder_30b",
+ "provider": "kaggle-ollama",
+ "model": "qwen3-coder:30b",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 22.1,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Enjeksiyonu Riski",
+     "explanation": "SQL sorgusunda kullanıcı girdisi doğrudan string birleştirme ile ekleniyor. Bu, SQL enjeksiyonuna açık hale getirir. Örneğin username = \"'; DROP TABLE users; --\" gibi bir giriş, sorguyu bozup istenmeyen işlemleri yapabilir.",
+     "suggestion": "Parametreli sorgular (prepared statements) kullanarak SQL enjeksiyonunu önlemeli. sqlite3 modülünde cursor.execute(query, (username,)) şeklinde parametre geçmek gerekir."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 20,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz Pickle Kullanımı",
+     "explanation": "pickle.loads() fonksiyonu, güvenli olmayan veri kaynağından gelen verileri deserialize ederken kod çalıştırma riski taşır. Zararlı pickle verisi ile uzaktan kod çalıştırılması (RCE) mümkün olabilir.",
+     "suggestion": "pickle yerine JSON gibi daha güvenli serialization formatları kullanmalı veya en azından pickle.loads() fonksiyonu güvenli bir kaynaktan çağrılmalı. Eğer pickle kullanımı zorunluysa, verinin kaynağını doğrulamalı ve imzalamalı."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "high",
+     "title": "Sistem Komutu Enjeksiyonu Riski",
+     "explanation": "subprocess.run() fonksiyonuna doğrudan kullanıcı girdisi ile birleştirilmiş bir shell komutu veriliyor. Bu, komut enjeksiyonuna (command injection) açık hale getirir. Örneğin host parametresi '; rm -rf /' gibi zararlı bir giriş olursa sistemde ciddi zararlar oluşabilir.",
+     "suggestion": "Komutları doğrudan string olarak oluşturmak yerine, komutun parametrelerini ayrı ayrı geçirmeli ve shell=True kullanılmamalı. subprocess.run(['ping', '-c', '1', host]) gibi güvenli bir yapı kurulmalı."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 25,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Verimsiz Yineleme Algoritması",
+     "explanation": "find_duplicates fonksiyonunda iç içe iki döngü kullanılmış. Bu, O(n²) zaman karmaşıklığına sahip olup, büyük veri setlerinde performans düşüşüne neden olur. Aynı elemanlar tekrar kontrol ediliyor ve her seferinde duplicates listesi aranıyor.",
+     "suggestion": "Set kullanarak daha verimli bir çözüm önerilebilir: return list(set([x for x in items if items.count(x) > 1])) veya collections.Counter ile sayım yaparak optimize edilebilir."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Tanımsız Değişken Kullanımı",
+     "explanation": "get_discount fonksiyonunda discount değişkeni sadece bazı koşullarda tanımlanıyor. Eğer user['is_premium'] == False ve user['is_student'] == False ise, discount tanımsız kalır ve ZeroDivisionError ya da NameError hatası oluşabilir.",
+     "suggestion": "discount değişkenine varsayılan bir değer atamalı (örneğin: discount = 0) veya tüm koşullar için bir return değeri tanımlanmalı."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 5,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli Bilgi Sızıntısı",
+     "explanation": "API_KEY sabiti doğrudan kod içinde sabitlenmiş. Bu, kodun herhangi bir yerde paylaşılması durumunda gizli bilginin sızmasına neden olur. Özellikle üretim ortamlarında bu tür bilgiler env değişkenleri veya yapılandırma dosyaları ile saklanmalıdır.",
+     "suggestion": "API_KEY sabitini bir ortam değişkeni olarak almalı (os.environ.get('API_KEY')) veya yapılandırma dosyasından okumalı."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş Liste Bölme Hatası",
+     "explanation": "average fonksiyonunda, numbers listesi boş ise len(numbers) = 0 olur ve sıfıra bölme hatası (ZeroDivisionError) oluşur.",
+     "suggestion": "Boş liste kontrolü yapılmalı: if not numbers: return 0 veya raise ValueError(\"Liste boş olamaz\")"
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "readability",
+     "severity": "low",
+     "title": "Gereksiz True Karşılaştırması",
+     "explanation": "user['is_premium'] == True ifadesi gereksizdir. Python'da boolean değerler doğrudan kullanılabilir (user['is_premium']).",
+     "suggestion": "user['is_premium'] == True ifadesini user['is_premium'] olarak değiştirmek daha okunabilir ve daha kısa olacaktır."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 1432
+   }
+  },
+  "02_refunds": {
+   "seconds": 13.5,
+   "findings": [
+    {
+     "file": "app/payments/refunds.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Hatalı JSON yanıtı işleniyor",
+     "explanation": "İade işlemi sırasında HTTP 200 durum kodu alınamazsa, hata loglanıyor ancak yine de response.json() çağrısı yapılıyor. Bu durumda response.text boş veya geçersiz bir JSON ise KeyError oluşabilir.",
+     "suggestion": "response.status_code != 200 kontrolünden sonra response.json() çağrılmadan önce response.text'in geçerli bir JSON olup olmadığını kontrol etmek gerekir."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 13,
+     "category": "security",
+     "severity": "high",
+     "title": "Kart numarası loglanıyor",
+     "explanation": "Loglama sırasında order['card_number'] doğrudan loglanıyor. Bu, potansiyel bir güvenlik açığı olabilir çünkü kart numarası hassas bilgidir ve loglarda görünmemeli.",
+     "suggestion": "Loglama sırasında kart numarasının sadece son 4 hanesi veya başka bir maskelenmiş formatta gösterilmesi önerilir."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yuvarlama hatası",
+     "explanation": "split_payment fonksiyonunda payment miktarı parts ile bölündüğünde round() fonksiyonu kullanılıyor. Bu, float sayıların yuvarlanmasında oluşabilecek hassasiyet sorunlarına neden olabilir ve toplamların orijinal değere eşit olmamasına yol açabilir.",
+     "suggestion": "Yuvarlama işlemi yerine tam sayıya dönüşüm veya daha hassas ondalık hesaplamalar kullanılarak toplam tutar korunmalı."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata durumu kontrolü eksik",
+     "explanation": "HTTP 200 dışında bir durum kodu alındığında sadece loglama yapılıyor. Ancak fonksiyon hala response.json()['refund_id'] değerini döndürüyor, bu da hatalı durumlarda KeyError'ye neden olabilir.",
+     "suggestion": "HTTP 200 dışında bir durum kodu alındığında, fonksiyon ya hata fırlatmalı ya da None döndürmeli."
+    },
+    {
+     "file": "app/payments/refunds.py",
+     "line": 30,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İade miktarı hesaplamasında yetersiz kontrol",
+     "explanation": "refundable_amount fonksiyonunda, refunds listesindeki her bir iadenin status kontrolü yapılıyor. Ancak bu durumda sadece 'succeeded' olan iadeler dikkate alınmış. Diğer durumlar (örneğin 'pending', 'failed') göz ardı ediliyor.",
+     "suggestion": "İade miktarı hesaplamasında, sadece başarılı olan iadeler değil, tüm iade geçmişinin dikkate alınması önerilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 853,
+    "output_tokens": 880
+   }
+  },
+  "03_uploads": {
+   "seconds": 11.4,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Dosya yolu doğrulaması eksik",
+     "explanation": "Dosya indirme fonksiyonunda, kullanıcıdan gelen dosya adı doğrudan kullanılıyor. Bu, dosya sistemindeki dizin yolunu aşarak başka dosyalara erişime izin verebilir (path traversal).",
+     "suggestion": "Girdi doğrulaması yapmalı ve dosya yolu güvenli olacak şekilde kontrol edilmeli."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 45,
+     "category": "security",
+     "severity": "high",
+     "title": "Yönetici yetkisi eksik",
+     "explanation": "Admin dosya listeleme endpoint'inde, kullanıcı doğrulaması yapılmış ama yönetici kontrolü eksik. Bu durumda normal kullanıcılar da başka kullanıcıların dosyalarına erişebilir.",
+     "suggestion": "Admin kontrolü için `require_admin` fonksiyonu kullanılmak zorunda."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 50,
+     "category": "security",
+     "severity": "high",
+     "title": "Yetki kontrolü eksik",
+     "explanation": "Admin dosya silme endpoint'inde kullanıcı doğrulaması yapılmış ama yönetici kontrolü eksik. Bu durumda normal kullanıcılar da başka kullanıcıların dosyalarını silebilir.",
+     "suggestion": "Silme işlemi için `require_admin` fonksiyonu kullanılmalı."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya adı temizliği eksik",
+     "explanation": "Dosya silme işlemi sırasında `os.path.basename(name)` kullanılmış ama girdi doğrulaması yapılmamış. Bu durumda zararlı dosya isimleri ile sistemdeki başka dosyalar silinebilir.",
+     "suggestion": "Girdi doğrulaması ve dosya adı temizliği yapılmalı."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 51,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya adı temizliği eksik",
+     "explanation": "Admin dosya silme işlemi sırasında da `os.path.basename(name)` kullanılmış ama girdi doğrulaması yapılmamış. Bu durumda zararlı dosya isimleri ile sistemdeki başka dosyalar silinebilir.",
+     "suggestion": "Girdi doğrulaması ve dosya adı temizliği yapılmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 730
+   }
+  },
+  "04_sales_report": {
+   "seconds": 14.3,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 10,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Enjeksiyonu Riski",
+     "explanation": "Satır 10'da SQL sorgusuna doğrudan kullanıcı girdisi ekleniyor. '%s' formatlama ile yapıldığı için SQL enjeksiyonuna açık bir durum var. Örneğin region parametresi '1; DROP TABLE orders; --' gibi zararlı bir input olursa sorgu bozulur.",
+     "suggestion": "SQL sorgusunu parametreli sorgu ile yazmalısınız. region değişkenini %s formatında sorguya ekleyin ve execute fonksiyonuna ikinci parametre olarak geçin."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 16,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 Sorgu Sorunu",
+     "explanation": "Her order için ayrı bir müşteri sorgusu çalıştırılıyor (satır 16). Bu, her order için tek tek veritabanı bağlantısı açılıp kapanmasına neden olur. Eğer 1000 order varsa 1000 kez sorgu çalışır, bu çok verimsizdir.",
+     "suggestion": "Tüm müşteri sorgularını tek seferde yapmak için önce tüm customer_id'leri toplayıp, sonra tek bir sorgu ile tüm müşterileri çekin. Alternatif olarak, JOIN sorgusu kullanabilirsiniz."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Bölme İşlemi Hatası",
+     "explanation": "completion_rate fonksiyonunda integer bölme (//) kullanılmış. Bu, sonuçların ondalıklı kısmını kaybeder. Örneğin done=1, total=3 ise 1//3 = 0 olur, bu da %0 sonucunu verir.",
+     "suggestion": "Bölme işlemini float bölme (/) ile yapın: return done / total * 100"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 30,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Verimsiz String Birleştirme",
+     "explanation": "to_csv fonksiyonunda her döngüde string birleştirme yapılıyor. Bu, büyük veri setlerinde performans düşüşüne neden olur çünkü Python'da string'ler immutable olduğu için her birleştirme yeni bir string objesi oluşturur.",
+     "suggestion": "listeye ekleme yaparak, sonunda join() ile birleştirin: csv_lines = ['order_id,customer_id,total'] for ... csv_lines.append(f'{order_id},{customer_id},{total:.2f}') return '\\n'.join(csv_lines)"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 15,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None Değer Kontrolü Eksik",
+     "explanation": "names dictionary'sine değer atanırken row[0] doğrudan kullanılıyor. Eğer row None ise bu hata verebilir. Satır 18'de kontrol var ama satır 15'te tanımlanan names dictionary'si için None kontrolü eksik.",
+     "suggestion": "row is None kontrolü ekleyin: names[order_id] = row[0] if row and len(row) > 0 else '?'"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 919,
+    "output_tokens": 926
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 12.1,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 20,
+     "category": "security",
+     "severity": "high",
+     "title": "Zayıf şifreleme algoritması kullanılıyor",
+     "explanation": "Parola hash'lemesi için SHA1 algoritması kullanılıyor. SHA1 artık güvenli değil ve kırılabilir. Güvenli şifreleme için bcrypt, scrypt veya PBKDF2 gibi algoritmalar tercih edilmeli.",
+     "suggestion": "hashlib.sha1 yerine bcrypt veya hashlib.pbkdf2_hmac kullanarak daha güvenli bir şifreleme yöntemi uygulayın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "high",
+     "title": "JWT imza doğrulama devre dışı bırakıldı",
+     "explanation": "jwt.decode fonksiyonunda options={'verify_signature': False} parametresi ile imza doğrulaması devre dışı bırakılmış. Bu durum, JWT token'ların manipüle edilmesine olanak tanır ve ciddi güvenlik açıklarına neden olabilir.",
+     "suggestion": "options={'verify_signature': False} parametresini kaldırarak imza doğrulamayı etkinleştirin."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 16,
+     "category": "security",
+     "severity": "medium",
+     "title": "Rastgele token üretimi için insecure random kullanımı",
+     "explanation": "reset token üretimi için random.choice kullanılıyor. Python'un random modülü cryptographically insecure. Güvenli token üretimi için secrets modülünü kullanmak daha güvenli olur.",
+     "suggestion": "random modüllerini secrets.randbelow ve secrets.choice gibi güvenli fonksiyonlarla değiştirin."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman dilimi kullanımı eksik",
+     "explanation": "datetime.now() fonksiyonu timezone.utc ile birlikte kullanılmadan doğrudan çağrılıyor. Bu durum, zaman dilimi bilgisi eksik olduğunda hatalara neden olabilir.",
+     "suggestion": "datetime.now(timezone.utc) kullanımını koruyun ve datetime.now() yerine datetime.now(timezone.utc) kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "JWT token'ında süresi dolmuş token kontrolü eksik",
+     "explanation": "Token süresi dolmuş olabilir ama bu kontrol yapılmıyor. Token süresi dolmuşsa kullanıcıya hata döndürülmeli.",
+     "suggestion": "jwt.decode fonksiyonunda verify_expiration=True parametresini ekleyerek token süresi kontrolünü etkinleştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 794,
+    "output_tokens": 785
+   }
+  },
+  "06_notifier": {
+   "seconds": 10.7,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Mutable default argument kullanımı",
+     "explanation": "Python'da mutable (değiştirilebilir) default argümanlar tek bir nesneyi paylaşır. Bu durumda 'muted_users=[]' argümanı tüm Notifier örnekleri için aynı listeyi paylaşır, bu da beklenmeyen davranışlara yol açabilir.",
+     "suggestion": "Default değeri None yaparak içerde kontrol etmek daha güvenlidir: 'def __init__(self, sender, muted_users=None): self.muted_users = muted_users or []'"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü sırasında liste değiştirme",
+     "explanation": "'notify_all' metodunda döngü sırasında 'users.remove(user)' çağrısı yapılmış. Bu, döngü sırasında listeden eleman silinmesine neden olur ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "Döngü sırasında listeden eleman silmek yerine, filtrelenmiş bir liste oluşturmak daha güvenlidir: 'active_users = [u for u in users if u.active]'"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Lambda ile döngü değişkeni yakalama",
+     "explanation": "'schedule_reminders' metodunda lambda fonksiyonu içinde döngü değişkeni kullanılmış. Bu, tüm işlevler aynı değişkeni paylaşacağı için beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "Lambda fonksiyonuna parametre olarak geçmek: 'scheduler.add(lambda u=user: self.notify(u, \"Hatırlatma\", \"Sepetinizde ürün var\"))'"
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Muted kullanıcı kontrolü",
+     "explanation": "'notify' metodunda kullanıcıyı sessize alma kontrolü eklendi. Ancak bu kontrol, kullanıcıya özel değil, sınıf seviyesindeki muted_users listesine göre yapılır.",
+     "suggestion": "Bu kontrolün daha net ve güvenli olması için kullanıcı bazlı kontrol mekanizması düşünülmeli"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 814,
+    "output_tokens": 687
+   }
+  },
+  "07_inventory": {
+   "seconds": 8.0,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "normalize_name fonksiyonunda atlanan döndürme işlemi",
+     "explanation": "normalize_name fonksiyonunda product.name.strip().title() işlemi yapılmış ama sonucun atanması yok. Bu nedenle isimler normalize edilmemiş kalıyor.",
+     "suggestion": "product.name = product.name.strip().title() şeklinde atama yapmalı"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış eşitlik kontrolü",
+     "explanation": "active_products fonksiyonunda p.status is 'active' şeklinde yapılmış. Bu, string karşılaştırmasında yanlış sonuç verebilir çünkü 'is' operatörü referans karşılaştırması yapar, değil değer karşılaştırması.",
+     "suggestion": "'==' operatörü ile değiştirilmeli: if p.status == 'active'"
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None kontrolü eksik",
+     "explanation": "restock fonksiyonunda amount == None kontrolü yapılmış ama bu durumda None değer döndürülüyor. Fonksiyonun amacı ürün miktarını artırmak, None geldiğinde işlem yapmadan dönmek mantıklı ama bu durumda fonksiyonun dönüş değeri değişmiyor.",
+     "suggestion": "None kontrolü doğru şekilde yapılmalı ve fonksiyonun davranışına göre dönen değer belirlenmeli"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 815,
+    "output_tokens": 501
+   }
+  },
+  "08_settings": {
+   "seconds": 11.4,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz YAML yükleme işlemi",
+     "explanation": "yaml.unsafe_load() fonksiyonu, zararlı veri içeren YAML dosyalarında kod çalıştırma riski oluşturabilir. Bu, potansiyel bir güvenlik açığıdır.",
+     "suggestion": "yaml.load() fonksiyonunu güvenli şekilde kullanmak için yaml.SafeLoader parametresi ile çağrılmalı veya alternatif olarak güvenli bir YAML ayrıştırıcı kullanılmalı."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Genel istisna yakalama",
+     "explanation": "read_secret_file fonksiyonunda genel bir except Exception: bloğu kullanılmış. Bu, hata ayıklamayı zorlaştırır ve beklenmeyen hataların gizlenmesine neden olabilir.",
+     "suggestion": "Özel istisna türlerini yakalayacak şekilde kodu yeniden yazılmalı (örneğin: FileNotFoundError, PermissionError)."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 8,
+     "category": "security",
+     "severity": "high",
+     "title": "Sabit parola değeri",
+     "explanation": "DEFAULTS içinde sabit bir parola değeri tanımlanmış. Bu, üretim ortamında güvenlik riski oluşturabilir çünkü parola kod içine sabitlenmiştir.",
+     "suggestion": "Parola değerinin dışarıdan alınması gerekiyor; örneğin ortam değişkeni veya gizli dosya kullanılarak sağlanmalı."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 30,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Ortam değişkeni kontrolü eksik",
+     "explanation": "DB_HOST ortam değişkeni kontrol edilmeden kullanılıyor. Eğer bu değişken tanımlı değilse, varsayılan değer localhost olacak ama bu durumda veritabanı bağlantısı beklenmeyen şekilde yapılabilir.",
+     "suggestion": "Ortam değişkeninin varlığı kontrol edilmeli ve gerekirse uyarı verilmeli."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Doğrulama eksik",
+     "explanation": "pool_size değeri sadece pozitif olup olmadığını kontrol ediyor. Ancak, bu değer integer mı, float mı, veya başka bir tip mi olabilir? Tip kontrolü eksik.",
+     "suggestion": "pool_size değerinin tipini ve aralığını daha sıkı bir şekilde doğrulamalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 786,
+    "output_tokens": 745
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 1.5,
+   "findings": [],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 848,
+    "output_tokens": 63
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 1.5,
+   "findings": [],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 869,
+    "output_tokens": 66
+   }
+  }
+ }
+}

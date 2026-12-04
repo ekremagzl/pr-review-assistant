@@ -1,0 +1,482 @@
+{
+ "case": "02_hotel_booking",
+ "description": "Otel rezervasyonlarına iptal, uzatma, depozito ve oda takvimi; misafirlere refakatçi listesi, telefon güncelleme ve etiketler eklenir.",
+ "model": "qwen2.5-coder:7b (Kaggle, Ollama 0.40.19)",
+ "budget": 2000,
+ "bugs": [
+  {
+   "file": "hotel/routes/bookings.py",
+   "line": 41,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "find_booking starts_at'i saat dilimi bilgili (UTC) döndürüyor; datetime.now() saat dilimsiz, çıkarma TypeError verir (bookings.py)"
+  },
+  {
+   "file": "hotel/routes/bookings.py",
+   "line": 55,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "is_free'nin son parametresi konaklanan son gecedir (dahil); çıkış günü verilince boş oda dolu görünüyor (availability.py)"
+  },
+  {
+   "file": "hotel/routes/bookings.py",
+   "line": 66,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "charge_card ret durumunda istisna atmaz, False döndürür; sonuç kontrol edilmediği için ödenmemiş depozito ödendi sayılıyor (payments.py)"
+  },
+  {
+   "file": "hotel/routes/bookings.py",
+   "line": 72,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "durum değeri \"canceled\" (tek l); \"cancelled\" ile karşılaştırınca iptal edilenler de takvimde görünüyor (bookings.py)"
+  },
+  {
+   "file": "hotel/routes/guests.py",
+   "line": 21,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "full_profile kimlik ve pasaport numarası döndürüyor, API'de kullanılmaması yazıyor; public_profile kullanılmalı (guests.py)"
+  },
+  {
+   "file": "hotel/routes/guests.py",
+   "line": 27,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "bütün hatalar sessizce yutuluyor, kayıt başarısız olsa da ok dönüyor"
+  },
+  {
+   "file": "hotel/routes/guests.py",
+   "line": 31,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "değiştirilebilir varsayılan argüman: etiketler çağrılar arasında birikiyor"
+  }
+ ],
+ "context": {
+  "tokens": 1040,
+  "seconds": 3.5,
+  "rendered": "### hotel/bookings.py:6-13 · find_booking — diff'te çağrılıyor (find_booking)\n```python\ndef find_booking(booking_id):\n    \"\"\"Rezervasyonu döndürür, yoksa None. starts_at saat dilimi bilgili (UTC) datetime'dır.\"\"\"\n    rows = db.query(\"SELECT * FROM bookings WHERE id = ?\", (booking_id,))\n    if not rows:\n        return None\n    booking = rows[0]\n    booking[\"starts_at\"] = datetime.fromisoformat(booking[\"starts_at\"])  # ör. 2026-05-01T12:00:00+00:00\n    return booking\n```\n\n### hotel/bookings.py:29-30 · cancel — diff'te çağrılıyor (cancel)\n```python\ndef cancel(booking_id):\n    db.execute(\"UPDATE bookings SET status = 'canceled' WHERE id = ?\", (booking_id,))\n```\n\n### hotel/locks.py:8-12 · room_lock — diff'te çağrılıyor (room_lock)\n```python\n@contextmanager\ndef room_lock(room_id):\n    \"\"\"Müsaitlik kontrolü ile kaydın yazılması arasına başka istek girmesin diye tutulur.\"\"\"\n    with _locks[room_id]:\n        yield\n```\n\n### hotel/availability.py:4-10 · is_free — diff'te çağrılıyor (is_free)\n```python\ndef is_free(room_id, first_night, last_night):\n    \"\"\"Oda bu geceler boş mu? İki uç da DAHİLDİR: last_night konaklanan son gecedir, çıkış günü değildir.\"\"\"\n    rows = db.query(\n        \"SELECT 1 FROM bookings WHERE room_id = ? AND status = 'active' AND check_in <= ? AND check_out > ?\",\n        (room_id, last_night.isoformat(), first_night.isoformat()),\n    )\n    return not rows\n```\n\n### hotel/bookings.py:33-34 · set_check_out — diff'te çağrılıyor (set_check_out)\n```python\ndef set_check_out(booking_id, check_out):\n    db.execute(\"UPDATE bookings SET check_out = ? WHERE id = ?\", (check_out.isoformat(), booking_id))\n```\n\n### hotel/payments.py:6-9 · charge_card — diff'te çağrılıyor (charge_card)\n```python\ndef charge_card(card_token, amount):\n    \"\"\"Karttan TL cinsinden tutarı çeker. Banka reddederse istisna fırlatmaz, False döndürür.\"\"\"\n    response = requests.post(GATEWAY, json={\"token\": card_token, \"amount\": str(amount)}, timeout=10)\n    return response.status_code == 200\n```\n\n### hotel/bookings.py:37-38 · mark_deposit_paid — diff'te çağrılıyor (mark_deposit_paid)\n```python\ndef mark_deposit_paid(booking_id):\n    db.execute(\"UPDATE bookings SET deposit_paid = 1 WHERE id = ?\", (booking_id,))\n```\n\n### hotel/bookings.py:16-18 · bookings_for_room — diff'te çağrılıyor (bookings_for_room)\n```python\ndef bookings_for_room(room_id):\n    \"\"\"Odanın bütün rezervasyonları. status değeri \"active\" veya \"canceled\" olur.\"\"\"\n    return db.query(\"SELECT * FROM bookings WHERE room_id = ? ORDER BY check_in\", (room_id,))\n```\n\n### hotel/db.py:7-9 · query — diff'te çağrılıyor (query)\n```python\ndef query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]\n```\n\n### hotel/guests.py:4-7 · full_profile — diff'te çağrılıyor (full_profile)\n```python\ndef full_profile(guest_id):\n    \"\"\"Kimlik ve pasaport numarası dahil bütün alanlar. Yalnızca emniyet bildirimi içindir, API'den döndürülmez.\"\"\"\n    rows = db.query(\"SELECT id, name, phone, identity_no, passport_no FROM guests WHERE id = ?\", (guest_id,))\n    return rows[0] if rows else None\n```\n\n### hotel/db.py:12-14 · execute — diff'te çağrılıyor (execute)\n```python\ndef execute(sql, params=()):\n    with _conn:\n        return _conn.execute(sql, params).rowcount\n```\n\n### hotel/routes/bookings.py:8-27 · BookingRoutes — değişen metodun sınıfı (BookingRoutes)\n```python\nclass BookingRoutes:\n    prefix = \"/bookings\"\n\n    def create_booking(self, request):\n\n    def get_booking(self, request, booking_id):\n```\n\n### hotel/routes/guests.py:5-13 · GuestRoutes — değişen metodun sınıfı (GuestRoutes)\n```python\nclass GuestRoutes:\n    prefix = \"/guests\"\n\n    def me(self, request):\n\n    def rename(self, request):\n```\n\n### hotel/routes/bookings.py:11-21 · BookingRoutes.create_booking — benzer kod (benzerlik 0.84)\n```python\n    def create_booking(self, request):\n        data = request.json\n        check_in = date.fromisoformat(data[\"check_in\"])\n        check_out = date.fromisoformat(data[\"check_out\"])\n        if check_out <= check_in:\n            return {\"error\": \"çıkış tarihi girişten sonra olmalı\"}, 400\n        with room_lock(data[\"room_id\"]):\n            if not is_free(data[\"room_id\"], check_in, check_out - timedelta(days=1)):\n                return {\"error\": \"oda dolu\"}, 409\n            insert_booking(request.user[\"guest_id\"], data[\"room_id\"], check_in, check_out)\n        return {\"ok\": True}, 201\n```\n\n### hotel/routes/bookings.py:23-27 · BookingRoutes.get_booking — benzer kod (benzerlik 0.81)\n```python\n    def get_booking(self, request, booking_id):\n        booking = find_booking(booking_id)\n        if booking is None or booking[\"guest_id\"] != request.user[\"guest_id\"]:\n            return {\"error\": \"rezervasyon bulunamadı\"}, 404\n        return booking\n```\n\n### hotel/guests.py:10-13 · public_profile — benzer kod (benzerlik 0.73)\n```python\ndef public_profile(guest_id):\n    \"\"\"API cevaplarında kullanılacak alanlar: id ve ad.\"\"\"\n    rows = db.query(\"SELECT id, name FROM guests WHERE id = ?\", (guest_id,))\n    return rows[0] if rows else None\n```",
+  "items": [
+   {
+    "file": "hotel/bookings.py",
+    "name": "find_booking",
+    "start": 6,
+    "end": 13,
+    "reason": "diff'te çağrılıyor",
+    "detail": "find_booking",
+    "code": "def find_booking(booking_id):\n    \"\"\"Rezervasyonu döndürür, yoksa None. starts_at saat dilimi bilgili (UTC) datetime'dır.\"\"\"\n    rows = db.query(\"SELECT * FROM bookings WHERE id = ?\", (booking_id,))\n    if not rows:\n        return None\n    booking = rows[0]\n    booking[\"starts_at\"] = datetime.fromisoformat(booking[\"starts_at\"])  # ör. 2026-05-01T12:00:00+00:00\n    return booking"
+   },
+   {
+    "file": "hotel/bookings.py",
+    "name": "cancel",
+    "start": 29,
+    "end": 30,
+    "reason": "diff'te çağrılıyor",
+    "detail": "cancel",
+    "code": "def cancel(booking_id):\n    db.execute(\"UPDATE bookings SET status = 'canceled' WHERE id = ?\", (booking_id,))"
+   },
+   {
+    "file": "hotel/locks.py",
+    "name": "room_lock",
+    "start": 8,
+    "end": 12,
+    "reason": "diff'te çağrılıyor",
+    "detail": "room_lock",
+    "code": "@contextmanager\ndef room_lock(room_id):\n    \"\"\"Müsaitlik kontrolü ile kaydın yazılması arasına başka istek girmesin diye tutulur.\"\"\"\n    with _locks[room_id]:\n        yield"
+   },
+   {
+    "file": "hotel/availability.py",
+    "name": "is_free",
+    "start": 4,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "is_free",
+    "code": "def is_free(room_id, first_night, last_night):\n    \"\"\"Oda bu geceler boş mu? İki uç da DAHİLDİR: last_night konaklanan son gecedir, çıkış günü değildir.\"\"\"\n    rows = db.query(\n        \"SELECT 1 FROM bookings WHERE room_id = ? AND status = 'active' AND check_in <= ? AND check_out > ?\",\n        (room_id, last_night.isoformat(), first_night.isoformat()),\n    )\n    return not rows"
+   },
+   {
+    "file": "hotel/bookings.py",
+    "name": "set_check_out",
+    "start": 33,
+    "end": 34,
+    "reason": "diff'te çağrılıyor",
+    "detail": "set_check_out",
+    "code": "def set_check_out(booking_id, check_out):\n    db.execute(\"UPDATE bookings SET check_out = ? WHERE id = ?\", (check_out.isoformat(), booking_id))"
+   },
+   {
+    "file": "hotel/payments.py",
+    "name": "charge_card",
+    "start": 6,
+    "end": 9,
+    "reason": "diff'te çağrılıyor",
+    "detail": "charge_card",
+    "code": "def charge_card(card_token, amount):\n    \"\"\"Karttan TL cinsinden tutarı çeker. Banka reddederse istisna fırlatmaz, False döndürür.\"\"\"\n    response = requests.post(GATEWAY, json={\"token\": card_token, \"amount\": str(amount)}, timeout=10)\n    return response.status_code == 200"
+   },
+   {
+    "file": "hotel/bookings.py",
+    "name": "mark_deposit_paid",
+    "start": 37,
+    "end": 38,
+    "reason": "diff'te çağrılıyor",
+    "detail": "mark_deposit_paid",
+    "code": "def mark_deposit_paid(booking_id):\n    db.execute(\"UPDATE bookings SET deposit_paid = 1 WHERE id = ?\", (booking_id,))"
+   },
+   {
+    "file": "hotel/bookings.py",
+    "name": "bookings_for_room",
+    "start": 16,
+    "end": 18,
+    "reason": "diff'te çağrılıyor",
+    "detail": "bookings_for_room",
+    "code": "def bookings_for_room(room_id):\n    \"\"\"Odanın bütün rezervasyonları. status değeri \"active\" veya \"canceled\" olur.\"\"\"\n    return db.query(\"SELECT * FROM bookings WHERE room_id = ? ORDER BY check_in\", (room_id,))"
+   },
+   {
+    "file": "hotel/db.py",
+    "name": "query",
+    "start": 7,
+    "end": 9,
+    "reason": "diff'te çağrılıyor",
+    "detail": "query",
+    "code": "def query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]"
+   },
+   {
+    "file": "hotel/guests.py",
+    "name": "full_profile",
+    "start": 4,
+    "end": 7,
+    "reason": "diff'te çağrılıyor",
+    "detail": "full_profile",
+    "code": "def full_profile(guest_id):\n    \"\"\"Kimlik ve pasaport numarası dahil bütün alanlar. Yalnızca emniyet bildirimi içindir, API'den döndürülmez.\"\"\"\n    rows = db.query(\"SELECT id, name, phone, identity_no, passport_no FROM guests WHERE id = ?\", (guest_id,))\n    return rows[0] if rows else None"
+   },
+   {
+    "file": "hotel/db.py",
+    "name": "execute",
+    "start": 12,
+    "end": 14,
+    "reason": "diff'te çağrılıyor",
+    "detail": "execute",
+    "code": "def execute(sql, params=()):\n    with _conn:\n        return _conn.execute(sql, params).rowcount"
+   },
+   {
+    "file": "hotel/routes/bookings.py",
+    "name": "BookingRoutes",
+    "start": 8,
+    "end": 27,
+    "reason": "değişen metodun sınıfı",
+    "detail": "BookingRoutes",
+    "code": "class BookingRoutes:\n    prefix = \"/bookings\"\n\n    def create_booking(self, request):\n\n    def get_booking(self, request, booking_id):"
+   },
+   {
+    "file": "hotel/routes/guests.py",
+    "name": "GuestRoutes",
+    "start": 5,
+    "end": 13,
+    "reason": "değişen metodun sınıfı",
+    "detail": "GuestRoutes",
+    "code": "class GuestRoutes:\n    prefix = \"/guests\"\n\n    def me(self, request):\n\n    def rename(self, request):"
+   },
+   {
+    "file": "hotel/routes/bookings.py",
+    "name": "BookingRoutes.create_booking",
+    "start": 11,
+    "end": 21,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.84",
+    "code": "    def create_booking(self, request):\n        data = request.json\n        check_in = date.fromisoformat(data[\"check_in\"])\n        check_out = date.fromisoformat(data[\"check_out\"])\n        if check_out <= check_in:\n            return {\"error\": \"çıkış tarihi girişten sonra olmalı\"}, 400\n        with room_lock(data[\"room_id\"]):\n            if not is_free(data[\"room_id\"], check_in, check_out - timedelta(days=1)):\n                return {\"error\": \"oda dolu\"}, 409\n            insert_booking(request.user[\"guest_id\"], data[\"room_id\"], check_in, check_out)\n        return {\"ok\": True}, 201"
+   },
+   {
+    "file": "hotel/routes/bookings.py",
+    "name": "BookingRoutes.get_booking",
+    "start": 23,
+    "end": 27,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.81",
+    "code": "    def get_booking(self, request, booking_id):\n        booking = find_booking(booking_id)\n        if booking is None or booking[\"guest_id\"] != request.user[\"guest_id\"]:\n            return {\"error\": \"rezervasyon bulunamadı\"}, 404\n        return booking"
+   },
+   {
+    "file": "hotel/guests.py",
+    "name": "public_profile",
+    "start": 10,
+    "end": 13,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.73",
+    "code": "def public_profile(guest_id):\n    \"\"\"API cevaplarında kullanılacak alanlar: id ve ad.\"\"\"\n    rows = db.query(\"SELECT id, name FROM guests WHERE id = ?\", (guest_id,))\n    return rows[0] if rows else None"
+   }
+  ]
+ },
+ "modes": {
+  "norag": {
+   "seconds": 15.9,
+   "summary": "Bu PR, `hotel/routes/bookings.py` ve `hotel/routes/guests.py` dosyalarında birkaç yeni fonksiyon ve değişiklik içeriyor. Bu değişikliklerin bazıları potansiyel hatalara yol açabilir veya performans sorunlarına yol açabilir.",
+   "findings": [
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 41,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yarış durumu",
+     "explanation": "Bu fonksiyon, rezervasyonun iptal edilip edilmediğini kontrol eder. Ancak, `datetime.now()`'un çağrılması her seferinde yeni bir değer döndürmesi nedeniyle, bu kontrol yarış durumuna yol açabilir. Eğer birden fazla istek aynı anda çalışıyorsa, bu kontrol her zaman doğru olmayabilir.",
+     "suggestion": "Bu kontrolü daha güvenli hale getirmek için, rezervasyonun oluşturulma veya güncellenme tarihini kontrol etmek daha iyi olabilir. Örneğin, rezervasyonun oluşturulma tarihine göre 24 saat geçip geçmediğini kontrol etmek daha güvenli olabilir."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 52,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz döngü",
+     "explanation": "Bu fonksiyon, rezervasyonların durumunu kontrol eder. Ancak, `busy` listesini oluşturmak için bir döngü kullanıyor. Eğer rezervasyonlar çok sayıda ise, bu döngü performansı olumsuz olabilir.",
+     "suggestion": "Bu döngüyü optimize etmek için, `busy` listesini oluşturmak yerine, sadece durumunu kontrol eden bir sorgu yazmak daha iyi olabilir. Örneğin, `db.query("
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "hotel/routes/bookings.py",
+     41
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 52,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz döngü",
+     "explanation": "Bu fonksiyon, rezervasyonların durumunu kontrol eder. Ancak, `busy` listesini oluşturmak için bir döngü kullanıyor. Eğer rezervasyonlar çok sayıda ise, bu döngü performansı olumsuz olabilir.",
+     "suggestion": "Bu döngüyü optimize etmek için, `busy` listesini oluşturmak yerine, sadece durumunu kontrol eden bir sorgu yazmak daha iyi olabilir. Örneğin, `db.query("
+    }
+   ],
+   "pairs": {
+    "hotel/routes/bookings.py:41": {
+     "file": "hotel/routes/bookings.py",
+     "line": 41,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yarış durumu",
+     "explanation": "Bu fonksiyon, rezervasyonun iptal edilip edilmediğini kontrol eder. Ancak, `datetime.now()`'un çağrılması her seferinde yeni bir değer döndürmesi nedeniyle, bu kontrol yarış durumuna yol açabilir. Eğer birden fazla istek aynı anda çalışıyorsa, bu kontrol her zaman doğru olmayabilir.",
+     "suggestion": "Bu kontrolü daha güvenli hale getirmek için, rezervasyonun oluşturulma veya güncellenme tarihini kontrol etmek daha iyi olabilir. Örneğin, rezervasyonun oluşturulma tarihine göre 24 saat geçip geçmediğini kontrol etmek daha güvenli olabilir."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 42.0,
+   "summary": "Bu PR, `hotel/routes/bookings.py` ve `hotel/routes/guests.py` dosyalarında birkaç yeni fonksiyon ve değişiklik içeriyor. Bu değişiklikler, rezervasyon ve misafir yönetimi işlemlerini genişletiyor. PR'de bazı potansiyel sorunlar ve öneriler bulunmaktadır.",
+   "findings": [
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 42,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Son 24 saatte iptal edilemez hatası",
+     "explanation": "Rezervasyonun iptal edilmesi için 24 saat kala kontrol ediliyor. Bu, rezervasyonun son 24 saatte iptal edilmesini engelleyebilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun iptal edilmesini 24 saat kala izin verin."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 52,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yeni çıkış tarihi daha geç olmalı hatası",
+     "explanation": "Yeni çıkış tarihi, eski çıkış tarihinden daha geç olmalı kontrol ediliyor. Bu, rezervasyonun uzatılması için gereksiz bir kontrol olabilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun uzatılması için gereksiz bir kontrol olabilir."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 64,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Depozito zaten ödendi hatası",
+     "explanation": "Rezervasyonun depozito zaten ödendiği kontrol ediliyor. Bu, rezervasyonun depozito ödemesini tekrar yapmaya çalışması için gereksiz bir kontrol olabilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun depozito ödemesini tekrar yapmaya çalışması için gereksiz bir kontrol olabilir."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "security",
+     "severity": "high",
+     "title": "Kart bilgisi bilinçsiz olarak gönderme",
+     "explanation": "Kart bilgisi (`card_token`) doğrudan `charge_card` fonksiyonuna geçiriliyor. Bu, kart bilgisi bilinçsiz olarak gönderme riskini oluşturabilir.",
+     "suggestion": "Kart bilgisi güvenli bir şekilde göndermek için bir token veya hash kullanın."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Güvenlik kontrolü olmadan ödeme işlemi",
+     "explanation": "Ödeme işlemi (`charge_card`) güvenlik kontrolü olmadan gerçekleştiriliyor. Bu, ödeme işlemi sırasında potansiyel hatalara açık olabilir.",
+     "suggestion": "Ödeme işlemi sırasında güvenlik kontrolü yapın."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "readability",
+     "severity": "low",
+     "title": "Ödeme işlemi fonksiyonu adı",
+     "explanation": "Ödeme işlemi fonksiyonu adı (`charge_card`) anlaşılır olmayabilir. Bu, kodun okunabilirliğini azaltabilir.",
+     "suggestion": "Ödeme işlemi fonksiyonu adını daha açıklayıcı hale getirin."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Misafir bilgisi sızıntısı",
+     "explanation": "Misafir bilgisi (`full_profile`) API'den döndürülmüyor. Bu, misafir bilgisi sızıntısı oluşturabilir.",
+     "suggestion": "Misafir bilgisi API'den döndürülebilir."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 25,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Güvenlik kontrolü olmadan telefon numarası güncelleme",
+     "explanation": "Telefon numarası güncelleme işlemi (`update_phone`) güvenlik kontrolü olmadan gerçekleştiriliyor. Bu, telefon numarası güncelleme sırasında potansiyel hatalara açık olabilir.",
+     "suggestion": "Telefon numarası güncelleme işlemi sırasında güvenlik kontrolü yapın."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 25,
+     "category": "readability",
+     "severity": "low",
+     "title": "Telefon numarası güncelleme fonksiyonu adı",
+     "explanation": "Telefon numarası güncelleme fonksiyonu adı (`update_phone`) anlaşılır olmayabilir. Bu, kodun okunabilirliğini azaltabilir.",
+     "suggestion": "Telefon numarası güncelleme fonksiyonu adını daha açıklayıcı hale getirin."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "hotel/routes/bookings.py",
+     41
+    ],
+    [
+     "hotel/routes/bookings.py",
+     55
+    ],
+    [
+     "hotel/routes/bookings.py",
+     66
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "security",
+     "severity": "high",
+     "title": "Kart bilgisi bilinçsiz olarak gönderme",
+     "explanation": "Kart bilgisi (`card_token`) doğrudan `charge_card` fonksiyonuna geçiriliyor. Bu, kart bilgisi bilinçsiz olarak gönderme riskini oluşturabilir.",
+     "suggestion": "Kart bilgisi güvenli bir şekilde göndermek için bir token veya hash kullanın."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Güvenlik kontrolü olmadan ödeme işlemi",
+     "explanation": "Ödeme işlemi (`charge_card`) güvenlik kontrolü olmadan gerçekleştiriliyor. Bu, ödeme işlemi sırasında potansiyel hatalara açık olabilir.",
+     "suggestion": "Ödeme işlemi sırasında güvenlik kontrolü yapın."
+    },
+    {
+     "file": "hotel/routes/bookings.py",
+     "line": 66,
+     "category": "readability",
+     "severity": "low",
+     "title": "Ödeme işlemi fonksiyonu adı",
+     "explanation": "Ödeme işlemi fonksiyonu adı (`charge_card`) anlaşılır olmayabilir. Bu, kodun okunabilirliğini azaltabilir.",
+     "suggestion": "Ödeme işlemi fonksiyonu adını daha açıklayıcı hale getirin."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Misafir bilgisi sızıntısı",
+     "explanation": "Misafir bilgisi (`full_profile`) API'den döndürülmüyor. Bu, misafir bilgisi sızıntısı oluşturabilir.",
+     "suggestion": "Misafir bilgisi API'den döndürülebilir."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 25,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Güvenlik kontrolü olmadan telefon numarası güncelleme",
+     "explanation": "Telefon numarası güncelleme işlemi (`update_phone`) güvenlik kontrolü olmadan gerçekleştiriliyor. Bu, telefon numarası güncelleme sırasında potansiyel hatalara açık olabilir.",
+     "suggestion": "Telefon numarası güncelleme işlemi sırasında güvenlik kontrolü yapın."
+    },
+    {
+     "file": "hotel/routes/guests.py",
+     "line": 25,
+     "category": "readability",
+     "severity": "low",
+     "title": "Telefon numarası güncelleme fonksiyonu adı",
+     "explanation": "Telefon numarası güncelleme fonksiyonu adı (`update_phone`) anlaşılır olmayabilir. Bu, kodun okunabilirliğini azaltabilir.",
+     "suggestion": "Telefon numarası güncelleme fonksiyonu adını daha açıklayıcı hale getirin."
+    }
+   ],
+   "pairs": {
+    "hotel/routes/bookings.py:41": {
+     "file": "hotel/routes/bookings.py",
+     "line": 42,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Son 24 saatte iptal edilemez hatası",
+     "explanation": "Rezervasyonun iptal edilmesi için 24 saat kala kontrol ediliyor. Bu, rezervasyonun son 24 saatte iptal edilmesini engelleyebilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun iptal edilmesini 24 saat kala izin verin."
+    },
+    "hotel/routes/bookings.py:66": {
+     "file": "hotel/routes/bookings.py",
+     "line": 64,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Depozito zaten ödendi hatası",
+     "explanation": "Rezervasyonun depozito zaten ödendiği kontrol ediliyor. Bu, rezervasyonun depozito ödemesini tekrar yapmaya çalışması için gereksiz bir kontrol olabilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun depozito ödemesini tekrar yapmaya çalışması için gereksiz bir kontrol olabilir."
+    },
+    "hotel/routes/bookings.py:55": {
+     "file": "hotel/routes/bookings.py",
+     "line": 52,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yeni çıkış tarihi daha geç olmalı hatası",
+     "explanation": "Yeni çıkış tarihi, eski çıkış tarihinden daha geç olmalı kontrol ediliyor. Bu, rezervasyonun uzatılması için gereksiz bir kontrol olabilir.",
+     "suggestion": "Bu kontrolu kaldırın veya rezervasyonun uzatılması için gereksiz bir kontrol olabilir."
+    }
+   }
+  }
+ }
+}

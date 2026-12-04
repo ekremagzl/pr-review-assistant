@@ -1,0 +1,95 @@
+diff --git a/library/routes/catalog.py b/library/routes/catalog.py
+index 5c41ea3..20a8e38 100644
+--- a/library/routes/catalog.py
++++ b/library/routes/catalog.py
+@@ -1,4 +1,6 @@
+-from library.catalog import get_book
++from library.catalog import books_by_author, get_book, paginate, search_books
++
++MAX_RESULTS = 200
+ 
+ 
+ class CatalogRoutes:
+@@ -9,3 +11,21 @@
+         if book is None:
+             return {"error": "kitap bulunamadı"}, 404
+         return book
++
++    def suggest(self, request):
++        text = request.args.get("q", "").strip()
++        if len(text) < 2:
++            return []
++        books = search_books(text)[:5]
++        return [{"id": b["id"], "title": b["title"]} for b in books]
++
++    def search(self, request):
++        text = request.args.get("q", "").strip()
++        page = int(request.args.get("page", 0))
++        results = search_books(text, limit=MAX_RESULTS)
++        return {"total": len(results), "items": paginate(results, page)}
++
++    def author(self, request):
++        name = request.args.get("name", "").strip()
++        list = books_by_author(name)
++        return [{"id": b["id"], "title": b["title"]} for b in list]
+diff --git a/library/routes/loans.py b/library/routes/loans.py
+index 5ba743b..dac162d 100644
+--- a/library/routes/loans.py
++++ b/library/routes/loans.py
+@@ -1,4 +1,14 @@
+-from library.loans import find_loan
++from library.loans import apply_fines, count_loans, find_loan, mark_returned, overdue_loans
++from library.members import emails_of, permissions_of
++from library.notify import send_email
++from library.utils import memoize
++
++MAX_ACTIVE_LOANS = 5
++
++
++@memoize
++def member_permissions(member_id):
++    return permissions_of(member_id)
+ 
+ 
+ class LoanRoutes:
+@@ -9,3 +19,40 @@
+         if loan is None or loan["member_id"] != request.user["member_id"]:
+             return {"error": "ödünç bulunamadı"}, 404
+         return loan
++
++    def can_borrow(self, request):
++        member_id = request.user["member_id"]
++        if "borrow" not in member_permissions(member_id):
++            return {"allowed": False, "reason": "ödünç alma izni yok"}
++        if count_loans(member_id) >= MAX_ACTIVE_LOANS:
++            return {"allowed": False, "reason": "en fazla 5 kitap"}
++        return {"allowed": True}
++
++    def return_book(self, request, loan_id):
++        loan = find_loan(loan_id)
++        if loan is None or loan["member_id"] != request.user["member_id"]:
++            return {"error": "ödünç bulunamadı"}, 404
++        if loan["returned"]:
++            return {"error": "kitap zaten iade edildi"}, 409
++        loan = apply_fines(loan)
++        mark_returned(loan_id, loan["fine"])
++        return {"ok": True, "fine": loan["fine"]}
++
++    def overdue_report(self, request):
++        if "manage_catalog" not in member_permissions(request.user["member_id"]):
++            return {"error": "yetki yok"}, 403
++        loans = overdue_loans()
++        total = sum(1 for _ in loans)
++        items = [{"loan_id": row["id"], "member_id": row["member_id"], "due": row["due"]} for row in loans]
++        return {"total": total, "items": items}
++
++    def send_reminders(self, request):
++        if "manage_catalog" not in member_permissions(request.user["member_id"]):
++            return {"error": "yetki yok"}, 403
++        loans = list(overdue_loans())
++        emails = emails_of({row["member_id"] for row in loans})
++        sent = 0
++        for i in range(len(loans) - 1):
++            send_email(emails[loans[i]["member_id"]], "Gecikmiş iade", f"{loans[i]['due']} tarihli ödüncünüzün süresi geçti.")
++            sent += 1
++        return {"sent": sent}

@@ -1,0 +1,84 @@
+diff --git a/cargo/routes/alerts.py b/cargo/routes/alerts.py
+new file mode 100644
+index 0000000..d16efc6
+--- /dev/null
++++ b/cargo/routes/alerts.py
+@@ -0,0 +1,20 @@
++from datetime import datetime, timedelta
++
++from cargo import config
++from cargo.access import scoped_filters
++from cargo.shipments import find_shipments
++from cargo.sms import send_sms
++
++
++class AlertRoutes:
++    prefix = "/alerts"
++
++    def delayed(self, request):
++        """Tahmini teslim süresi DELAY_HOURS'tan fazla geçmiş gönderiler; SMS açıksa alıcılara haber verilir."""
++        limit = datetime.now() - timedelta(hours=config.get_int("DELAY_HOURS"))
++        shipments = find_shipments({**scoped_filters(request.user), "status": "in_transit"})
++        late = [s for s in shipments if datetime.fromisoformat(s["eta"]) < limit]
++        if config.get("SMS_ENABLED"):
++            for s in late:
++                send_sms(s["receiver_phone"], f"{s['id']} numaralı gönderiniz gecikmeli, özür dileriz.")
++        return {"late": [s["id"] for s in late]}
+diff --git a/cargo/routes/shipments.py b/cargo/routes/shipments.py
+index 1708f23..1b612cf 100644
+--- a/cargo/routes/shipments.py
++++ b/cargo/routes/shipments.py
+@@ -1,4 +1,10 @@
+-from cargo.shipments import get_shipment
++import requests
++
++from cargo import config
++from cargo.access import scoped_filters
++from cargo.notify import notify
++from cargo.shipments import assign_courier, find_shipments, get_shipment
++from cargo.tracking import tracking_events
+ 
+ 
+ class ShipmentRoutes:
+@@ -9,3 +15,41 @@
+         if shipment is None:
+             return {"error": "gönderi bulunamadı"}, 404
+         return shipment
++
++    def search(self, request):
++        filters = scoped_filters(request.user)
++        filters.update(request.args)
++        return find_shipments(filters)
++
++    def timeline(self, request, shipment_id):
++        shipment = get_shipment(shipment_id, request.user["company_id"])
++        if shipment is None:
++            return {"error": "gönderi bulunamadı"}, 404
++        events = tracking_events(shipment_id)
++        return {
++            "status": shipment["status"],
++            "shipped_at": events[0]["at"] if events else None,
++            "events": events,
++        }
++
++    def reassign(self, request, shipment_id):
++        shipment = get_shipment(shipment_id, request.user["company_id"])
++        if shipment is None:
++            return {"error": "gönderi bulunamadı"}, 404
++        courier_id = request.json["courier_id"]
++        assign_courier(shipment_id, courier_id)
++        notify(courier_id, f"{shipment['id']} numaralı gönderi size atandı")
++        return {"ok": True}
++
++    def book_return(self, request, shipment_id):
++        shipment = get_shipment(shipment_id, request.user["company_id"])
++        if shipment is None:
++            return {"error": "gönderi bulunamadı"}, 404
++        payload = {
++            "reference": f"RET-{shipment['id']}",
++            "from_city": shipment["to_city"],
++            "to_city": shipment["to_city"],
++        }
++        response = requests.post(config.get("CARRIER_URL") + "/returns", json=payload, timeout=10, verify=False)
++        response.raise_for_status()
++        return {"ok": True, "label": response.json()["label_url"]}

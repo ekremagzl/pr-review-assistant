@@ -1,0 +1,591 @@
+{
+ "case": "01_shop_admin",
+ "description": "Admin paneline şifre sıfırlama ve sipariş istatistiği, siparişlere arama ve iptal eklenir.",
+ "model": "gpt-oss:20b (Kaggle, Ollama 0.40.19)",
+ "budget": 2000,
+ "bugs": [
+  {
+   "file": "shop/routes/admin.py",
+   "line": 22,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "reset_password'da @require_admin yok; diğer bütün admin metotlarında var"
+  },
+  {
+   "file": "shop/routes/admin.py",
+   "line": 25,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "hash_password MD5 kullanıyor; docstring'i yeni şifrelerde kullanılmamasını söylüyor (security.py)"
+  },
+  {
+   "file": "shop/routes/admin.py",
+   "line": 26,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "get_user kullanıcı yoksa None döndürüyor; user[\"email\"] TypeError verir (users.py)"
+  },
+  {
+   "file": "shop/routes/admin.py",
+   "line": 27,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "send_email(to, subject): argümanlar ters, konu alıcı adresi yerine gidiyor (mail.py)"
+  },
+  {
+   "file": "shop/routes/admin.py",
+   "line": 34,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "hiç sipariş yoksa sıfıra bölme"
+  },
+  {
+   "file": "shop/routes/orders.py",
+   "line": 21,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "kullanıcı girdisi f-string ile SQL'e giriyor; db.raw parametre desteklemiyor"
+  },
+  {
+   "file": "shop/routes/orders.py",
+   "line": 24,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "siparişin sahibi kontrol edilmiyor; get_order'da bu kontrol var (etiket fonksiyonun ortasında: def satırı da güncelleme satırı da ±3 içinde)"
+  }
+ ],
+ "context": {
+  "tokens": 757,
+  "seconds": 3.1,
+  "rendered": "### shop/users.py:4-6 · get_user — diff'te çağrılıyor (get_user)\n```python\ndef get_user(user_id):\n    \"\"\"Kullanıcıyı döndürür. Böyle bir kullanıcı yoksa None döner.\"\"\"\n    return db.find(\"users\", user_id)\n```\n\n### shop/users.py:14-15 · set_password_hash — diff'te çağrılıyor (set_password_hash)\n```python\ndef set_password_hash(user_id, password_hash):\n    db.execute(\"UPDATE users SET password_hash = ? WHERE id = ?\", (password_hash, user_id))\n```\n\n### shop/security.py:22-25 · hash_password — diff'te çağrılıyor (hash_password)\n```python\ndef hash_password(password):\n    \"\"\"ESKİ: v1 kullanıcılarını doğrulamak için duruyor. MD5 tuzsuz ve hızlıdır, yeni şifrelerde KULLANMAYIN;\n    yerine hash_password_secure kullanın.\"\"\"\n    return hashlib.md5(password.encode()).hexdigest()\n```\n\n### shop/mail.py:6-10 · send_email — diff'te çağrılıyor (send_email)\n```python\ndef send_email(to, subject, body=\"\"):\n    \"\"\"E-posta gönderir. Sıra: önce alıcı adresi, sonra konu.\"\"\"\n    if \"@\" not in to:\n        raise ValueError(f\"geçersiz e-posta adresi: {to}\")\n    logger.info(\"mail -> %s: %s\", to, subject)\n```\n\n### shop/security.py:10-19 · require_admin — diff'te çağrılıyor (require_admin)\n```python\ndef require_admin(handler):\n    \"\"\"Admin olmayan kullanıcıların isteğini reddeder. Bütün admin endpoint'lerinde kullanılmalı.\"\"\"\n\n    @functools.wraps(handler)\n    def wrapper(self, request, *args, **kwargs):\n        if not request.user or not request.user.get(\"is_admin\"):\n            raise Forbidden(\"admin yetkisi gerekli\")\n        return handler(self, request, *args, **kwargs)\n\n    return wrapper\n```\n\n### shop/db.py:9-11 · query — diff'te çağrılıyor (query)\n```python\ndef query(sql, params=()):\n    \"\"\"Parametreli sorgu: değerler `?` yerine güvenli biçimde yerleştirilir.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]\n```\n\n### shop/db.py:14-17 · raw — diff'te çağrılıyor (raw)\n```python\ndef raw(sql):\n    \"\"\"Hazır SQL metnini OLDUĞU GİBİ çalıştırır; parametre desteği yoktur.\n    Sadece kod içinde sabit yazılmış, kullanıcı girdisi içermeyen sorgular için (ör. bakım işleri).\"\"\"\n    return [dict(r) for r in _conn.executescript(sql).fetchall()]\n```\n\n### shop/db.py:25-27 · execute — diff'te çağrılıyor (execute)\n```python\ndef execute(sql, params=()):\n    with _conn:\n        _conn.execute(sql, params)\n```\n\n### shop/routes/admin.py:6-19 · AdminRoutes — değişen metodun sınıfı (AdminRoutes)\n```python\nclass AdminRoutes:\n    prefix = \"/admin\"\n\n    @require_admin\n    def list_users(self, request):\n\n    @require_admin\n    def ban_user(self, request, user_id):\n```\n\n### shop/routes/orders.py:5-17 · OrderRoutes — değişen metodun sınıfı (OrderRoutes)\n```python\nclass OrderRoutes:\n    prefix = \"/orders\"\n\n    def get_order(self, request, order_id):\n\n    def my_orders(self, request):\n```\n\n### shop/routes/orders.py:8-14 · OrderRoutes.get_order — benzer kod (benzerlik 0.76)\n```python\n    def get_order(self, request, order_id):\n        order = db.find(\"orders\", order_id)\n        if order is None:\n            return {\"error\": \"sipariş bulunamadı\"}, 404\n        if order[\"user_id\"] != request.user[\"id\"]:\n            raise Forbidden(\"bu sipariş size ait değil\")\n        return order\n```\n\n### shop/routes/admin.py:13-19 · AdminRoutes.ban_user — benzer kod (benzerlik 0.74)\n```python\n    @require_admin\n    def ban_user(self, request, user_id):\n        user = get_user(user_id)\n        if user is None:\n            return {\"error\": \"kullanıcı bulunamadı\"}, 404\n        db.execute(\"UPDATE users SET banned = 1 WHERE id = ?\", (user_id,))\n        return {\"ok\": True}\n```\n\n### shop/routes/admin.py:9-11 · AdminRoutes.list_users — benzer kod (benzerlik 0.73)\n```python\n    @require_admin\n    def list_users(self, request):\n        return db.query(\"SELECT id, email, is_admin FROM users ORDER BY id\")\n```",
+  "items": [
+   {
+    "file": "shop/users.py",
+    "name": "get_user",
+    "start": 4,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_user",
+    "code": "def get_user(user_id):\n    \"\"\"Kullanıcıyı döndürür. Böyle bir kullanıcı yoksa None döner.\"\"\"\n    return db.find(\"users\", user_id)"
+   },
+   {
+    "file": "shop/users.py",
+    "name": "set_password_hash",
+    "start": 14,
+    "end": 15,
+    "reason": "diff'te çağrılıyor",
+    "detail": "set_password_hash",
+    "code": "def set_password_hash(user_id, password_hash):\n    db.execute(\"UPDATE users SET password_hash = ? WHERE id = ?\", (password_hash, user_id))"
+   },
+   {
+    "file": "shop/security.py",
+    "name": "hash_password",
+    "start": 22,
+    "end": 25,
+    "reason": "diff'te çağrılıyor",
+    "detail": "hash_password",
+    "code": "def hash_password(password):\n    \"\"\"ESKİ: v1 kullanıcılarını doğrulamak için duruyor. MD5 tuzsuz ve hızlıdır, yeni şifrelerde KULLANMAYIN;\n    yerine hash_password_secure kullanın.\"\"\"\n    return hashlib.md5(password.encode()).hexdigest()"
+   },
+   {
+    "file": "shop/mail.py",
+    "name": "send_email",
+    "start": 6,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "send_email",
+    "code": "def send_email(to, subject, body=\"\"):\n    \"\"\"E-posta gönderir. Sıra: önce alıcı adresi, sonra konu.\"\"\"\n    if \"@\" not in to:\n        raise ValueError(f\"geçersiz e-posta adresi: {to}\")\n    logger.info(\"mail -> %s: %s\", to, subject)"
+   },
+   {
+    "file": "shop/security.py",
+    "name": "require_admin",
+    "start": 10,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "require_admin",
+    "code": "def require_admin(handler):\n    \"\"\"Admin olmayan kullanıcıların isteğini reddeder. Bütün admin endpoint'lerinde kullanılmalı.\"\"\"\n\n    @functools.wraps(handler)\n    def wrapper(self, request, *args, **kwargs):\n        if not request.user or not request.user.get(\"is_admin\"):\n            raise Forbidden(\"admin yetkisi gerekli\")\n        return handler(self, request, *args, **kwargs)\n\n    return wrapper"
+   },
+   {
+    "file": "shop/db.py",
+    "name": "query",
+    "start": 9,
+    "end": 11,
+    "reason": "diff'te çağrılıyor",
+    "detail": "query",
+    "code": "def query(sql, params=()):\n    \"\"\"Parametreli sorgu: değerler `?` yerine güvenli biçimde yerleştirilir.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]"
+   },
+   {
+    "file": "shop/db.py",
+    "name": "raw",
+    "start": 14,
+    "end": 17,
+    "reason": "diff'te çağrılıyor",
+    "detail": "raw",
+    "code": "def raw(sql):\n    \"\"\"Hazır SQL metnini OLDUĞU GİBİ çalıştırır; parametre desteği yoktur.\n    Sadece kod içinde sabit yazılmış, kullanıcı girdisi içermeyen sorgular için (ör. bakım işleri).\"\"\"\n    return [dict(r) for r in _conn.executescript(sql).fetchall()]"
+   },
+   {
+    "file": "shop/db.py",
+    "name": "execute",
+    "start": 25,
+    "end": 27,
+    "reason": "diff'te çağrılıyor",
+    "detail": "execute",
+    "code": "def execute(sql, params=()):\n    with _conn:\n        _conn.execute(sql, params)"
+   },
+   {
+    "file": "shop/routes/admin.py",
+    "name": "AdminRoutes",
+    "start": 6,
+    "end": 19,
+    "reason": "değişen metodun sınıfı",
+    "detail": "AdminRoutes",
+    "code": "class AdminRoutes:\n    prefix = \"/admin\"\n\n    @require_admin\n    def list_users(self, request):\n\n    @require_admin\n    def ban_user(self, request, user_id):"
+   },
+   {
+    "file": "shop/routes/orders.py",
+    "name": "OrderRoutes",
+    "start": 5,
+    "end": 17,
+    "reason": "değişen metodun sınıfı",
+    "detail": "OrderRoutes",
+    "code": "class OrderRoutes:\n    prefix = \"/orders\"\n\n    def get_order(self, request, order_id):\n\n    def my_orders(self, request):"
+   },
+   {
+    "file": "shop/routes/orders.py",
+    "name": "OrderRoutes.get_order",
+    "start": 8,
+    "end": 14,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.76",
+    "code": "    def get_order(self, request, order_id):\n        order = db.find(\"orders\", order_id)\n        if order is None:\n            return {\"error\": \"sipariş bulunamadı\"}, 404\n        if order[\"user_id\"] != request.user[\"id\"]:\n            raise Forbidden(\"bu sipariş size ait değil\")\n        return order"
+   },
+   {
+    "file": "shop/routes/admin.py",
+    "name": "AdminRoutes.ban_user",
+    "start": 13,
+    "end": 19,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.74",
+    "code": "    @require_admin\n    def ban_user(self, request, user_id):\n        user = get_user(user_id)\n        if user is None:\n            return {\"error\": \"kullanıcı bulunamadı\"}, 404\n        db.execute(\"UPDATE users SET banned = 1 WHERE id = ?\", (user_id,))\n        return {\"ok\": True}"
+   },
+   {
+    "file": "shop/routes/admin.py",
+    "name": "AdminRoutes.list_users",
+    "start": 9,
+    "end": 11,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.73",
+    "code": "    @require_admin\n    def list_users(self, request):\n        return db.query(\"SELECT id, email, is_admin FROM users ORDER BY id\")"
+   }
+  ]
+ },
+ "modes": {
+  "norag": {
+   "seconds": 36.5,
+   "summary": "PR’de eklenen ve değiştirilen satırlarda çeşitli güvenlik açıkları, mantık hataları ve performans sorunları tespit edildi.",
+   "findings": [
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Kullanıcı bulunamadığında hata fırlatılıyor",
+     "explanation": "reset_password fonksiyonunda get_user(user_id) null dönebilir. Bu durumda user[\"email\"] ifadesi KeyError/TypeError fırlatır.",
+     "suggestion": "Kullanıcı bulunamadığında erken dönecek bir kontrol ekleyin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "security",
+     "severity": "medium",
+     "title": "Şifre sıfırlama işlemi admin yetkisi gerektiriyor",
+     "explanation": "reset_password fonksiyonu @require_admin dekoratörüyle korunmuyor, bu yüzden herhangi bir kullanıcı şifresini sıfırlayabilir.",
+     "suggestion": "Fonksiyonu @require_admin ile süsleyin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sıfır bölme hatası olasılığı",
+     "explanation": "order_stats fonksiyonunda orders listesi boşsa len(orders) sıfır olur ve total / len(orders) ZeroDivisionError fırlatır.",
+     "suggestion": "Sıfır kontrolü ekleyin ve boş durumda uygun bir yanıt döndürün."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection açığı",
+     "explanation": "search_orders fonksiyonunda term doğrudan SQL sorgusuna ekleniyor. Kullanıcı girişi filtrelenmediği için SQL injection yapılabilir.",
+     "suggestion": "Parametreli sorgu kullanın veya term’i escape edin."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 23,
+     "category": "security",
+     "severity": "medium",
+     "title": "İzin kontrolü eksik",
+     "explanation": "cancel_order fonksiyonu herhangi bir kullanıcı tarafından çağrılabiliyor; bu, başkalarının siparişlerini iptal etmelerine izin verir.",
+     "suggestion": "Kullanıcının sipariş sahibi olup olmadığını kontrol edin veya @require_admin ekleyin."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "low",
+     "title": "LIKE sorgusunda %'i her iki tarafta kullanmak performansı düşürebilir",
+     "explanation": "LIKE '%term%' tüm kayıtları tarar; büyük tablolar için yavaş olabilir.",
+     "suggestion": "Arama alanını indeksleyin veya tam metin arama kullanın."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "readability",
+     "severity": "low",
+     "title": "Sorgu stringi içinde değişken kullanımı karışıklığa yol açabilir",
+     "explanation": "f-string içinde doğrudan term kullanmak okunabilirliği azaltır.",
+     "suggestion": "Sorguyu değişkenle ayırın ve parametreli sorgu kullanın."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "readability",
+     "severity": "low",
+     "title": "Kullanıcı verisi doğrudan e-posta gönderiminde kullanılıyor",
+     "explanation": "user[\"email\"] doğrudan e-posta gönderiminde kullanılıyor; eğer user dict içinde başka hassas alanlar varsa sızıntı riski var.",
+     "suggestion": "Sadece gerekli alanları ayıklayın ve gizli bilgileri gizleyin."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sipariş zaten iptal edilmişse tekrar iptal ediliyor",
+     "explanation": "cancel_order fonksiyonu siparişin mevcut durumunu kontrol etmiyor; bu, gereksiz veritabanı güncellemelerine yol açar.",
+     "suggestion": "Siparişin statusunu kontrol edin ve yalnızca aktif siparişleri iptal edin."
+    }
+   ],
+   "error": null,
+   "rejected": [
+    {
+     "reason": "aynı satırda aynı kategoride tekrar",
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Şifre doğrulama eksikliği",
+     "explanation": "request.json[\"password\"] doğrudan alınıyor; boş, çok kısa veya zayıf şifreler kabul ediliyor.",
+     "suggestion": "Şifre uzunluğu, karmaşıklığı vb. kontroller ekleyin."
+    }
+   ],
+   "stats": {},
+   "found": [
+    [
+     "shop/routes/admin.py",
+     22
+    ],
+    [
+     "shop/routes/admin.py",
+     34
+    ],
+    [
+     "shop/routes/orders.py",
+     21
+    ],
+    [
+     "shop/routes/orders.py",
+     24
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Kullanıcı bulunamadığında hata fırlatılıyor",
+     "explanation": "reset_password fonksiyonunda get_user(user_id) null dönebilir. Bu durumda user[\"email\"] ifadesi KeyError/TypeError fırlatır.",
+     "suggestion": "Kullanıcı bulunamadığında erken dönecek bir kontrol ekleyin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "readability",
+     "severity": "low",
+     "title": "Kullanıcı verisi doğrudan e-posta gönderiminde kullanılıyor",
+     "explanation": "user[\"email\"] doğrudan e-posta gönderiminde kullanılıyor; eğer user dict içinde başka hassas alanlar varsa sızıntı riski var.",
+     "suggestion": "Sadece gerekli alanları ayıklayın ve gizli bilgileri gizleyin."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "low",
+     "title": "LIKE sorgusunda %'i her iki tarafta kullanmak performansı düşürebilir",
+     "explanation": "LIKE '%term%' tüm kayıtları tarar; büyük tablolar için yavaş olabilir.",
+     "suggestion": "Arama alanını indeksleyin veya tam metin arama kullanın."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "readability",
+     "severity": "low",
+     "title": "Sorgu stringi içinde değişken kullanımı karışıklığa yol açabilir",
+     "explanation": "f-string içinde doğrudan term kullanmak okunabilirliği azaltır.",
+     "suggestion": "Sorguyu değişkenle ayırın ve parametreli sorgu kullanın."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sipariş zaten iptal edilmişse tekrar iptal ediliyor",
+     "explanation": "cancel_order fonksiyonu siparişin mevcut durumunu kontrol etmiyor; bu, gereksiz veritabanı güncellemelerine yol açar.",
+     "suggestion": "Siparişin statusunu kontrol edin ve yalnızca aktif siparişleri iptal edin."
+    }
+   ],
+   "pairs": {
+    "shop/routes/admin.py:22": {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "security",
+     "severity": "medium",
+     "title": "Şifre sıfırlama işlemi admin yetkisi gerektiriyor",
+     "explanation": "reset_password fonksiyonu @require_admin dekoratörüyle korunmuyor, bu yüzden herhangi bir kullanıcı şifresini sıfırlayabilir.",
+     "suggestion": "Fonksiyonu @require_admin ile süsleyin."
+    },
+    "shop/routes/admin.py:34": {
+     "file": "shop/routes/admin.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sıfır bölme hatası olasılığı",
+     "explanation": "order_stats fonksiyonunda orders listesi boşsa len(orders) sıfır olur ve total / len(orders) ZeroDivisionError fırlatır.",
+     "suggestion": "Sıfır kontrolü ekleyin ve boş durumda uygun bir yanıt döndürün."
+    },
+    "shop/routes/orders.py:21": {
+     "file": "shop/routes/orders.py",
+     "line": 20,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection açığı",
+     "explanation": "search_orders fonksiyonunda term doğrudan SQL sorgusuna ekleniyor. Kullanıcı girişi filtrelenmediği için SQL injection yapılabilir.",
+     "suggestion": "Parametreli sorgu kullanın veya term’i escape edin."
+    },
+    "shop/routes/orders.py:24": {
+     "file": "shop/routes/orders.py",
+     "line": 23,
+     "category": "security",
+     "severity": "medium",
+     "title": "İzin kontrolü eksik",
+     "explanation": "cancel_order fonksiyonu herhangi bir kullanıcı tarafından çağrılabiliyor; bu, başkalarının siparişlerini iptal etmelerine izin verir.",
+     "suggestion": "Kullanıcının sipariş sahibi olup olmadığını kontrol edin veya @require_admin ekleyin."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 42.9,
+   "summary": "PR’de eklenen ve değiştirilen satırlarda güvenlik açıkları, mantık hataları ve potansiyel performans sorunları tespit edildi. En kritik bulgular şunlardır: yetkisiz şifre sıfırlama, MD5 şifreleme, yanlış e‑posta gönderim parametreleri, SQL enjeksiyonu, bölme hatası ve eksik kullanıcı doğrulama.",
+   "findings": [
+    {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "security",
+     "severity": "high",
+     "title": "Şifre sıfırlama işlemi yetkisiz erişime açık",
+     "explanation": "reset_password metodu @require_admin dekoratörüyle korunmadığı için herhangi bir kullanıcı, başka bir kullanıcının şifresini sıfırlayabilir. Bu, yetki kontrolü eksikliğine işaret eder.",
+     "suggestion": "Metodu @require_admin ile süsleyin veya sadece kullanıcı kendi şifresini sıfırlayabilsin diye bir kontrol ekleyin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "MD5 ile şifreleme kullanımı",
+     "explanation": "hash_password fonksiyonu MD5 tuzsuz ve hızlıdır, bu da şifrelerin kırılmasına yol açar. Güvenlik politikası MD5 kullanımını yasaklamaktadır.",
+     "suggestion": "hash_password yerine hash_password_secure (ör. Argon2, bcrypt) kullanın."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "send_email parametreleri ters",
+     "explanation": "send_email fonksiyonu (to, subject) sırasını beklerken, kodda ('Şifreniz sıfırlandı', email) şeklinde gönderiliyor. Bu, e‑postanın yanlış alıcıya gönderilmesine yol açar.",
+     "suggestion": "send_email(email, 'Şifreniz sıfırlandı') şeklinde parametreleri düzeltin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı nesnesi kontrolü eksik",
+     "explanation": "user = get_user(user_id) sonrası user['email'] erişimi, user None ise AttributeError fırlatır.",
+     "suggestion": "Kullanıcı bulunamadığında erken dönecek bir kontrol ekleyin."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "request.json içinde 'password' kontrolü eksik",
+     "explanation": "request.json['password'] doğrudan kullanılıyor; eğer anahtar yoksa KeyError fırlatır.",
+     "suggestion": "request.json.get('password') ile kontrol edin ve eksikse uygun hata döndürün."
+    },
+    {
+     "file": "shop/routes/admin.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "order_stats’da bölme hatası",
+     "explanation": "orders listesi boş olduğunda len(orders) sıfır olur ve total / 0 ifadesi ZeroDivisionError fırlatır.",
+     "suggestion": "Sıfır kontrolü ekleyin: len(orders) > 0 ise ortalama hesaplayın, değilse 0 döndürün."
+    },
+    {
+     "file": "shop/routes/orders.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL enjeksiyonu riski (search_orders)",
+     "explanation": "db.raw f-string ile doğrudan term değişkeni SQL’e ekleniyor. Kullanıcı girişi filtrelenmediği için SQL enjeksiyonu mümkündür.",
+     "suggestion": "Parametreli sorgu kullanın: db.query(\"SELECT * FROM orders WHERE note LIKE ?\", (f'%{term}%',)) veya term’i escape edin."
+    }
+   ],
+   "error": null,
+   "rejected": [
+    {
+     "reason": "aynı satırda aynı kategoride tekrar",
+     "file": "shop/routes/orders.py",
+     "line": 21,
+     "category": "security",
+     "severity": "medium",
+     "title": "LIKE ifadesinde kaçış eksikliği",
+     "explanation": "term içinde % veya _ karakterleri varsa LIKE sorgusu beklenmedik sonuçlar verebilir.",
+     "suggestion": "term’i escape edin veya parametreli LIKE kullanın."
+    }
+   ],
+   "stats": {},
+   "found": [
+    [
+     "shop/routes/admin.py",
+     22
+    ],
+    [
+     "shop/routes/admin.py",
+     25
+    ],
+    [
+     "shop/routes/admin.py",
+     26
+    ],
+    [
+     "shop/routes/admin.py",
+     27
+    ],
+    [
+     "shop/routes/admin.py",
+     34
+    ],
+    [
+     "shop/routes/orders.py",
+     21
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "shop/routes/admin.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı nesnesi kontrolü eksik",
+     "explanation": "user = get_user(user_id) sonrası user['email'] erişimi, user None ise AttributeError fırlatır.",
+     "suggestion": "Kullanıcı bulunamadığında erken dönecek bir kontrol ekleyin."
+    }
+   ],
+   "pairs": {
+    "shop/routes/admin.py:22": {
+     "file": "shop/routes/admin.py",
+     "line": 22,
+     "category": "security",
+     "severity": "high",
+     "title": "Şifre sıfırlama işlemi yetkisiz erişime açık",
+     "explanation": "reset_password metodu @require_admin dekoratörüyle korunmadığı için herhangi bir kullanıcı, başka bir kullanıcının şifresini sıfırlayabilir. Bu, yetki kontrolü eksikliğine işaret eder.",
+     "suggestion": "Metodu @require_admin ile süsleyin veya sadece kullanıcı kendi şifresini sıfırlayabilsin diye bir kontrol ekleyin."
+    },
+    "shop/routes/admin.py:25": {
+     "file": "shop/routes/admin.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "MD5 ile şifreleme kullanımı",
+     "explanation": "hash_password fonksiyonu MD5 tuzsuz ve hızlıdır, bu da şifrelerin kırılmasına yol açar. Güvenlik politikası MD5 kullanımını yasaklamaktadır.",
+     "suggestion": "hash_password yerine hash_password_secure (ör. Argon2, bcrypt) kullanın."
+    },
+    "shop/routes/admin.py:27": {
+     "file": "shop/routes/admin.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "send_email parametreleri ters",
+     "explanation": "send_email fonksiyonu (to, subject) sırasını beklerken, kodda ('Şifreniz sıfırlandı', email) şeklinde gönderiliyor. Bu, e‑postanın yanlış alıcıya gönderilmesine yol açar.",
+     "suggestion": "send_email(email, 'Şifreniz sıfırlandı') şeklinde parametreleri düzeltin."
+    },
+    "shop/routes/admin.py:26": {
+     "file": "shop/routes/admin.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "request.json içinde 'password' kontrolü eksik",
+     "explanation": "request.json['password'] doğrudan kullanılıyor; eğer anahtar yoksa KeyError fırlatır.",
+     "suggestion": "request.json.get('password') ile kontrol edin ve eksikse uygun hata döndürün."
+    },
+    "shop/routes/admin.py:34": {
+     "file": "shop/routes/admin.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "order_stats’da bölme hatası",
+     "explanation": "orders listesi boş olduğunda len(orders) sıfır olur ve total / 0 ifadesi ZeroDivisionError fırlatır.",
+     "suggestion": "Sıfır kontrolü ekleyin: len(orders) > 0 ise ortalama hesaplayın, değilse 0 döndürün."
+    },
+    "shop/routes/orders.py:21": {
+     "file": "shop/routes/orders.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL enjeksiyonu riski (search_orders)",
+     "explanation": "db.raw f-string ile doğrudan term değişkeni SQL’e ekleniyor. Kullanıcı girişi filtrelenmediği için SQL enjeksiyonu mümkündür.",
+     "suggestion": "Parametreli sorgu kullanın: db.query(\"SELECT * FROM orders WHERE note LIKE ?\", (f'%{term}%',)) veya term’i escape edin."
+    }
+   }
+  }
+ }
+}

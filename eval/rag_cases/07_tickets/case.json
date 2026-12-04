@@ -1,0 +1,13 @@
+{
+  "repo": "local/tickets-demo",
+  "description": "Etkinlik biletlerine satın alma (öğrenci indirimiyle), bilet görüntüleme, bilet devri, iade, toplu sipariş aktarımı; hesaba giriş ve bildirim ayarları eklenir.",
+  "notes": {
+    "tickets/routes/orders.py:20": "öğrenci indirimli fiyat hesaplanıyor ama döndürülmüyor; öğrenci tam fiyat ödüyor",
+    "tickets/routes/orders.py:34": "seats_for küme (set) döndürür; set indekslenemez, TypeError (seats.py)",
+    "tickets/routes/orders.py:36": "api_endpoint CSRF kontrolünü kapatır, yalnızca Bearer belirteçli makine istekleri için; bu uç oturum çerezi kullanıyor, başka site bileti devrettirebilir (web.py)",
+    "tickets/routes/orders.py:47": "küçük seviye daha yetkili; >= ile viewer iade yapabiliyor, admin yapamıyor; roles.at_least kullanılmalı (roles.py)",
+    "tickets/routes/orders.py:55": "pickle.loads istek gövdesinden: güvenilmeyen veriyle kod çalıştırma",
+    "tickets/routes/account.py:18": "set_cookie varsayılanları yerel geliştirme için; oturum çerezi secure/httponly/samesite olmadan ayarlanıyor (web.py)",
+    "tickets/routes/account.py:24": "merge_settings sığ birleştirme; {\"email\": {...}} göndermek diğer e-posta tercihlerini siliyor, deep_merge kullanılmalı (settings_store.py)"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "repo": "local/blog-demo",
+  "description": "Blog yazılarına sayfalı liste, yeni yazı, paylaşım kartı, dile göre önizleme ve JSON akıştan içe aktarma; yazar sözleşmesi yükleme ve toplu görsel aktarımı eklenir.",
+  "notes": {
+    "blog/routes/posts.py:22": "all_posts bütün yazıları gövdeleriyle (30 bin x 40 KB) belleğe alır; toplam için count_posts() kullanılmalı (posts.py)",
+    "blog/routes/posts.py:26": "repoda text.slugify var; elle yazılan sürüm Türkçe harfleri ve noktalamayı temizlemiyor, diğer adreslerle tutarsız (text.py)",
+    "blog/routes/posts.py:31": "_fetch_post_row iç kullanım için, sütunları değişebilir; modül dışından get_post() kullanılmalı (posts.py)",
+    "blog/routes/posts.py:40": "set_language süreç genelinde dili değiştirir; bir önizleme bütün isteklerin dilini değiştiriyor, translate(key, language=...) kullanılmalı (i18n.py)",
+    "blog/routes/posts.py:50": "finally içindeki return hatayı yutuyor; bozuk akışta hata yerine başarılı cevap dönüyor",
+    "blog/routes/media.py:14": "storage.save varsayılanı herkese açık CDN; kimlik ve IBAN içeren sözleşme public=False ile kaydedilmeli (storage.py)",
+    "blog/routes/media.py:20": "open with olmadan, dosya kapatılmıyor (CPython'da çöp toplayıcı kapatır, ama tanımsız davranış ve ResourceWarning)"
+  }
+}

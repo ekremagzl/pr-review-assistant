@@ -1,0 +1,674 @@
+{
+ "name": "K_qwen2.5-coder_7b",
+ "provider": "kaggle-ollama",
+ "model": "qwen2.5-coder:7b",
+ "results": {
+  "01_demo_user_service": {
+   "seconds": 96.4,
+   "findings": [
+    {
+     "file": "samples/user_service.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection Risk",
+     "explanation": "SQL sorgusunda kullanıcı girdisi doğrudan kullanılmıştır. Bu, SQL injection saldırılarına açık olabilir.",
+     "suggestion": "Parametreli sorgular kullanın veya `sqlite3`'in güvenli metotlarını kullanın."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 21,
+     "category": "security",
+     "severity": "high",
+     "title": "Deserialization Risk",
+     "explanation": "Pickle modülü güvenli olmayan bir deserialization yöntemidir. Bu, potansiyel olarak zararlı kodun çalışmasına neden olabilir.",
+     "suggestion": "JSON veya YAML gibi güvenli bir format kullanın veya `pickle` yerine güvenli bir alternatif kullanın."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "medium",
+     "title": "N+1 Problem",
+     "explanation": "İç içe döngülerle veri arama işlemi yapılmıştır. Bu, büyük veri setleri için performans sorunlarına yol açabilir.",
+     "suggestion": "İç içe döngüler yerine daha verimli bir algoritma kullanın veya veritabanı sorgularını optimize edin."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 34,
+     "category": "security",
+     "severity": "medium",
+     "title": "Shell Injection Risk",
+     "explanation": "Subprocess modülü ile sistem komutu çalıştırılmıştır. Bu, shell injection saldırılarına açık olabilir.",
+     "suggestion": "Shell komutunu güvenli bir şekilde çalıştırın veya `subprocess.run` yerine güvenli bir alternatif kullanın."
+    },
+    {
+     "file": "samples/user_service.py",
+     "line": 38,
+     "category": "readability",
+     "severity": "low",
+     "title": "Redundant Code",
+     "explanation": "Kullanıcı tipine göre indirim hesaplaması için if-elif yapısı kullanılmıştır. Bu, kodun okunabilirliğini azaltabilir.",
+     "suggestion": "Kullanıcı tipine göre indirim hesaplaması için daha sade ve okunabilir bir yapı kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 605
+   }
+  },
+  "02_refunds": {
+   "seconds": 121.3,
+   "findings": [],
+   "error": "length: 1 validation error for ReviewResult\n  Invalid JSON: EOF while parsing a string at line 47 column 10544 [type=json_invalid, input_value='{\\n  \"summary\": \"Bu dosy...dizi oluşturmak yerine', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid",
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 853,
+    "output_tokens": 4096
+   }
+  },
+  "03_uploads": {
+   "seconds": 42.4,
+   "findings": [
+    {
+     "file": "app/api/uploads.py",
+     "line": 20,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Dosya adı parametresi (`name`) açıkça belirtilir. Bu, dosya adını bilen bir kullanıcının belirli bir dosyayı indirmesine olanak tanır.",
+     "suggestion": "Dosya adını gizli bir şekilde belirlemek için UUID veya benzersiz bir kimlik kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 22,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz dosya varlığı kontrolü",
+     "explanation": "Dosya varlığını kontrol etmek için `os.path.exists(path) == False` kullanılmıştır. Bu, dosya varlığını kontrol etmek için daha verimli olan `os.path.exists(path)` kullanmak daha iyi olabilir.",
+     "suggestion": "Dosya varlığını kontrol etmek için `os.path.exists(path)` kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 24,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor kod",
+     "explanation": "Dosya yolu oluştururken `os.path.join(UPLOAD_DIR, str(user.id), name)` ifadesi kullanılabilir. Ancak, bu ifade daha anlaşılır olabilir.",
+     "suggestion": "Dosya yolu oluştururken daha anlaşılır bir şekilde ifade edin."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 45,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Sahiplik kimliği (`owner_id`) açıkça belirtilir. Bu, sahiplik kimliğini bilen bir kullanıcının belirli bir dosyayı yönetmesine olanak tanır.",
+     "suggestion": "Sahiplik kimliğini gizli bir şekilde belirlemek için UUID veya benzersiz bir kimlik kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 49,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz dosya varlığı kontrolü",
+     "explanation": "Dosya varlığını kontrol etmek için `os.path.exists(path) == False` kullanılmıştır. Bu, dosya varlığını kontrol etmek için daha verimli olan `os.path.exists(path)` kullanmak daha iyi olabilir.",
+     "suggestion": "Dosya varlığını kontrol etmek için `os.path.exists(path)` kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 51,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor kod",
+     "explanation": "Dosya yolu oluştururken `os.path.join(UPLOAD_DIR, str(owner_id), name)` ifadesi kullanılabilir. Ancak, bu ifade daha anlaşılır olabilir.",
+     "suggestion": "Dosya yolu oluştururken daha anlaşılır bir şekilde ifade edin."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış tip",
+     "explanation": "Dosya adı (`name`) parametresi `str` tipinde olmalıdır. Ancak, `os.path.basename(name)` kullanılmıştır, bu da `name`'in `str` tipinde olduğundan emin olur.",
+     "suggestion": "Dosya adı (`name`) parametresi `str` tipinde olduğundan emin olun."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 49,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış tip",
+     "explanation": "Sahiplik kimliği (`owner_id`) parametresi `int` tipinde olmalıdır. Ancak, `os.path.basename(name)` kullanılmıştır, bu da `name`'in `str` tipinde olduğundan emin olur.",
+     "suggestion": "Sahiplik kimliği (`owner_id`) parametresi `int` tipinde olduğundan emin olun."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 24,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz dosya varlığı kontrolü",
+     "explanation": "Dosya varlığını kontrol etmek için `os.path.exists(path) == False` kullanılmıştır. Bu, dosya varlığını kontrol etmek için daha verimli olan `os.path.exists(path)` kullanmak daha iyi olabilir.",
+     "suggestion": "Dosya varlığını kontrol etmek için `os.path.exists(path)` kullanın."
+    },
+    {
+     "file": "app/api/uploads.py",
+     "line": 49,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz dosya varlığı kontrolü",
+     "explanation": "Dosya varlığını kontrol etmek için `os.path.exists(path) == False` kullanılmıştır. Bu, dosya varlığını kontrol etmek için daha verimli olan `os.path.exists(path)` kullanmak daha iyi olabilir.",
+     "suggestion": "Dosya varlığını kontrol etmek için `os.path.exists(path)` kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 1362
+   }
+  },
+  "04_sales_report": {
+   "seconds": 22.0,
+   "findings": [
+    {
+     "file": "app/reports/sales.py",
+     "line": 11,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL Injection Risk",
+     "explanation": "SQL sorgusunda kullanıcı girdisi (`region`) doğrudan sorguya dahildir. Bu, SQL injection saldırılarına açık olabilir.",
+     "suggestion": "Parametreli sorgular kullanın. Örneğin: `cur.execute('SELECT name FROM customers WHERE id = %s', (customer_id,))`"
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 11,
+     "category": "performance",
+     "severity": "medium",
+     "title": "N+1 Query",
+     "explanation": "Her sipariş için ayrı bir sorgu çalıştırılıyor. Bu, N+1 sorgu problemine yol açabilir ve performansı düşürebilir.",
+     "suggestion": "Bir sorguyla tüm siparişler ve müşteri adlarını alıp, sonra işlem yapın."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 24,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması Zor Kod",
+     "explanation": "Fonksiyon isimleri ve değişken isimleri anlaşılır olmalı. Örneğin, `completion_rate` fonksiyonu ve `done` değişkeni anlaşılmaz olabilir.",
+     "suggestion": "Fonksiyon isimlerini ve değişken isimlerini daha açıklayıcı hale getirin."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 29,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması Zor Kod",
+     "explanation": "Fonksiyon isimleri ve değişken isimleri anlaşılır olmalı. Örneğin, `to_csv` fonksiyonu ve `csv` değişkeni anlaşılmaz olabilir.",
+     "suggestion": "Fonksiyon isimlerini ve değişken isimlerini daha açıklayıcı hale getirin."
+    },
+    {
+     "file": "app/reports/sales.py",
+     "line": 35,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması Zor Kod",
+     "explanation": "Fonksiyon isimleri ve değişken isimleri anlaşılır olmalı. Örneğin, `totals_by_customer` fonksiyonu ve `totals` değişkeni anlaşılmaz olabilir.",
+     "suggestion": "Fonksiyon isimlerini ve değişken isimlerini daha açıklayıcı hale getirin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 919,
+    "output_tokens": 711
+   }
+  },
+  "05_auth_tokens": {
+   "seconds": 9.7,
+   "findings": [
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "medium",
+     "title": "JWT imzası doğrulaması eksik",
+     "explanation": "JWT imzası doğrulaması yapılmamış. Bu, belirli bir kullanıcı tarafından JWT'nin değiştirildiği veya yarış durumu oluşabileceğini sağlar.",
+     "suggestion": "JWT'nin imzasını doğrulamak için `verify_signature=True` parametresini kullanın."
+    },
+    {
+     "file": "app/auth/tokens.py",
+     "line": 29,
+     "category": "security",
+     "severity": "medium",
+     "title": "JWT algoritması açıkça belirtilmemiş",
+     "explanation": "JWT algoritması açıkça belirtilmemiş. Bu, belirli bir algoritma kullanılmadığını veya yanlış bir algoritma kullanıldığını gösterir.",
+     "suggestion": "JWT algoritması açıkça belirtin, örneğin `algorithms=["
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 794,
+    "output_tokens": 305
+   }
+  },
+  "06_notifier": {
+   "seconds": 58.3,
+   "findings": [
+    {
+     "file": "app/services/notifier.py",
+     "line": 14,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Yeni eklenen `mute` fonksiyonu, `muted_users` listesine bir kullanıcı ID'sini ekler. Ancak, bu fonksiyonun adı `mute` olmakla birlikte, bu işlem bir 'engelleme' işlemi olabilir. Bu nedenle, fonksiyonun adı daha açıklayıcı olmalı.",
+     "suggestion": "Fonksiyonun adını `block_user` veya `add_to_muted_list` olarak değiştirmek daha uygun olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 sorunu",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış kullanım",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 30,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Yeni eklenen `schedule_reminders` fonksiyonu, kullanıcı listesindeki her kullanıcı için bir hatırlatma ekliyor. Ancak, bu fonksiyonun adı `schedule_reminders` olmakla birlikte, bu işlem bir 'planlama' işlemi olabilir. Bu nedenle, fonksiyonun adı daha açıklayıcı olmalı.",
+     "suggestion": "Fonksiyonun adını `add_reminders` veya `schedule_user_reminders` olarak değiştirmek daha uygun olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 17,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 sorunu",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış kullanım",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 30,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Yeni eklenen `schedule_reminders` fonksiyonu, kullanıcı listesindeki her kullanıcı için bir hatırlatma ekliyor. Ancak, bu fonksiyonun adı `schedule_reminders` olmakla birlikte, bu işlem bir 'planlama' işlemi olabilir. Bu nedenle, fonksiyonun adı daha açıklayıcı olmalı.",
+     "suggestion": "Fonksiyonun adını `add_reminders` veya `schedule_user_reminders` olarak değiştirmek daha uygun olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 17,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    },
+    {
+     "file": "app/services/notifier.py",
+     "line": 26,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 sorunu",
+     "explanation": "Yeni eklenen `notify_all` fonksiyonu, kullanıcı listesindeki her kullanıcı için `notify` fonksiyonunu çağırıyor. Ancak, bu işlem her kullanıcı için ayrı bir veritabanı sorgusu yürütmektedir, bu nedenle N+1 sorunu oluşturuyor.",
+     "suggestion": "Bu işlemi daha verimli hale getirmek için, kullanıcı listesini bir kez sorgulayıp, sonra tüm kullanıcılar için `notify` fonksiyonunu tek seferde çağırmak daha iyi olabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 814,
+    "output_tokens": 1899
+   }
+  },
+  "07_inventory": {
+   "seconds": 37.6,
+   "findings": [
+    {
+     "file": "app/inventory/stock.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Düzenlenmeyen `normalize_name` fonksiyonu",
+     "explanation": "`normalize_name` fonksiyonu `product.name.strip().title()` ifadesini çalıştırıyor ancak bu işlemin sonucunu kullanmıyor. Bu, `product.name`'i güncellemez.",
+     "suggestion": "Düzenlenmiş `product.name`'i döndürmek için `product.name = product.name.strip().title()` şeklinde bir atama yapın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tür kontrolü",
+     "explanation": "`active_products` fonksiyonunda `p.status is ",
+     "suggestion": "Yanlış tür kontrolü yapmak yerine `p.status == "
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 26,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tür kontrolü",
+     "explanation": "`find_discontinued` fonksiyonunda `product.sku in discontinued` ifadesinde `discontinued` bir liste olduğundan, `in` operatörü doğru bir şekilde çalışır. Ancak, `discontinued_skus`'un türü kontrol edilmemiş. Bu, `discontinued_skus` bir set veya başka bir iterable olabilir.",
+     "suggestion": "`discontinued_skus`'un türü kontrol edin ve uygun bir şekilde kullanın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tür kontrolü",
+     "explanation": "`restock` fonksiyonunda `if amount == None:` kontrolü doğru bir şekilde çalışır. Ancak, `amount`'un türü kontrol edilmemiş. Bu, `amount` bir sayı olabilir.",
+     "suggestion": "`amount`'un türü kontrol edin ve uygun bir şekilde kullanın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 37,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tür kontrolü",
+     "explanation": "`restock` fonksiyonunda `product.quantity += amount` ifadesinde `amount`'un türü kontrol edilmemiş. Bu, `amount` bir sayı olabilir.",
+     "suggestion": "`amount`'un türü kontrol edin ve uygun bir şekilde kullanın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tür kontrolü",
+     "explanation": "`restock` fonksiyonunda `return product` ifadesinde `product`'un türü kontrol edilmemiş. Bu, `product` bir `Product` nesnesi olabilir.",
+     "suggestion": "`product`'un türü kontrol edin ve uygun bir şekilde kullanın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 30,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor kod",
+     "explanation": "`low_stock` fonksiyonunda `[p for p in products if p.quantity < threshold]` ifadesi okunabilirliği artırabilir.",
+     "suggestion": "Bu ifadeyi daha okunabilir hale getirmek için `return [product for product in products if product.quantity < threshold]` şeklinde yazın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 22,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor kod",
+     "explanation": "`find_discontinued` fonksiyonunda `discontinued = list(discontinued_skus)` ifadesi okunabilirliği artırabilir.",
+     "suggestion": "Bu ifadeyi daha okunabilir hale getirmek için `discontinued = set(discontinued_skus)` şeklinde yazın."
+    },
+    {
+     "file": "app/inventory/stock.py",
+     "line": 12,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor kod",
+     "explanation": "`normalize_name` fonksiyonunda `product.name.strip().title()` ifadesi okunabilirliği artırabilir.",
+     "suggestion": "Bu ifadeyi daha okunabilir hale getirmek için `product.name = product.name.strip().title()` şeklinde yazın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 815,
+    "output_tokens": 1222
+   }
+  },
+  "08_settings": {
+   "seconds": 15.2,
+   "findings": [
+    {
+     "file": "app/core/settings.py",
+     "line": 15,
+     "category": "security",
+     "severity": "high",
+     "title": "Yanlış güvenli deserialization",
+     "explanation": "Dosya `app/core/settings.py`'de, `yaml.unsafe_load(f)` fonksiyonu kullanılıyor. Bu fonksiyon, YAML dosyasını güvenli bir şekilde yüklemek için önerilmez. Bu, potansiyel olarak kod注入 saldırılarına açık olabilir.",
+     "suggestion": "Güvenli bir şekilde YAML dosyasını yüklemek için `yaml.safe_load(f)` fonksiyonunu kullanın."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 26,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Dosya `app/core/settings.py`'de, `DEFAULTS` sözlüğünde belirli ayarlar (örneğin, `db_password`) açıkça tanımlanmış. Bu, potansiyel olarak gizli bilgilerin sızıntısına yol açabilir.",
+     "suggestion": "Gizli bilgileri dosya sisteminde saklamak yerine, çevre değişkenleri veya güvenli bir şekilde depolanan bir yerden okuyun."
+    },
+    {
+     "file": "app/core/settings.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip",
+     "explanation": "Dosya `app/core/settings.py`'de, `settings[",
+     "suggestion": "Yanlış tip"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 786,
+    "output_tokens": 485
+   }
+  },
+  "09_clean_pagination": {
+   "seconds": 57.3,
+   "findings": [
+    {
+     "file": "app/api/pagination.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu nedenle, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 20,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 22,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    },
+    {
+     "file": "app/api/pagination.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Sınırlama değeri `None` olduğunda `DEFAULT_PAGE_SIZE` döndürüyor. Ancak, `size` parametresi `int` veya `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir.",
+     "suggestion": "Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir. Bu durumda, `size` değeri `int` olmalıdır ancak `None` olabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 848,
+    "output_tokens": 1878
+   }
+  },
+  "10_clean_email_templates": {
+   "seconds": 49.6,
+   "findings": [
+    {
+     "file": "app/services/email_templates.py",
+     "line": 11,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Fonksiyonun adı `render` olarak adlandırılmış, ancak bu isim genellikle bir şablonu render etmek için kullanılan bir fonksiyonun adıdır. Bu, fonksiyonun işlevini anlamak zorlaştırabilir.",
+     "suggestion": "Fonksiyonun adını daha açıklayıcı bir şekilde yeniden adlandırın, örneğin `render_template` veya `get_email_template`."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 12,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz `try-except` bloğu",
+     "explanation": "Fonksiyonun içinde `try-except` bloğu kullanılmış, ancak `TEMPLATES` sözlüğünde her zaman bir `KeyError` oluşmayacağını varsayıyoruz. Bu, gereksiz bir `try-except` bloğu olabilir.",
+     "suggestion": "Eğer `TEMPLATES` sözlüğünde her zaman bir `KeyError` oluşmayacağını varsayıyorsanız, `try-except` bloğunu kaldırabilirsiniz."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "security",
+     "severity": "low",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, bu parametre herhangi bir doğrulama veya sanitizasyon işlemi olmadan kullanılıyor. Bu, gizli bilgi sızıntısı riskini artırabilir.",
+     "suggestion": "Girdi değerlerini doğrulayın veya sanitizasyon yapın, örneğin `values` parametresindeki değerlerin güvenli olduğundan emin olun."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, `values` parametresinin tipi `str` olmalıdır. Eğer `values` parametresinin tipi farklı olabilirse, bu, hatalı bir tip kullanımı olabilir.",
+     "suggestion": "Girdi değerlerinin tipini kontrol edin ve gerekirse tip dönüştürmeyi yapın."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, bu parametre herhangi bir doğrulama veya sanitizasyon işlemi olmadan kullanılıyor. Bu, gizli bilgi sızıntısı riskini artırabilir.",
+     "suggestion": "Girdi değerlerini doğrulayın veya sanitizasyon yapın, örneğin `values` parametresindeki değerlerin güvenli olduğundan emin olun."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, `values` parametresinin tipi `str` olmalıdır. Eğer `values` parametresinin tipi farklı olabilirse, bu, hatalı bir tip kullanımı olabilir.",
+     "suggestion": "Girdi değerlerinin tipini kontrol edin ve gerekirse tip dönüştürmeyi yapın."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, bu parametre herhangi bir doğrulama veya sanitizasyon işlemi olmadan kullanılıyor. Bu, gizli bilgi sızıntısı riskini artırabilir.",
+     "suggestion": "Girdi değerlerini doğrulayın veya sanitizasyon yapın, örneğin `values` parametresindeki değerlerin güvenli olduğundan emin olun."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış tip kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, `values` parametresinin tipi `str` olmalıdır. Eğer `values` parametresinin tipi farklı olabilirse, bu, hatalı bir tip kullanımı olabilir.",
+     "suggestion": "Girdi değerlerinin tipini kontrol edin ve gerekirse tip dönüştürmeyi yapın."
+    },
+    {
+     "file": "app/services/email_templates.py",
+     "line": 14,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yanlış isim kullanımı",
+     "explanation": "Fonksiyonun içinde `render` fonksiyonu çağrılırken, `**values` parametresi kullanılmış. Ancak, bu parametre herhangi bir doğrulama veya sanitizasyon işlemi olmadan kullanılıyor. Bu, gizli bilgi sızıntısı riskini artırabilir.",
+     "suggestion": "Girdi değerlerini doğrulayın veya sanitizasyon yapın, örneğin `values` parametresindeki değerlerin güvenli olduğundan emin olun."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen2.5-coder:7b",
+   "stats": {
+    "input_tokens": 869,
+    "output_tokens": 1621
+   }
+  }
+ }
+}
