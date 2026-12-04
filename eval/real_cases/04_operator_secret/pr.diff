@@ -1,0 +1,25 @@
+diff --git a/ops/model.py b/ops/model.py
+index d03584c..01b8a02 100644
+--- a/ops/model.py
++++ b/ops/model.py
+@@ -1178,6 +1178,20 @@
+         """
+         return self._label
+ 
++    def get_content(self, *, refresh: bool = False) -> Dict[str, str]:
++        """Get the secret's content.
++
++        Args:
++            refresh: If true, fetch the latest revision's content and tell
++                Juju to update to tracking that revision. The default is to
++                get the content of the currently-tracked revision. This
++                parameter is only meaningful for secret observers, not owners.
++        """
++        if refresh or self._content is None:
++            self._content = self._backend.secret_get(
++                id=self.id, label=self.label, refresh=refresh)
++        return self._content
++
+     def peek_content(self) -> Dict[str, str]:
+         """Get the content of the latest revision of this secret.
+ 

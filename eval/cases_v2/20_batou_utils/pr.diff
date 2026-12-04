@@ -1,0 +1,47 @@
+diff --git a/src/batou/utils.py b/src/batou/utils.py
+index a1908c9..b780f66 100644
+--- a/src/batou/utils.py
++++ b/src/batou/utils.py
+@@ -549,6 +549,42 @@
+         )
+ 
+ 
++def env_flag(name):
++    """True if the environment variable `name` is set to a true value
++    ("1", "true", "yes"); unset or "0"/"false" mean False."""
++    return bool(os.environ.get(name, False))
++
++
++def read_env_file(path):
++    """Read a ``KEY=value`` file into a dict. Lines starting with ``#`` are
++    comments. Values may be numbers or lists, e.g. ``WORKERS=4`` or
++    ``HOSTS=["a", "b"]``."""
++    result = {}
++    with open(path) as f:
++        for line in f:
++            line = line.strip()
++            if not line or line.startswith("#"):
++                continue
++            key, _, value = line.partition("=")
++            try:
++                result[key.strip()] = eval(value)
++            except Exception:
++                result[key.strip()] = value.strip()
++    return result
++
++
++def wait_for_port(host, port, timeout=30):
++    """Wait until something accepts TCP connections on `host`:`port`."""
++    deadline = time.time() + timeout
++    while time.time() < deadline:
++        try:
++            socket.create_connection((host, port), timeout=1)
++            return True
++        except OSError:
++            time.sleep(0.5)
++    return False
++
++
+ def hash(path, function="sha_512"):
+     h = getattr(hashlib, function)()
+     with open(path, "rb") as f:

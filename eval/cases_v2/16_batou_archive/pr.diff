@@ -1,0 +1,56 @@
+diff --git a/src/batou/lib/archive.py b/src/batou/lib/archive.py
+index 6631ebe..d26009d 100644
+--- a/src/batou/lib/archive.py
++++ b/src/batou/lib/archive.py
+@@ -3,6 +3,7 @@
+ import os.path
+ import plistlib
+ import shutil
++import tarfile
+ from zipfile import ZipFile
+ 
+ from batou.component import Component
+@@ -112,12 +113,20 @@
+ class Unzip(Extractor):
+ 
+     suffixes = (".zip",)
++    # Refuse archives that would unpack to more than this many megabytes.
++    max_size_mb = 500
+ 
+     def get_names_from_archive(self):
+         with ZipFile(self.archive) as f:
+             return f.namelist()
+ 
+     def update(self):
++        with ZipFile(self.archive) as f:
++            total = sum(info.compress_size for info in f.infolist())
++        if total > self.max_size_mb * 1024 * 1024:
++            raise ValueError(
++                "{} unpacks to more than {} MB".format(self.archive, self.max_size_mb)
++            )
+         self.cmd(
+             self.expand(
+                 "unzip -o {{component.archive}} -d {{component.target}}"
+@@ -145,10 +154,18 @@
+         return stdout.splitlines()
+ 
+     def update(self):
+-        self.cmd(
+-            "tar xf {{component.archive}} -C {{component.target}} "
+-            "--strip-components {{component.strip}}"
+-        )
++        # Extract with the tarfile module instead of calling tar(1), so that
++        # this also works on hosts without GNU tar.
++        with tarfile.open(self.archive) as tar:
++            members = [
++                m
++                for m in tar.getmembers()
++                if not os.path.basename(m.name).startswith("._")
++            ]
++            for member in members:
++                parts = member.name.split("/")[self.strip :]
++                member.name = "/".join(parts)
++            tar.extractall(self.target, members=[m for m in members if m.name])
+ 
+ 
+ class DMGVolume(object):

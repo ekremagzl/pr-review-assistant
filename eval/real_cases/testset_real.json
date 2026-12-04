@@ -1,0 +1,515 @@
+{
+ "cases": [
+  {
+   "case": "01_pennylane_queuing",
+   "diff": "diff --git a/pennylane/queuing.py b/pennylane/queuing.py\nindex 3288510..5c4cc36 100644\n--- a/pennylane/queuing.py\n+++ b/pennylane/queuing.py\n@@ -87,6 +87,68 @@\n         return cls._active_contexts[-1] if cls.recording() else None\n \n     @classmethod\n+    @contextmanager\n+    def stop_recording(cls):\n+        \"\"\"A context manager and decorator to ensure that contained logic is non-recordable\n+        or non-queueable within a QNode or quantum tape context.\n+\n+        **Example:**\n+\n+        Consider the function:\n+\n+        >>> def list_of_ops(params, wires):\n+        ...     return [\n+        ...         qml.RX(params[0], wires=wires),\n+        ...         qml.RY(params[1], wires=wires),\n+        ...         qml.RZ(params[2], wires=wires)\n+        ...     ]\n+\n+        If executed in a recording context, the operations constructed in the function will be queued:\n+\n+        >>> dev = qml.device(\"default.qubit\", wires=2)\n+        >>> @qml.qnode(dev)\n+        ... def circuit(params):\n+        ...     ops = list_of_ops(params, wires=0)\n+        ...     qml.apply(ops[-1])  # apply the last operation from the list again\n+        ...     return qml.expval(qml.PauliZ(0))\n+        >>> print(qml.draw(circuit)([1, 2, 3]))\n+        0: ──RX(1.00)──RY(2.00)──RZ(3.00)──RZ(3.00)─┤  <Z>\n+\n+        Using the ``stop_recording`` context manager, all logic contained inside is not queued or recorded.\n+\n+        >>> @qml.qnode(dev)\n+        ... def circuit(params):\n+        ...     with qml.QueuingManager.stop_recording():\n+        ...         ops = list_of_ops(params, wires=0)\n+        ...     qml.apply(ops[-1])\n+        ...     return qml.expval(qml.PauliZ(0))\n+        >>> print(qml.draw(circuit)([1, 2, 3]))\n+        0: ──RZ(3.00)─┤  <Z>\n+\n+        The context manager can also be used as a decorator on a function:\n+\n+        >>> @qml.QueuingManager.stop_recording()\n+        ... def list_of_ops(params, wires):\n+        ...     return [\n+        ...         qml.RX(params[0], wires=wires),\n+        ...         qml.RY(params[1], wires=wires),\n+        ...         qml.RZ(params[2], wires=wires)\n+        ...     ]\n+        >>> @qml.qnode(dev)\n+        ... def circuit(params):\n+        ...     ops = list_of_ops(params, wires=0)\n+        ...     qml.apply(ops[-1])\n+        ...     return qml.expval(qml.PauliZ(0))\n+        >>> print(qml.draw(circuit)([1, 2, 3]))\n+        0: ──RZ(3.00)─┤  <Z>\n+\n+        \"\"\"\n+        previously_active_contexts = cls._active_contexts\n+        cls._active_contexts = []\n+        yield\n+        cls._active_contexts = previously_active_contexts\n+\n+    @classmethod\n     def append(cls, obj, **kwargs):\n         \"\"\"Append an object to the queue(s).\n \n",
+   "bugs": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 148,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "QueuingManager.stop_recording",
+     "note": "Bağlam yöneticisi yield'i try/finally içine almıyor; with bloğunda istisna olursa önceki durum (_active_contexts) geri yüklenmiyor.",
+     "buggy": [
+      "        yield"
+     ],
+     "clean": [
+      "        try:",
+      "            yield",
+      "        except Exception as e:",
+      "            cls._active_contexts = previously_active_contexts",
+      "            raise e"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "PennyLaneAI/pennylane",
+   "commit": "d82ffc493e87271184a2b31992a39c8aa36d9b6e",
+   "license": "Apache License 2.0",
+   "instance_id": "PennyLaneAI__pennylane-3182",
+   "source": "rebench"
+  },
+  {
+   "case": "02_pyupgrade_reraise",
+   "diff": "diff --git a/pyupgrade.py b/pyupgrade.py\nindex 34e6912..625e65b 100644\n--- a/pyupgrade.py\n+++ b/pyupgrade.py\n@@ -1518,6 +1518,107 @@\n                 self._is_os_error_alias(exc.func)\n         ):\n             self.os_error_alias_calls.add(_ast_to_offset(exc))\n+\n+        self.generic_visit(node)\n+\n+    def visit_Call(self, node: ast.Call) -> None:\n+        if (\n+                isinstance(node.func, ast.Name) and\n+                node.func.id in {'isinstance', 'issubclass'} and\n+                len(node.args) == 2 and\n+                self._is_six(node.args[1], SIX_TYPE_CTX_ATTRS)\n+        ):\n+            arg = node.args[1]\n+            # _is_six() enforces this\n+            assert isinstance(arg, (ast.Name, ast.Attribute))\n+            self.six_type_ctx[_ast_to_offset(node.args[1])] = arg\n+        elif self._is_six(node.func, ('b', 'ensure_binary')):\n+            self.six_b.add(_ast_to_offset(node))\n+        elif self._is_six(node.func, SIX_CALLS) and not _starargs(node):\n+            self.six_calls[_ast_to_offset(node)] = node\n+        elif (\n+                isinstance(node.func, ast.Name) and\n+                node.func.id == 'next' and\n+                not _starargs(node) and\n+                len(node.args) == 1 and\n+                isinstance(node.args[0], ast.Call) and\n+                self._is_six(\n+                    node.args[0].func,\n+                    ('iteritems', 'iterkeys', 'itervalues'),\n+                ) and\n+                not _starargs(node.args[0])\n+        ):\n+            self.six_iter[_ast_to_offset(node.args[0])] = node.args[0]\n+        elif (\n+                isinstance(self._previous_node, ast.Expr) and\n+                self._is_six(node.func, ('raise_from',)) and\n+                not _starargs(node)\n+        ):\n+            self.six_raise_from.add(_ast_to_offset(node))\n+        elif (\n+                isinstance(self._previous_node, ast.Expr) and\n+                self._is_six(node.func, ('reraise',)) and\n+                not _starargs(node) or self._is_star_sys_exc_info(node)\n+        ):\n+            self.six_reraise.add(_ast_to_offset(node))\n+        elif (\n+                not self._in_comp and\n+                self._class_info_stack and\n+                self._class_info_stack[-1].def_depth == 1 and\n+                isinstance(node.func, ast.Name) and\n+                node.func.id == 'super' and\n+                len(node.args) == 2 and\n+                isinstance(node.args[0], ast.Name) and\n+                isinstance(node.args[1], ast.Name) and\n+                node.args[0].id == self._class_info_stack[-1].name and\n+                node.args[1].id == self._class_info_stack[-1].first_arg_name\n+        ):\n+            self.super_calls[_ast_to_offset(node)] = node\n+        elif (\n+                (\n+                    self._is_six(node.func, SIX_NATIVE_STR) or\n+                    isinstance(node.func, ast.Name) and node.func.id == 'str'\n+                ) and\n+                not node.keywords and\n+                not _starargs(node) and\n+                (\n+                    len(node.args) == 0 or\n+                    (\n+                        len(node.args) == 1 and\n+                        isinstance(node.args[0], ast.Str)\n+                    )\n+                )\n+        ):\n+            self.native_literals.add(_ast_to_offset(node))\n+        elif (\n+                isinstance(node.func, ast.Attribute) and\n+                isinstance(node.func.value, ast.Str) and\n+                node.func.attr == 'encode' and\n+                not _starargs(node) and\n+                len(node.args) == 1 and\n+                isinstance(node.args[0], ast.Str) and\n+                _is_codec(node.args[0].s, 'utf-8')\n+        ):\n+            self.encode_calls[_ast_to_offset(node)] = node\n+        elif self._is_io_open(node.func):\n+            self.io_open_calls.add(_ast_to_offset(node))\n+        elif (\n+                isinstance(node.func, ast.Name) and\n+                node.func.id == 'open' and\n+                not _starargs(node) and\n+                len(node.args) >= 2 and\n+                isinstance(node.args[1], ast.Str) and (\n+                    node.args[1].s in U_MODE_REPLACE or\n+                    (len(node.args) == 2 and node.args[1].s in U_MODE_REMOVE)\n+                )\n+        ):\n+            self.open_mode_calls.add(_ast_to_offset(node))\n+        elif (\n+                not node.args and\n+                not node.keywords and\n+                self._is_lru_cache(node.func)\n+        ):\n+            self.no_arg_decorators.add(_ast_to_offset(node))\n \n         self.generic_visit(node)\n \n",
+   "bugs": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "FindPy3Plus.visit_Call",
+     "note": "İşlem önceliği: 'a and b and not c or d' parantezsiz; d doğruysa isinstance/_is_six kontrolleri atlanıyor.",
+     "buggy": [
+      "                not _starargs(node) or self._is_star_sys_exc_info(node)"
+     ],
+     "clean": [
+      "                (not _starargs(node) or self._is_star_sys_exc_info(node))"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "asottile/pyupgrade",
+   "commit": "13401ad8d06e9c9986909de5316135fe3dfc49ec",
+   "license": "MIT License",
+   "instance_id": "asottile__pyupgrade-332",
+   "source": "rebench"
+  },
+  {
+   "case": "03_beets_ifdef",
+   "diff": "diff --git a/beets/library.py b/beets/library.py\nindex a4811d0..bf62776 100644\n--- a/beets/library.py\n+++ b/beets/library.py\n@@ -1744,6 +1744,20 @@\n         count = skip + int(count)\n         return join_str.join(s.split(sep)[skip:count])\n \n+    def tmpl_ifdef(self, field, trueval=u'', falseval=u''):\n+        \"\"\" If field exists return trueval or the field (default)\n+        otherwise, emit return falseval (if provided).\n+\n+        :param field: The name of the field\n+        :param trueval: The string if the condition is true\n+        :param falseval: The string if the condition is false\n+        :return: The string, based on condition\n+        \"\"\"\n+        if self.item.formatted().get(field):\n+            return trueval if trueval else self.item.formatted().get(field)\n+        else:\n+            return falseval\n+\n \n # Get the name of tmpl_* functions in the above class.\n DefaultTemplateFunctions._func_names = \\\n",
+   "bugs": [
+    {
+     "file": "beets/library.py",
+     "line": 1756,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "DefaultTemplateFunctions.tmpl_ifdef",
+     "note": "Belgede 'alan varsa' deniyor ama biçimlendirilmiş değerin doğruluğuna bakılıyor; alan var ama değeri boş/yanlış-değerli ise falseval dönüyor.",
+     "buggy": [
+      "        if self.item.formatted().get(field):"
+     ],
+     "clean": [
+      "        if field in self.item:"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "beetbox/beets",
+   "commit": "5fad8ee0b2db11557a1beb492f526ac42d4c8eba",
+   "license": "MIT License",
+   "instance_id": "beetbox__beets-3982",
+   "source": "rebench"
+  },
+  {
+   "case": "04_operator_secret",
+   "diff": "diff --git a/ops/model.py b/ops/model.py\nindex d03584c..01b8a02 100644\n--- a/ops/model.py\n+++ b/ops/model.py\n@@ -1178,6 +1178,20 @@\n         \"\"\"\n         return self._label\n \n+    def get_content(self, *, refresh: bool = False) -> Dict[str, str]:\n+        \"\"\"Get the secret's content.\n+\n+        Args:\n+            refresh: If true, fetch the latest revision's content and tell\n+                Juju to update to tracking that revision. The default is to\n+                get the content of the currently-tracked revision. This\n+                parameter is only meaningful for secret observers, not owners.\n+        \"\"\"\n+        if refresh or self._content is None:\n+            self._content = self._backend.secret_get(\n+                id=self.id, label=self.label, refresh=refresh)\n+        return self._content\n+\n     def peek_content(self) -> Dict[str, str]:\n         \"\"\"Get the content of the latest revision of this secret.\n \n",
+   "bugs": [
+    {
+     "file": "ops/model.py",
+     "line": 1193,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "Secret.get_content",
+     "note": "Önbellekteki iç sözlük kopyalanmadan döndürülüyor; çağıran değiştirirse önbellek de değişiyor.",
+     "buggy": [
+      "        return self._content"
+     ],
+     "clean": [
+      "        return self._content.copy()"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "canonical/operator",
+   "commit": "c9bba5b00bc99cab1c679dfd0814c1f2d0294b5c",
+   "license": "Apache License 2.0",
+   "instance_id": "canonical__operator-1000",
+   "source": "rebench"
+  },
+  {
+   "case": "05_sequentia_dtwi",
+   "diff": "diff --git a/sequentia/models/knn/base.py b/sequentia/models/knn/base.py\nindex d17a186..f5caac6 100644\n--- a/sequentia/models/knn/base.py\n+++ b/sequentia/models/knn/base.py\n@@ -197,6 +197,19 @@\n         \"\"\"Calculate the absolute DTW window size.\"\"\"\n         return int(self.window * min(len(A), len(B)))\n \n+    def _dtwi(self: KNNMixin, A: FloatArray, B: FloatArray) -> float:\n+        \"\"\"Compute the multivariate DTW distance as the sum of the pairwise\n+        per-feature DTW distances, allowing each feature to be warped\n+        independently.\n+        \"\"\"\n+        window = self._window(A, B)\n+\n+        def dtw(a: FloatArray, b: FloatArray) -> float:\n+            \"\"\"Windowed DTW wrapper function.\"\"\"\n+            return self._dtw(a, b, window=window)\n+\n+        return np.sum([dtw(A[:, i], B[:, i]) for i in range(A.shape[1])])\n+\n     def _dtwd(self: KNNMixin, A: FloatArray, B: FloatArray) -> float:\n         \"\"\"Compute the multivariate DTW distance so that the warping of the\n         features depends on each other, by modifying the local distance\n",
+   "bugs": [
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 209,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": true,
+     "kind": "changed",
+     "function": "KNNMixin._dtwi",
+     "note": "Bağımsız (özellik başına) DTW tek boyutlu _dtw1d yerine çok boyutlu _dtw'yi çağırıyor.",
+     "buggy": [
+      "            return self._dtw(a, b, window=window)"
+     ],
+     "clean": [
+      "            return self._dtw1d(a, b, window=window)"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "eonu/sequentia",
+   "commit": "506228868378c767f5b67d208fa4c2dc72c8b52d",
+   "license": "MIT License",
+   "instance_id": "eonu__sequentia-251",
+   "source": "rebench"
+  },
+  {
+   "case": "06_pyquery_html",
+   "diff": "diff --git a/pyquery/pyquery.py b/pyquery/pyquery.py\nindex 99ff1b4..e948216 100644\n--- a/pyquery/pyquery.py\n+++ b/pyquery/pyquery.py\n@@ -1056,6 +1056,65 @@\n             _set_value(self, value)\n             return self\n \n+    def html(self, value=no_default, **kwargs):\n+        \"\"\"Get or set the html representation of sub nodes.\n+\n+        Get the text value::\n+\n+            >>> d = PyQuery('<div><span>toto</span></div>')\n+            >>> print(d.html())\n+            <span>toto</span>\n+\n+        Extra args are passed to ``lxml.etree.tostring``::\n+\n+            >>> d = PyQuery('<div><span></span></div>')\n+            >>> print(d.html())\n+            <span/>\n+            >>> print(d.html(method='html'))\n+            <span></span>\n+\n+        Set the text value::\n+\n+            >>> d.html('<span>Youhou !</span>')\n+            [<div>]\n+            >>> print(d)\n+            <div><span>Youhou !</span></div>\n+        \"\"\"\n+        if value is no_default:\n+            if not self:\n+                return None\n+            tag = self[0]\n+            children = tag.getchildren()\n+            if not children:\n+                return tag.text or ''\n+            html = tag.text or ''\n+            if 'encoding' not in kwargs:\n+                kwargs['encoding'] = str\n+            html += u''.join([etree.tostring(e, **kwargs)\n+                              for e in children])\n+            return html\n+        else:\n+            if isinstance(value, self.__class__):\n+                new_html = str(value)\n+            elif isinstance(value, basestring):\n+                new_html = value\n+            elif not value:\n+                new_html = ''\n+            else:\n+                raise ValueError(type(value))\n+\n+            for tag in self:\n+                for child in tag.getchildren():\n+                    tag.remove(child)\n+                root = fromstring(\n+                    u'<root>' + new_html + u'</root>',\n+                    self.parser)[0]\n+                children = root.getchildren()\n+                if children:\n+                    tag.extend(children)\n+                tag.text = root.text\n+        return self\n+\n     @with_camel_case_alias\n     def outer_html(self, method=\"html\"):\n         \"\"\"Get the html representation of the first selected element::\n",
+   "bugs": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1088,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "missing",
+     "function": "PyQuery.html",
+     "note": "html() çıktısında öğenin ilk metni (tag.text) kaçışsız ekleniyor; çocuklar serileştirilirken kaçışlanıyor, metin kaçışlanmıyor (HTML enjeksiyonu / bozuk çıktı).",
+     "buggy": [
+      "                return tag.text or ''",
+      "            html = tag.text or ''"
+     ],
+     "clean": [
+      "            html = escape(tag.text or '', quote=False)",
+      "                return html"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "gawel/pyquery",
+   "commit": "7096042c6563cea07194a6430dea1b2dcb531b2f",
+   "license": "BSD License",
+   "instance_id": "gawel__pyquery-221",
+   "source": "rebench"
+  },
+  {
+   "case": "07_mobly_logcat",
+   "diff": "diff --git a/mobly/controllers/android_device.py b/mobly/controllers/android_device.py\nindex 5e2a5f4..327f3d6 100644\n--- a/mobly/controllers/android_device.py\n+++ b/mobly/controllers/android_device.py\n@@ -808,6 +808,42 @@\n                         if in_range:\n                             break\n \n+    def start_adb_logcat(self, clear_log=True):\n+        \"\"\"Starts a standing adb logcat collection in separate subprocesses and\n+        save the logcat in a file.\n+\n+        This clears the previous cached logcat content on device.\n+\n+        Args:\n+            clear: If True, clear device log before starting logcat.\n+        \"\"\"\n+        if self._adb_logcat_process:\n+            raise DeviceError(\n+                self,\n+                'Logcat thread is already running, cannot start another one.')\n+        if clear_log:\n+            self._clear_adb_log()\n+        # Disable adb log spam filter for rootable devices. Have to stop and\n+        # clear settings first because 'start' doesn't support --clear option\n+        # before Android N.\n+        if self.is_rootable:\n+            self.adb.shell('logpersist.stop --clear')\n+            self.adb.shell('logpersist.start')\n+        f_name = 'adblog,%s,%s.txt' % (self.model, self.serial)\n+        utils.create_dir(self.log_path)\n+        logcat_file_path = os.path.join(self.log_path, f_name)\n+        try:\n+            extra_params = self.adb_logcat_param\n+        except AttributeError:\n+            extra_params = ''\n+        cmd = '\"%s\" -s %s logcat -v threadtime %s >> %s' % (adb.ADB,\n+                                                            self.serial,\n+                                                            extra_params,\n+                                                            logcat_file_path)\n+        process = utils.start_standing_subprocess(cmd, shell=True)\n+        self._adb_logcat_process = process\n+        self.adb_logcat_file_path = logcat_file_path\n+\n     def stop_adb_logcat(self):\n         \"\"\"Stops the adb logcat collection subprocess.\n \n",
+   "bugs": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "AndroidDevice.start_adb_logcat",
+     "note": "Kabuk komutunda dosya yolu tırnaksız; boşluk içeren yol (cihaz modeli adı) bölünüyor.",
+     "buggy": [
+      "        cmd = '\"%s\" -s %s logcat -v threadtime %s >> %s' % (adb.ADB,",
+      "                                                            self.serial,",
+      "                                                            extra_params,",
+      "                                                            logcat_file_path)"
+     ],
+     "clean": [
+      "        cmd = '\"%s\" -s %s logcat -v threadtime %s >> \"%s\"' % (",
+      "            adb.ADB, self.serial, extra_params, logcat_file_path)"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "google/mobly",
+   "commit": "51c912d1a8ffd5ace4a9a744a46498515cf5c145",
+   "license": "Apache License 2.0",
+   "instance_id": "google__mobly-328",
+   "source": "rebench"
+  },
+  {
+   "case": "08_resumable_media_range",
+   "diff": "diff --git a/google/resumable_media/requests/download.py b/google/resumable_media/requests/download.py\nindex 037a9f5..c9aef94 100644\n--- a/google/resumable_media/requests/download.py\n+++ b/google/resumable_media/requests/download.py\n@@ -166,6 +166,104 @@\n                     msg += content_length_msg\n                     raise common.DataCorruption(response, msg)\n \n+    def consume(\n+        self,\n+        transport,\n+        timeout=(\n+            _request_helpers._DEFAULT_CONNECT_TIMEOUT,\n+            _request_helpers._DEFAULT_READ_TIMEOUT,\n+        ),\n+    ):\n+        \"\"\"Consume the resource to be downloaded.\n+\n+        If a ``stream`` is attached to this download, then the downloaded\n+        resource will be written to the stream.\n+\n+        Args:\n+            transport (~requests.Session): A ``requests`` object which can\n+                make authenticated requests.\n+            timeout (Optional[Union[float, Tuple[float, float]]]):\n+                The number of seconds to wait for the server response.\n+                Depending on the retry strategy, a request may be repeated\n+                several times using the same timeout each time.\n+\n+                Can also be passed as a tuple (connect_timeout, read_timeout).\n+                See :meth:`requests.Session.request` documentation for details.\n+\n+        Returns:\n+            ~requests.Response: The HTTP response returned by ``transport``.\n+\n+        Raises:\n+            ~google.resumable_media.common.DataCorruption: If the download's\n+                checksum doesn't agree with server-computed checksum.\n+            ValueError: If the current :class:`Download` has already\n+                finished.\n+        \"\"\"\n+        method, _, payload, headers = self._prepare_request()\n+        # NOTE: We assume \"payload is None\" but pass it along anyway.\n+        request_kwargs = {\n+            \"data\": payload,\n+            \"headers\": headers,\n+            \"timeout\": timeout,\n+        }\n+        if self._stream is not None:\n+            request_kwargs[\"stream\"] = True\n+\n+        # Assign object generation if generation is specified in the media url.\n+        if self._object_generation is None:\n+            self._object_generation = _helpers._get_generation_from_url(self.media_url)\n+\n+        # Wrap the request business logic in a function to be retried.\n+        def retriable_request():\n+            url = self.media_url\n+\n+            # To restart an interrupted download, read from the offset of last byte\n+            # received using a range request, and set object generation query param.\n+            if self._bytes_downloaded > 0:\n+                _download.add_bytes_range(\n+                    self._bytes_downloaded, self.end, self._headers\n+                )\n+                request_kwargs[\"headers\"] = self._headers\n+\n+                # Set object generation query param to ensure the same object content is requested.\n+                if (\n+                    self._object_generation is not None\n+                    and _helpers._get_generation_from_url(self.media_url) is None\n+                ):\n+                    query_param = {\"generation\": self._object_generation}\n+                    url = _helpers.add_query_parameters(self.media_url, query_param)\n+\n+            result = transport.request(method, url, **request_kwargs)\n+\n+            # If a generation hasn't been specified, and this is the first response we get, let's record the\n+            # generation. In future requests we'll specify the generation query param to avoid data races.\n+            if self._object_generation is None:\n+                self._object_generation = _helpers._parse_generation_header(\n+                    result, self._get_headers\n+                )\n+\n+            self._process_response(result)\n+\n+            # With decompressive transcoding, GCS serves back the whole file regardless of the range request,\n+            # thus we reset the stream position to the start of the stream.\n+            # See: https://cloud.google.com/storage/docs/transcoding#range\n+            if self._stream is not None:\n+                if _helpers._is_decompressive_transcoding(result, self._get_headers):\n+                    try:\n+                        self._stream.seek(0)\n+                    except Exception as exc:\n+                        msg = _STREAM_SEEK_ERROR.format(url)\n+                        raise Exception(msg) from exc\n+                    self._bytes_downloaded = 0\n+\n+                self._write_to_stream(result)\n+\n+            return result\n+\n+        return _request_helpers.wait_and_retry(\n+            retriable_request, self._get_status_code, self._retry_strategy\n+        )\n+\n \n class RawDownload(_request_helpers.RawRequestsMixin, _download.Download):\n     \"\"\"Helper to manage downloading a raw resource from a Google API.\n@@ -274,6 +372,103 @@\n                     msg += content_length_msg\n                     raise common.DataCorruption(response, msg)\n \n+    def consume(\n+        self,\n+        transport,\n+        timeout=(\n+            _request_helpers._DEFAULT_CONNECT_TIMEOUT,\n+            _request_helpers._DEFAULT_READ_TIMEOUT,\n+        ),\n+    ):\n+        \"\"\"Consume the resource to be downloaded.\n+\n+        If a ``stream`` is attached to this download, then the downloaded\n+        resource will be written to the stream.\n+\n+        Args:\n+            transport (~requests.Session): A ``requests`` object which can\n+                make authenticated requests.\n+            timeout (Optional[Union[float, Tuple[float, float]]]):\n+                The number of seconds to wait for the server response.\n+                Depending on the retry strategy, a request may be repeated\n+                several times using the same timeout each time.\n+\n+                Can also be passed as a tuple (connect_timeout, read_timeout).\n+                See :meth:`requests.Session.request` documentation for details.\n+\n+        Returns:\n+            ~requests.Response: The HTTP response returned by ``transport``.\n+\n+        Raises:\n+            ~google.resumable_media.common.DataCorruption: If the download's\n+                checksum doesn't agree with server-computed checksum.\n+            ValueError: If the current :class:`Download` has already\n+                finished.\n+        \"\"\"\n+        method, _, payload, headers = self._prepare_request()\n+        # NOTE: We assume \"payload is None\" but pass it along anyway.\n+        request_kwargs = {\n+            \"data\": payload,\n+            \"headers\": headers,\n+            \"timeout\": timeout,\n+            \"stream\": True,\n+        }\n+\n+        # Assign object generation if generation is specified in the media url.\n+        if self._object_generation is None:\n+            self._object_generation = _helpers._get_generation_from_url(self.media_url)\n+\n+        # Wrap the request business logic in a function to be retried.\n+        def retriable_request():\n+            url = self.media_url\n+\n+            # To restart an interrupted download, read from the offset of last byte\n+            # received using a range request, and set object generation query param.\n+            if self._bytes_downloaded > 0:\n+                _download.add_bytes_range(\n+                    self._bytes_downloaded, self.end, self._headers\n+                )\n+                request_kwargs[\"headers\"] = self._headers\n+\n+                # Set object generation query param to ensure the same object content is requested.\n+                if (\n+                    self._object_generation is not None\n+                    and _helpers._get_generation_from_url(self.media_url) is None\n+                ):\n+                    query_param = {\"generation\": self._object_generation}\n+                    url = _helpers.add_query_parameters(self.media_url, query_param)\n+\n+            result = transport.request(method, url, **request_kwargs)\n+\n+            # If a generation hasn't been specified, and this is the first response we get, let's record the\n+            # generation. In future requests we'll specify the generation query param to avoid data races.\n+            if self._object_generation is None:\n+                self._object_generation = _helpers._parse_generation_header(\n+                    result, self._get_headers\n+                )\n+\n+            self._process_response(result)\n+\n+            # With decompressive transcoding, GCS serves back the whole file regardless of the range request,\n+            # thus we reset the stream position to the start of the stream.\n+            # See: https://cloud.google.com/storage/docs/transcoding#range\n+            if self._stream is not None:\n+                if _helpers._is_decompressive_transcoding(result, self._get_headers):\n+                    try:\n+                        self._stream.seek(0)\n+                    except Exception as exc:\n+                        msg = _STREAM_SEEK_ERROR.format(url)\n+                        raise Exception(msg) from exc\n+                    self._bytes_downloaded = 0\n+\n+                self._write_to_stream(result)\n+\n+            return result\n+\n+        return _request_helpers.wait_and_retry(\n+            retriable_request, self._get_status_code, self._retry_strategy\n+        )\n+\n \n class ChunkedDownload(_request_helpers.RequestsMixin, _download.ChunkedDownload):\n     \"\"\"Download a resource in chunks from a Google API.\n",
+   "bugs": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 224,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": true,
+     "kind": "changed",
+     "function": "Download.consume",
+     "note": "Kesilen indirme yeniden başlarken aralık başlangıcı self.start'ı hesaba katmıyor; start verilmişse yanlış bayttan devam ediyor.",
+     "buggy": [
+      "                    self._bytes_downloaded, self.end, self._headers"
+     ],
+     "clean": [
+      "                    (self.start or 0) + self._bytes_downloaded, self.end, self._headers"
+     ]
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 429,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": true,
+     "kind": "changed",
+     "function": "RawDownload.consume",
+     "note": "RawDownload'da aynı hata: aralık başlangıcına self.start eklenmiyor.",
+     "buggy": [
+      "                    self._bytes_downloaded, self.end, self._headers"
+     ],
+     "clean": [
+      "                    (self.start or 0) + self._bytes_downloaded, self.end, self._headers"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "googleapis/google-resumable-media-python",
+   "commit": "5d2091d78fb71e0d63254c5b731afb05af432104",
+   "license": "Apache License 2.0",
+   "instance_id": "googleapis__google-resumable-media-python-450",
+   "source": "rebench"
+  },
+  {
+   "case": "09_tldextract_cache",
+   "diff": "diff --git a/tldextract/cache.py b/tldextract/cache.py\nindex e89b915..6e522d3 100644\n--- a/tldextract/cache.py\n+++ b/tldextract/cache.py\n@@ -161,6 +161,52 @@\n \n         return cache_path\n \n+    def run_and_cache(\n+        self,\n+        func: Callable[..., T],\n+        namespace: str,\n+        kwargs: Dict[str, Hashable],\n+        hashed_argnames: List[str],\n+    ) -> T:\n+        \"\"\"Get a url but cache the response\"\"\"\n+        if not self.enabled:\n+            return func(**kwargs)\n+\n+        key_args = {k: v for k, v in kwargs.items() if k in hashed_argnames}\n+        cache_filepath = self._key_to_cachefile_path(namespace, key_args)\n+        lock_path = cache_filepath + \".lock\"\n+        try:\n+            _make_dir(cache_filepath)\n+        except OSError as ioe:\n+            global _DID_LOG_UNABLE_TO_CACHE  # pylint: disable=global-statement\n+            if not _DID_LOG_UNABLE_TO_CACHE:\n+                LOG.warning(\n+                    (\n+                        \"unable to cache %s.%s in %s. This could refresh the \"\n+                        \"Public Suffix List over HTTP every app startup. \"\n+                        \"Construct your `TLDExtract` with a writable `cache_dir` or \"\n+                        \"set `cache_dir=None` to silence this warning. %s\"\n+                    ),\n+                    namespace,\n+                    key_args,\n+                    cache_filepath,\n+                    ioe,\n+                )\n+                _DID_LOG_UNABLE_TO_CACHE = True\n+\n+            return func(**kwargs)\n+\n+        # Disable lint of 3rd party (see also https://github.com/tox-dev/py-filelock/issues/102)\n+        # pylint: disable-next=abstract-class-instantiated\n+        with FileLock(lock_path, timeout=self.lock_timeout):\n+            try:\n+                result: T = self.get(namespace=namespace, key=key_args)\n+            except KeyError:\n+                result = func(**kwargs)\n+                self.set(namespace=\"urls\", key=key_args, value=result)\n+\n+            return result\n+\n     def cached_fetch_url(\n         self, session: requests.Session, url: str, timeout: Union[float, int, None]\n     ) -> str:\n",
+   "bugs": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "DiskCache.run_and_cache",
+     "note": "Fonksiyon namespace parametresi alıyor ama sonucu sabit 'urls' ad alanına yazıyor; okuma ve yazma farklı ad alanında.",
+     "buggy": [
+      "                self.set(namespace=\"urls\", key=key_args, value=result)"
+     ],
+     "clean": [
+      "                self.set(namespace=namespace, key=key_args, value=result)"
+     ]
+    }
+   ],
+   "maybe": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 169,
+     "note": "Düzeltme tip ipucunu List'ten Iterable'a çeviriyor; davranış hatası değil, ne doğru ne yanlış alarm sayılır."
+    }
+   ],
+   "repo": "john-kurkowski/tldextract",
+   "commit": "86c82c3a9e3e9a2980a39ce8b77e1ad0bdebcc12",
+   "license": "BSD 3-Clause \"New\" or \"Revised\" License",
+   "instance_id": "john-kurkowski__tldextract-258",
+   "source": "rebench"
+  },
+  {
+   "case": "10_flask_minify_endpoint",
+   "diff": "diff --git a/flask_minify/main.py b/flask_minify/main.py\nindex c81f095..b52def5 100644\n--- a/flask_minify/main.py\n+++ b/flask_minify/main.py\n@@ -67,6 +67,12 @@\n     def app(self):\n         ''' if app was passed take it, if not get the one on top '''\n         return self._app or _app_ctx_stack.top\n+\n+    @property\n+    def endpoint(self):\n+        ''' to get the current response endpoint, with a failsafe.'''\n+        with self.app.app_context():\n+            return getattr(request, 'endpoint', '')\n \n     @property\n     def iter_tags_to_minify(self):\n",
+   "bugs": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 75,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "minify.endpoint",
+     "note": "getattr'ın varsayılanı yalnız öznitelik yoksa geçerli; request.endpoint None olduğunda None dönüyor, metin bekleyen yer (regex eşleme) kırılıyor.",
+     "buggy": [
+      "            return getattr(request, 'endpoint', '')"
+     ],
+     "clean": [
+      "            return getattr(request, 'endpoint', '') or ''"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "mrf345/flask_minify",
+   "commit": "69342b31d33f64d119565b2c5a53e3f1907edc0f",
+   "license": "MIT License",
+   "instance_id": "mrf345__flask_minify-12",
+   "source": "rebench"
+  },
+  {
+   "case": "11_precommit_sorter",
+   "diff": "diff --git a/pre_commit_hooks/file_contents_sorter.py b/pre_commit_hooks/file_contents_sorter.py\nindex f3ae164..b2fac06 100644\n--- a/pre_commit_hooks/file_contents_sorter.py\n+++ b/pre_commit_hooks/file_contents_sorter.py\n@@ -20,6 +20,32 @@\n \n PASS = 0\n FAIL = 1\n+\n+\n+def sort_file_contents(\n+    f: IO[bytes],\n+    key: Callable[[bytes], Any] | None,\n+    *,\n+    unique: bool = False,\n+) -> int:\n+    before = list(f)\n+    lines: Iterable[bytes] = (\n+        line.rstrip(b'\\n\\r') for line in before if line.strip()\n+    )\n+    if unique:\n+        lines = set(lines)\n+    after = sorted(lines, key=key)\n+\n+    before_string = b''.join(before)\n+    after_string = b'\\n'.join(after) + b'\\n'\n+\n+    if before_string == after_string:\n+        return PASS\n+    else:\n+        f.seek(0)\n+        f.write(after_string)\n+        f.truncate()\n+        return FAIL\n \n \n def main(argv: Sequence[str] | None = None) -> int:\n",
+   "bugs": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 40,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "sort_file_contents",
+     "note": "Boş dosyada after boş liste; yine de '\\n' ekleniyor, boş dosya değişmiş sayılıp tek satır sonuyla yazılıyor.",
+     "buggy": [
+      "    after_string = b'\\n'.join(after) + b'\\n'"
+     ],
+     "clean": [
+      "    after_string = b'\\n'.join(after)",
+      "    if after_string:",
+      "        after_string += b'\\n'"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "pre-commit/pre-commit-hooks",
+   "commit": "1790c6b40aa27ce48236525540a5150493cf8fef",
+   "license": "MIT License",
+   "instance_id": "pre-commit__pre-commit-hooks-944",
+   "source": "rebench"
+  },
+  {
+   "case": "12_syrupy_location",
+   "diff": "diff --git a/src/syrupy/location.py b/src/syrupy/location.py\nindex a294560..ab013c8 100644\n--- a/src/syrupy/location.py\n+++ b/src/syrupy/location.py\n@@ -113,3 +113,6 @@\n     def matches_snapshot_name(self, snapshot_name: str) -> bool:\n         return self.__parse(self.snapshot_name) == self.__parse(snapshot_name)\n \n+    def matches_snapshot_location(self, snapshot_location: str) -> bool:\n+        return self.filename in snapshot_location\n+\n",
+   "bugs": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 117,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "PyTestLocation.matches_snapshot_location",
+     "note": "Dosya adı alt dize olarak aranıyor ('in'); test_a, test_abc yolunda da eşleşiyor. Tam ad karşılaştırılmalı.",
+     "buggy": [
+      "        return self.filename in snapshot_location"
+     ],
+     "clean": [
+      "        loc = Path(snapshot_location)",
+      "        return self.filename == loc.stem or self.filename == loc.parent.name"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "tophat/syrupy",
+   "commit": "a472b447c15e4200693a6f6011a6ac07d6f8caa5",
+   "license": "Apache License 2.0",
+   "instance_id": "tophat__syrupy-607",
+   "source": "rebench"
+  },
+  {
+   "case": "13_genrss_image",
+   "diff": "diff --git a/genrss/__init__.py b/genrss/__init__.py\nindex 026ff5e..e1e5e73 100644\n--- a/genrss/__init__.py\n+++ b/genrss/__init__.py\n@@ -83,6 +83,48 @@\n         \"\"\"\n         self.items.append(Item(title, **kwargs))\n \n+    def to_element(self) -> ElementT:\n+        \"\"\"Returns root element for xml.\"\"\"\n+        root = Element('rss', nsmap=self.root_nsmap, version=self.root_version)\n+        channel = create_element('channel', children=[\n+            create_element('title', CDATA(self.title)),\n+            create_element('description', CDATA(self.description)),\n+            create_element('link', self.site_url),\n+            create_element('{http://www.w3.org/2005/Atom}link',\n+                           href=self.feed_url, rel='self',\n+                           type='application/rss+xml'),\n+            create_element('generator', self.generator),\n+            create_element('lastBuildDate', datetime.utcnow())\n+        ])\n+\n+        channel_image = self.image\n+        if not channel_image and self.image_url:\n+            channel_image = Image(self.image_url, self.site_url, self.title)\n+        if isinstance(image, Image):\n+            channel.append(channel_image.to_element())\n+\n+        for category in self.categories:\n+            channel.append(create_element('category', CDATA(category)))\n+        if self.pub_date:\n+            channel.append(create_element('pubDate', self.pub_date))\n+        if self.copyright:\n+            channel.append(create_element('copyright', CDATA(self.copyright)))\n+        if self.language:\n+            channel.append(create_element('language', CDATA(self.language)))\n+        if self.editor:\n+            channel.append(create_element('managingEditor', CDATA(self.editor)))\n+        if self.webmaster:\n+            channel.append(create_element('webMaster', CDATA(self.webmaster)))\n+        if self.docs_url:\n+            channel.append(create_element('docs', self.docs_url))\n+\n+        for item in self.items:\n+            if isinstance(item, Item):\n+                channel.append(item.to_element())\n+\n+        root.append(channel)\n+        return root\n+\n     def xml(self, pretty: bool = False) -> str:\n         \"\"\"Returns the XML as a string.\n \n",
+   "bugs": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "GenRSS.to_element",
+     "note": "isinstance yanlış değişkene uygulanıyor (image yerine channel_image olmalı).",
+     "buggy": [
+      "        if isinstance(image, Image):"
+     ],
+     "clean": [
+      "        if isinstance(channel_image, Image):"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "icetemple/genrss",
+   "commit": "be86824ab086290cf85509625b204d59d839e4be",
+   "license": "MIT License",
+   "instance_id": "icetemple__genrss-11",
+   "source": "rebench"
+  },
+  {
+   "case": "14_datastore_id_or_name",
+   "diff": "diff --git a/google/cloud/datastore/key.py b/google/cloud/datastore/key.py\nindex e447293..cad272f 100644\n--- a/google/cloud/datastore/key.py\n+++ b/google/cloud/datastore/key.py\n@@ -432,6 +432,16 @@\n         :returns: The (string) name of the key.\n         \"\"\"\n         return self.path[-1].get(\"name\")\n+\n+    @property\n+    def id_or_name(self):\n+        \"\"\"Getter. Based on the last element of path.\n+\n+        :rtype: int (if ``id``) or string (if ``name``)\n+        :returns: The last element of the key's path if it is either an ``id``\n+                  or a ``name``.\n+        \"\"\"\n+        return self.id or self.name\n \n     @property\n     def project(self):\n",
+   "bugs": [
+    {
+     "file": "google/cloud/datastore/key.py",
+     "line": 444,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "Key.id_or_name",
+     "note": "'self.id or self.name': id 0 olduğunda yanlış-değerli sayılıp name dönüyor; None kontrolü yapılmalı.",
+     "buggy": [
+      "        return self.id or self.name"
+     ],
+     "clean": [
+      "        if self.id is None:",
+      "            return self.name",
+      "        return self.id"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "googleapis/python-datastore",
+   "commit": "5851522900fc07c9cc13e1af2cf7b54d709c9ddb",
+   "license": "Apache License 2.0",
+   "instance_id": "googleapis__python-datastore-115",
+   "source": "rebench"
+  },
+  {
+   "case": "15_slack_events_headers",
+   "diff": "diff --git a/slackeventsapi/server.py b/slackeventsapi/server.py\nindex 3afd116..dd7260f 100644\n--- a/slackeventsapi/server.py\n+++ b/slackeventsapi/server.py\n@@ -79,6 +79,46 @@\n                     result |= ord(x) ^ ord(y)\n             return result == 0\n \n+    def bind_route(self, server):\n+        @server.route(self.endpoint, methods=['GET', 'POST'])\n+        def event():\n+            # If a GET request is made, return 404.\n+            if request.method == 'GET':\n+                return make_response(\"These are not the slackbots you're looking for.\", 404)\n+\n+            # Each request comes with request timestamp and request signature\n+            # emit an error if the timestamp is out of range\n+            req_timestamp = request.headers.get('X-Slack-Request-Timestamp')\n+            if abs(time() - int(req_timestamp)) > 60 * 5:\n+                slack_exception = SlackEventAdapterException('Invalid request timestamp')\n+                self.emitter.emit('error', slack_exception)\n+                return make_response(\"\", 403)\n+\n+            # Verify the request signature using the app's signing secret\n+            # emit an error if the signature can't be verified\n+            req_signature = request.headers.get('X-Slack-Signature')\n+            if not self.verify_signature(req_timestamp, req_signature):\n+                slack_exception = SlackEventAdapterException('Invalid request signature')\n+                self.emitter.emit('error', slack_exception)\n+                return make_response(\"\", 403)\n+\n+            # Parse the request payload into JSON\n+            event_data = json.loads(request.data.decode('utf-8'))\n+\n+            # Echo the URL verification challenge code back to Slack\n+            if \"challenge\" in event_data:\n+                return make_response(\n+                    event_data.get(\"challenge\"), 200, {\"content_type\": \"application/json\"}\n+                )\n+\n+            # Parse the Event payload and emit the event to the event listener\n+            if \"event\" in event_data:\n+                event_type = event_data[\"event\"][\"type\"]\n+                self.emitter.emit(event_type, event_data)\n+                response = make_response(\"\", 200)\n+                response.headers['X-Slack-Powered-By'] = self.package_info\n+                return response\n+\n \n class SlackEventAdapterException(Exception):\n     \"\"\"\n",
+   "bugs": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "SlackServer.bind_route",
+     "note": "Zaman damgası başlığı yoksa int(None) TypeError veriyor (500); eksik başlık reddedilmeli.",
+     "buggy": [
+      "            if abs(time() - int(req_timestamp)) > 60 * 5:"
+     ],
+     "clean": [
+      "            if req_timestamp is None or abs(time() - int(req_timestamp)) > 60 * 5:"
+     ]
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 100,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false,
+     "kind": "changed",
+     "function": "SlackServer.bind_route",
+     "note": "İmza başlığı yoksa None doğrulamaya gidiyor ve hata veriyor; eksik imza baştan reddedilmeli.",
+     "buggy": [
+      "            if not self.verify_signature(req_timestamp, req_signature):"
+     ],
+     "clean": [
+      "            if req_signature is None or not self.verify_signature(req_timestamp, req_signature):"
+     ]
+    }
+   ],
+   "maybe": [],
+   "repo": "slackapi/python-slack-events-api",
+   "commit": "2d298a9b90b5b4a5599d120bd0acb45a1b77fa4b",
+   "license": "MIT License",
+   "instance_id": "slackapi__python-slack-events-api-76",
+   "source": "rebench"
+  }
+ ]
+}

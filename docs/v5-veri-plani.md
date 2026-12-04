@@ -135,6 +135,9 @@ En az %20'si uzun ve çok dosyalı olmalı (3000–5000 token). v4'te en uzun ö
 - **Repo:** 53 test reposu eğitimde yok. **Ad karşılaştırması yetmiyor:** SWE-smith'te `iterative/dvc` var, SWE-PRBench'teki `treeverse/dvc`
   ile aynı proje (ad değişmiş). Dışlama yalnızca `sahip/repo` ile değil, repo adının kendisiyle de yapılacak, şüpheli eşleşmeler elle
   bakılacak. Bu yüzden `dataset-candidates.md`'deki çakışma sayıları alt sınırdır. Doğrulama repoları da eğitimden ayrı (repo bazında bölme).
+- **Yeni test seti (4 Aralık 2026, `docs/yeni-test-seti-plani.md`):** Bölüm 1'in 4 deposu (`pudo/dataset`, `oauthlib/oauthlib`,
+  `dandi/dandi-cli`, `flyingcircusio/batou`) ve Bölüm 3'ün 15 deposu (`eval/real_cases/testset_real.json`, ayrıca atılan
+  `typesafehub/conductr-cli`) eğitimde yok. Bölüm 2'nin (`eval/rag_cases/03-08`) bağlam hatası türleri yeni şablonlara konmaz.
 - **Şablon:** iki demonun bağlam türleri ve `eval/cases`'teki 15 "görülmeyen tür" yeni şablonlara konmaz. Tek istisna zaten biliniyor:
   saat dilimi hatasının tek fonksiyonluk hali v2'den beri var.
 - **Gerçek veri:** bu türler gerçek kayıtlarda da çıkabilir (ör. None kontrolü, eksik yetki). Öğretmen her kaydı bu listeye göre de etiketler,

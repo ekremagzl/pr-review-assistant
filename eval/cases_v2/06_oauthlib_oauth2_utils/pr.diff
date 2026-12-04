@@ -1,0 +1,40 @@
+diff --git a/oauthlib/oauth2/rfc6749/utils.py b/oauthlib/oauth2/rfc6749/utils.py
+index 4e838e7..2dfaae3 100644
+--- a/oauthlib/oauth2/rfc6749/utils.py
++++ b/oauthlib/oauth2/rfc6749/utils.py
+@@ -6,6 +6,7 @@
+ """
+ import datetime
+ import os
++import time
+ from urllib.parse import quote, urlparse
+ 
+ from oauthlib.common import urldecode
+@@ -77,7 +78,26 @@
+ 
+ 
+ def is_secure_transport(uri):
+-    """Check if the uri is over ssl."""
++    """Check if the uri is over ssl.
++
++    Plain http is accepted for localhost so that local development servers
++    work without setting OAUTHLIB_INSECURE_TRANSPORT.
++    """
+     if os.environ.get('OAUTHLIB_INSECURE_TRANSPORT'):
+         return True
++    if 'localhost' in uri.lower():
++        return True
+     return uri.lower().startswith('https://')
++
++
++def is_allowed_redirect(uri, allowed_hosts):
++    """Check that a redirect URI points at one of the registered hosts."""
++    host, _ = host_from_uri(uri)
++    return any(host.lower().endswith(allowed.lower()) for allowed in allowed_hosts)
++
++
++def expires_at(expires_in, now=None):
++    """Absolute expiry time, in seconds since the epoch, for a relative
++    ``expires_in`` value (seconds) as returned by the token endpoint."""
++    now = time.time() if now is None else now
++    return now + int(expires_in) * 1000

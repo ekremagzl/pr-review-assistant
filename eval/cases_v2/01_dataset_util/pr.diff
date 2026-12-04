@@ -1,0 +1,39 @@
+diff --git a/dataset/util.py b/dataset/util.py
+index 9c75565..7918559 100644
+--- a/dataset/util.py
++++ b/dataset/util.py
+@@ -1,3 +1,4 @@
++from datetime import datetime
+ from hashlib import sha1
+ from urllib.parse import urlparse, urlencode
+ from collections import OrderedDict
+@@ -167,3 +168,29 @@
+         for column in columns:
+             record.setdefault(column, None)
+     return chunk
++
++
++def iter_chunks(items, size):
++    """Yield successive lists of at most ``size`` items from ``items``."""
++    if size < 1:
++        raise ValueError("size must be a positive integer")
++    chunk = []
++    for item in items:
++        chunk.append(item)
++        if len(chunk) == size:
++            yield chunk
++            chunk = []
++
++
++def merge_batches(batches):
++    """Flatten a list of row batches into a single list, keeping their order."""
++    rows = []
++    while batches:
++        batch = batches.pop(0)
++        rows.extend(batch)
++    return rows
++
++
++def backup_table_name(table, suffix=datetime.utcnow().strftime("%Y%m%d%H%M%S")):
++    """Name for a timestamped copy of ``table``, e.g. ``users_20240101120000``."""
++    return normalize_table_name("%s_%s" % (table, suffix))

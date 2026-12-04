@@ -1,0 +1,11 @@
+diff --git a/src/syrupy/location.py b/src/syrupy/location.py
+index a294560..ab013c8 100644
+--- a/src/syrupy/location.py
++++ b/src/syrupy/location.py
+@@ -113,3 +113,6 @@
+     def matches_snapshot_name(self, snapshot_name: str) -> bool:
+         return self.__parse(self.snapshot_name) == self.__parse(snapshot_name)
+ 
++    def matches_snapshot_location(self, snapshot_location: str) -> bool:
++        return self.filename in snapshot_location
++

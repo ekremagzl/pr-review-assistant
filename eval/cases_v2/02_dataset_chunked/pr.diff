@@ -1,0 +1,38 @@
+diff --git a/dataset/chunked.py b/dataset/chunked.py
+index 408cd69..7a2738d 100644
+--- a/dataset/chunked.py
++++ b/dataset/chunked.py
+@@ -83,3 +83,33 @@
+         for fields, items in itertools.groupby(self.queue, key=dict.keys):
+             self.table.update_many(list(items), self.keys)
+         super().flush()
++
++
++class ChunkedDelete(_Chunker):
++    """Batch up delete operations
++    with ChunkedDelete(my_table, "id") as deleter:
++        deleter.delete(row_id)
++
++    Rows will be deleted in groups of `chunksize` (defaulting to 1000). An
++    optional callback can be provided that will be called before the delete.
++    This callback takes one parameter which is the list of key values which
++    are about to be deleted from the database
++    """
++
++    def __init__(self, table, key, chunksize=1000, callback=None):
++        self.key = key
++        super().__init__(table, chunksize, callback)
++
++    def delete(self, value):
++        self.queue = self.queue + [value]
++        if len(self.queue) >= self.chunksize:
++            self.flush()
++
++    def flush(self):
++        if not self.queue:
++            return
++        print("ChunkedDelete: deleting %d rows" % len(self.queue))
++        self.table.delete(**{self.key: {"in": self.queue}})
++        if self.callback is not None:
++            self.callback(self.queue)
++        super().flush()

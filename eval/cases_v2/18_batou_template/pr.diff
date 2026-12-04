@@ -1,0 +1,39 @@
+diff --git a/src/batou/template.py b/src/batou/template.py
+index 6c6a1d8..c9838cd 100644
+--- a/src/batou/template.py
++++ b/src/batou/template.py
+@@ -44,6 +44,14 @@
+         """Expand template in `templatestr` and return it as string."""
+         raise NotImplementedError
+ 
++    def expand_untrusted(self, templatestr, args):
++        """Expand a template that was supplied by a user (e.g. via the web
++        dashboard) and must not be able to access Python internals."""
++        raise NotImplementedError
++
++
++MAX_TEMPLATE_SIZE = 100 * 1024 * 1024
++
+ 
+ class Jinja2Engine(TemplateEngine):
+     def __init__(self, *args, **kwargs):
+@@ -63,7 +71,7 @@
+         return output
+ 
+     def expand(self, templatestr, args, identifier="<template>"):
+-        if len(templatestr) > 100 * 1024:
++        if len(templatestr) > MAX_TEMPLATE_SIZE:
+             output.error(
+                 "You are trying to render a template that is bigger than "
+                 "100KiB we've seen that Jinja can crash at large templates "
+@@ -74,3 +82,10 @@
+         tmpl = self.env.from_string(templatestr)
+         tmpl.filename = identifier
+         return tmpl.render(**args)
++
++    def expand_untrusted(self, templatestr, args):
++        env = jinja2.Environment(
++            keep_trailing_newline=True,
++            undefined=jinja2.StrictUndefined,
++        )
++        return env.from_string(templatestr).render(**args)

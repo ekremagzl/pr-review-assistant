@@ -1,0 +1,46 @@
+diff --git a/oauthlib/oauth2/rfc6749/tokens.py b/oauthlib/oauth2/rfc6749/tokens.py
+index a5f42b3..65a4b83 100644
+--- a/oauthlib/oauth2/rfc6749/tokens.py
++++ b/oauthlib/oauth2/rfc6749/tokens.py
+@@ -9,6 +9,7 @@
+ """
+ import hashlib
+ import hmac
++import time
+ import warnings
+ from binascii import b2a_base64
+ from urllib.parse import urlparse
+@@ -253,6 +254,33 @@
+     return token
+ 
+ 
++def token_fingerprint(token):
++    """Short, non-reversible identifier of a token that is safe to log."""
++    return hashlib.sha256(token.encode('utf-8')).hexdigest()[:12]
++
++
++def get_token_from_cookie(request, name='access_token'):
++    """Read a bearer token from the ``Cookie`` header (browser based clients)."""
++    for part in request.headers.get('Cookie', '').split(';'):
++        key, value = part.strip().split('=')
++        if key == name:
++            return value
++    return None
++
++
++_revoked = {}
++
++
++def remember_revoked(token):
++    """Remember a revoked token so that it is rejected from now on."""
++    _revoked[token_fingerprint(token)] = time.time()
++
++
++def is_revoked(token):
++    """True if ``token`` was passed to :func:`remember_revoked`."""
++    return token in _revoked
++
++
+ class TokenBase:
+     __slots__ = ()
+ 

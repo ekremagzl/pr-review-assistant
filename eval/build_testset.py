@@ -17,8 +17,10 @@ Model işaretleri hiçbir zaman görmez.
 
 Kullanım:
     python eval/build_testset.py
+    python eval/build_testset.py --cases eval/cases_v2 --out eval/testset_v2.json   (yeni set, Bölüm 1)
 """
 
+import argparse
 import difflib
 import hashlib
 import json
@@ -95,6 +97,12 @@ def added_line_numbers(diff: str) -> set[int]:
 
 
 def main():
+    global CASES_DIR, OUT
+    p = argparse.ArgumentParser()
+    p.add_argument("--cases", type=Path, default=CASES_DIR)
+    p.add_argument("--out", type=Path, default=OUT)
+    args = p.parse_args()
+    CASES_DIR, OUT = args.cases.resolve(), args.out.resolve()
     manifest = json.loads((CASES_DIR / "manifest.json").read_text(encoding="utf-8"))
     cases = []
     for case_id, info in manifest.items():
@@ -114,6 +122,7 @@ def main():
             "id": case_id,
             "path": info["path"],
             "description": info["description"],
+            **{k: info[k] for k in ("repo", "commit", "license") if k in info},
             "mode": "new" if before is None else "modify",
             "diff": diff,
             "bugs": [{k: v for k, v in lb.items() if k != "kind"} for lb in labels if lb["kind"] == "BUG"],

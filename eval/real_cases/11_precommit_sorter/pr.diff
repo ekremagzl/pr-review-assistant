@@ -1,0 +1,37 @@
+diff --git a/pre_commit_hooks/file_contents_sorter.py b/pre_commit_hooks/file_contents_sorter.py
+index f3ae164..b2fac06 100644
+--- a/pre_commit_hooks/file_contents_sorter.py
++++ b/pre_commit_hooks/file_contents_sorter.py
+@@ -20,6 +20,32 @@
+ 
+ PASS = 0
+ FAIL = 1
++
++
++def sort_file_contents(
++    f: IO[bytes],
++    key: Callable[[bytes], Any] | None,
++    *,
++    unique: bool = False,
++) -> int:
++    before = list(f)
++    lines: Iterable[bytes] = (
++        line.rstrip(b'\n\r') for line in before if line.strip()
++    )
++    if unique:
++        lines = set(lines)
++    after = sorted(lines, key=key)
++
++    before_string = b''.join(before)
++    after_string = b'\n'.join(after) + b'\n'
++
++    if before_string == after_string:
++        return PASS
++    else:
++        f.seek(0)
++        f.write(after_string)
++        f.truncate()
++        return FAIL
+ 
+ 
+ def main(argv: Sequence[str] | None = None) -> int:

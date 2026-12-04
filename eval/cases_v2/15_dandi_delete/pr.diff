@@ -1,0 +1,39 @@
+diff --git a/dandi/delete.py b/dandi/delete.py
+index dbe0783..109d85d 100644
+--- a/dandi/delete.py
++++ b/dandi/delete.py
+@@ -3,6 +3,7 @@
+ from collections.abc import Iterable, Iterator
+ from dataclasses import dataclass, field
+ from operator import attrgetter
++import os.path
+ from pathlib import Path
+ 
+ import click
+@@ -252,3 +253,26 @@
+     u2 = URL(url2)
+     u2 = u2.with_path(u2.path.rstrip("/"))
+     return u1 == u2
++
++
++def read_paths_file(listing: str | Path, dandiset_root: str | Path) -> list[str]:
++    """
++    Read the paths to delete from a text file: one path relative to the
++    Dandiset root per line; blank lines and lines starting with ``#`` are
++    skipped.  Returns absolute local paths inside ``dandiset_root``.
++    """
++    paths = []
++    with open(listing, encoding="utf-8") as fp:
++        for line in fp:
++            line = line.strip()
++            if not line or line.startswith("#"):
++                continue
++            paths.append(os.path.join(dandiset_root, line))
++    return paths
++
++
++def dry_run_summary(paths: list[str]) -> str:
++    """One-line description of what a deletion would do, for ``--dry-run``."""
++    if not paths:
++        return "Nothing to delete"
++    return "Would delete %d paths: %s" % len(paths), ", ".join(sorted(paths))

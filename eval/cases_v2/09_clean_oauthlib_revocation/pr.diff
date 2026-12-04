@@ -1,0 +1,22 @@
+diff --git a/oauthlib/oauth2/rfc6749/endpoints/revocation.py b/oauthlib/oauth2/rfc6749/endpoints/revocation.py
+index 5ea25a9..96395a0 100644
+--- a/oauthlib/oauth2/rfc6749/endpoints/revocation.py
++++ b/oauthlib/oauth2/rfc6749/endpoints/revocation.py
+@@ -65,7 +65,7 @@
+             uri, http_method=http_method, body=body, headers=headers)
+         try:
+             self.validate_revocation_request(request)
+-            log.debug('Token revocation valid for %r.', request)
++            log.debug('Token revocation request valid for %r.', request)
+         except OAuth2Error as e:
+             log.debug('Client error during validation of %r. %r.', request, e)
+             response_body = e.json
+@@ -80,7 +80,7 @@
+         response_body = ''
+         if self.enable_jsonp and request.callback:
+             response_body = request.callback + '();'
+-        return {}, response_body, 200
++        return resp_headers, response_body, 200
+ 
+     def validate_revocation_request(self, request):
+         """Ensure the request is valid.

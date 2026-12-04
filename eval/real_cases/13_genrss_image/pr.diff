@@ -1,0 +1,53 @@
+diff --git a/genrss/__init__.py b/genrss/__init__.py
+index 026ff5e..e1e5e73 100644
+--- a/genrss/__init__.py
++++ b/genrss/__init__.py
+@@ -83,6 +83,48 @@
+         """
+         self.items.append(Item(title, **kwargs))
+ 
++    def to_element(self) -> ElementT:
++        """Returns root element for xml."""
++        root = Element('rss', nsmap=self.root_nsmap, version=self.root_version)
++        channel = create_element('channel', children=[
++            create_element('title', CDATA(self.title)),
++            create_element('description', CDATA(self.description)),
++            create_element('link', self.site_url),
++            create_element('{http://www.w3.org/2005/Atom}link',
++                           href=self.feed_url, rel='self',
++                           type='application/rss+xml'),
++            create_element('generator', self.generator),
++            create_element('lastBuildDate', datetime.utcnow())
++        ])
++
++        channel_image = self.image
++        if not channel_image and self.image_url:
++            channel_image = Image(self.image_url, self.site_url, self.title)
++        if isinstance(image, Image):
++            channel.append(channel_image.to_element())
++
++        for category in self.categories:
++            channel.append(create_element('category', CDATA(category)))
++        if self.pub_date:
++            channel.append(create_element('pubDate', self.pub_date))
++        if self.copyright:
++            channel.append(create_element('copyright', CDATA(self.copyright)))
++        if self.language:
++            channel.append(create_element('language', CDATA(self.language)))
++        if self.editor:
++            channel.append(create_element('managingEditor', CDATA(self.editor)))
++        if self.webmaster:
++            channel.append(create_element('webMaster', CDATA(self.webmaster)))
++        if self.docs_url:
++            channel.append(create_element('docs', self.docs_url))
++
++        for item in self.items:
++            if isinstance(item, Item):
++                channel.append(item.to_element())
++
++        root.append(channel)
++        return root
++
+     def xml(self, pretty: bool = False) -> str:
+         """Returns the XML as a string.
+ 

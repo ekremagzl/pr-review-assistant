@@ -1,0 +1,24 @@
+diff --git a/src/batou/lib/cron.py b/src/batou/lib/cron.py
+index d5deb2c..405b2d6 100644
+--- a/src/batou/lib/cron.py
++++ b/src/batou/lib/cron.py
+@@ -19,6 +19,8 @@
+     args = ""
+     timing = None
+     logger = None
++    # Optional description, written as a comment line above the job.
++    comment = None
+ 
+     def format(self):
+         if self.timing is None:
+@@ -30,6 +32,10 @@
+         )
+         if self.logger:
+             line += self.expand(" 2>&1 | logger -t {{component.logger}}")
++        if self.comment:
++            line = "# {}
++{}".format(self.comment.replace("
++", " "), line)
+         return line
+ 
+ 

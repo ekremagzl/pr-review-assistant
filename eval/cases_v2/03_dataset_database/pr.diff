@@ -1,0 +1,40 @@
+diff --git a/dataset/database.py b/dataset/database.py
+index d6dc34a..c155ef1 100644
+--- a/dataset/database.py
++++ b/dataset/database.py
+@@ -1,4 +1,6 @@
++import json
+ import logging
++import os
+ import threading
+ from urllib.parse import parse_qs, urlparse
+ 
+@@ -325,6 +327,28 @@
+         rp = self.executable.execute(query, *args, **kwargs)
+         return ResultIter(rp, row_type=self.row_type, step=_step)
+ 
++    def table_counts(self):
++        """Return ``{table_name: row_count}`` for every table, largest first."""
++        counts = {}
++        for name in self.tables:
++            counts[name] = len(list(self.load_table(name).all()))
++        return dict(sorted(counts.items(), key=lambda kv: kv[1], reverse=True))
++
++    def dump(self, path, tables=None):
++        """Write the given tables (default: all tables) to ``path`` as JSON lines.
++
++        Each line looks like ``{"table": "users", "row": {...}}``.
++        """
++        names = list(tables or self.tables)
++        names = names.sort()
++        with open(path, "w", encoding="utf-8") as fh:
++            for name in names:
++                for row in self.load_table(name).all():
++                    fh.write(json.dumps({"table": name, "row": row}, default=str) + "
++")
++        os.chmod(path, 0o666)
++        log.info("Dumped %d tables to %s", len(names), path)
++
+     def __repr__(self):
+         """Text representation contains the URL."""
+         return "<Database(%s)>" % safe_url(self.url)

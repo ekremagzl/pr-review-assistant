@@ -1,0 +1,17 @@
+diff --git a/flask_minify/main.py b/flask_minify/main.py
+index c81f095..b52def5 100644
+--- a/flask_minify/main.py
++++ b/flask_minify/main.py
+@@ -67,6 +67,12 @@
+     def app(self):
+         ''' if app was passed take it, if not get the one on top '''
+         return self._app or _app_ctx_stack.top
++
++    @property
++    def endpoint(self):
++        ''' to get the current response endpoint, with a failsafe.'''
++        with self.app.app_context():
++            return getattr(request, 'endpoint', '')
+ 
+     @property
+     def iter_tags_to_minify(self):

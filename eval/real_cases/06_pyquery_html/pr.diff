@@ -1,0 +1,70 @@
+diff --git a/pyquery/pyquery.py b/pyquery/pyquery.py
+index 99ff1b4..e948216 100644
+--- a/pyquery/pyquery.py
++++ b/pyquery/pyquery.py
+@@ -1056,6 +1056,65 @@
+             _set_value(self, value)
+             return self
+ 
++    def html(self, value=no_default, **kwargs):
++        """Get or set the html representation of sub nodes.
++
++        Get the text value::
++
++            >>> d = PyQuery('<div><span>toto</span></div>')
++            >>> print(d.html())
++            <span>toto</span>
++
++        Extra args are passed to ``lxml.etree.tostring``::
++
++            >>> d = PyQuery('<div><span></span></div>')
++            >>> print(d.html())
++            <span/>
++            >>> print(d.html(method='html'))
++            <span></span>
++
++        Set the text value::
++
++            >>> d.html('<span>Youhou !</span>')
++            [<div>]
++            >>> print(d)
++            <div><span>Youhou !</span></div>
++        """
++        if value is no_default:
++            if not self:
++                return None
++            tag = self[0]
++            children = tag.getchildren()
++            if not children:
++                return tag.text or ''
++            html = tag.text or ''
++            if 'encoding' not in kwargs:
++                kwargs['encoding'] = str
++            html += u''.join([etree.tostring(e, **kwargs)
++                              for e in children])
++            return html
++        else:
++            if isinstance(value, self.__class__):
++                new_html = str(value)
++            elif isinstance(value, basestring):
++                new_html = value
++            elif not value:
++                new_html = ''
++            else:
++                raise ValueError(type(value))
++
++            for tag in self:
++                for child in tag.getchildren():
++                    tag.remove(child)
++                root = fromstring(
++                    u'<root>' + new_html + u'</root>',
++                    self.parser)[0]
++                children = root.getchildren()
++                if children:
++                    tag.extend(children)
++                tag.text = root.text
++        return self
++
+     @with_camel_case_alias
+     def outer_html(self, method="html"):
+         """Get the html representation of the first selected element::

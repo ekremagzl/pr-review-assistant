@@ -1,0 +1,40 @@
+diff --git a/dandi/keyring.py b/dandi/keyring.py
+index 576e8b1..cdc952c 100644
+--- a/dandi/keyring.py
++++ b/dandi/keyring.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ from collections.abc import Callable
++import os
+ import os.path as op
+ from pathlib import Path
+ from typing import TypeVar
+@@ -135,3 +136,27 @@
+ 
+ def keyringrc_file() -> Path:
+     return Path(config_root(), "keyringrc.cfg")
++
++
++def export_api_key(service_name: str, username: str, dest: str | Path) -> Path:
++    """
++    Write the stored API key for ``username`` to ``dest`` so that it can be
++    copied to another machine and loaded there with `import_api_key()`.
++    """
++    _, key = keyring_lookup(service_name, username)
++    if key is None:
++        raise ValueError(f"No API key stored for {username} at {service_name}")
++    dest = Path(dest)
++    dest.write_text(key + "
++")
++    os.chmod(dest, 0o644)
++    lgr.info("Exported API key for %s to %s", username, dest)
++    return dest
++
++
++def import_api_key(service_name: str, username: str, src: str | Path) -> None:
++    """Store an API key previously written by `export_api_key()`."""
++    key = Path(src).read_text()
++    if not key:
++        raise ValueError(f"{src} is empty")
++    keyring_save(service_name, username, key)

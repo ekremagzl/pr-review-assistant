@@ -1,0 +1,24 @@
+diff --git a/sequentia/models/knn/base.py b/sequentia/models/knn/base.py
+index d17a186..f5caac6 100644
+--- a/sequentia/models/knn/base.py
++++ b/sequentia/models/knn/base.py
+@@ -197,6 +197,19 @@
+         """Calculate the absolute DTW window size."""
+         return int(self.window * min(len(A), len(B)))
+ 
++    def _dtwi(self: KNNMixin, A: FloatArray, B: FloatArray) -> float:
++        """Compute the multivariate DTW distance as the sum of the pairwise
++        per-feature DTW distances, allowing each feature to be warped
++        independently.
++        """
++        window = self._window(A, B)
++
++        def dtw(a: FloatArray, b: FloatArray) -> float:
++            """Windowed DTW wrapper function."""
++            return self._dtw(a, b, window=window)
++
++        return np.sum([dtw(A[:, i], B[:, i]) for i in range(A.shape[1])])
++
+     def _dtwd(self: KNNMixin, A: FloatArray, B: FloatArray) -> float:
+         """Compute the multivariate DTW distance so that the warping of the
+         features depends on each other, by modifying the local distance

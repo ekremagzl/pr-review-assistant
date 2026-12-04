@@ -35,6 +35,9 @@
 ### Bölüm 3: gerçek hatalar
 - SWE-rebench pilot örneğindeki 25 kayıttan (gerçek issue ve düzeltme) etiketi net olanlar alınır. PR, `v5-veri-plani.md` §4'teki gibi kurulur:
   düzeltmenin değiştirdiği fonksiyon head'de hatalı haliyle eklenir. Etiket: düzeltmenin değiştirdiği satırlar. Belirsizse kayıt atılır.
+- **Değişiklik (4 Aralık, yapılırken):** Pilotun 16 rebench kaydından yalnızca 4'ü koddan görülebilir hataydı. Kalanlar özellik isteği ya da
+  alan bilgisi isteyen davranış değişikliğiydi. Bu yüzden yerel SWE-rebench dosyasından tohumla yeni adaylar seçildi ve elle okundu
+  (`eval/real_cases/README.md`).
 - Seçimde kullanılmaz. Seçimden etkilenmeyen sayı budur.
 - Bu kayıtlar ve Bölüm 1'deki depolar v5 eğitim verisinden kalıcı olarak çıkarılır.
 
@@ -55,7 +58,7 @@ Setin tamamını aynı kişi (Claude) yazıyor. Kullanıcı, model çalıştır�
 | Gün | İş |
 |---|---|
 | 4-5 Aralık | Bölüm 2 (6 vaka, kod çalıştırılarak doğrulama). **Bitti, 4 Aralık:** 42/42 hata doğrulandı (`eval/rag_cases/03-08`) |
-| 6-7 Aralık | Bölüm 1 (20 PR) ve Bölüm 3 (15-20 kayıt), kullanıcının etiket kontrolü |
+| 6-7 Aralık | Bölüm 1 (20 PR) ve Bölüm 3 (15-20 kayıt), kullanıcının etiket kontrolü. **Bölüm 1 bitti, 4 Aralık:** 20 PR, 42 hata, 4 hatasız (`eval/cases_v2`); hedef ~50'ydi. **Bölüm 3 bitti, 4 Aralık:** 15 PR, 17 gerçek hata (`eval/real_cases`). Kalan: kullanıcının etiket kontrolü |
 | 8 Aralık | Kaggle defteri, kullanıcı çalıştırır |
 | 9 Aralık | Elle doğrulama ve model kararı (planda 6 Aralık'tı, 3 gün kayıyor; panel 3 gün önde olduğu için toplam takvim değişmiyor) |
 

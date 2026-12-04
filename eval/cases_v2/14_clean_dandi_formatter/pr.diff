@@ -1,0 +1,39 @@
+diff --git a/dandi/cli/formatter.py b/dandi/cli/formatter.py
+index 09b1a34..98a6271 100644
+--- a/dandi/cli/formatter.py
++++ b/dandi/cli/formatter.py
+@@ -1,3 +1,4 @@
++import csv
+ import datetime
+ import json
+ import sys
+@@ -75,6 +76,29 @@
+         )
+ 
+ 
++class CSVFormatter(Formatter):
++    """Write records as CSV rows with a fixed set of columns."""
++
++    def __init__(self, fields, out=None):
++        self.out = out or sys.stdout
++        self.fields = list(fields)
++        self.writer = None
++
++    def __enter__(self):
++        self.writer = csv.DictWriter(
++            self.out, fieldnames=self.fields, extrasaction="ignore"
++        )
++        self.writer.writeheader()
++
++    def __call__(self, rec):
++        self.writer.writerow(
++            {
++                k: str(v) if isinstance(v, datetime.datetime) else v
++                for k, v in rec.items()
++            }
++        )
++
++
+ class YAMLFormatter(Formatter):
+     def __init__(self, out=None):
+         self.out = out or sys.stdout

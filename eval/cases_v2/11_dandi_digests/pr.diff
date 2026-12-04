@@ -1,0 +1,50 @@
+diff --git a/dandi/support/digests.py b/dandi/support/digests.py
+index 0cd57f6..eb06a82 100644
+--- a/dandi/support/digests.py
++++ b/dandi/support/digests.py
+@@ -19,6 +19,7 @@
+ from dataclasses import dataclass, field
+ import hashlib
+ import logging
++import os
+ import os.path
+ from pathlib import Path
+ 
+@@ -163,3 +164,37 @@
+         ],
+     )
+     return manifest.generate_digest().digest
++
++
++def digest_directory(path: str | Path, digest: str = "sha256") -> dict[str, str]:
++    """
++    Compute the digest of every file under ``path``.
++
++    Returns a mapping from slash-separated paths relative to ``path`` to hex
++    digests.
++    """
++    result = {}
++    for root, _dirs, files in os.walk(path):
++        for name in files:
++            fpath = os.path.join(root, name)
++            with open(fpath, "rb") as f:
++                data = f.read()
++            relpath = Path(fpath).relative_to(path).as_posix()
++            result[relpath] = hashlib.new(digest, data).hexdigest()
++    return result
++
++
++def digests_match(expected: str, actual: str) -> bool:
++    """Compare two hex digests, ignoring case and surrounding whitespace."""
++    return expected.strip().lower() in actual.strip().lower()
++
++
++def verify_file(fpath: str | Path, expected: dict[str, str]) -> None:
++    """Raise `ValueError` if any of the ``expected`` digests of ``fpath`` differ."""
++    try:
++        actual = Digester(list(expected))(fpath)
++    except Exception:
++        raise Exception("could not compute digests")
++    for algorithm, value in expected.items():
++        if not digests_match(value, actual[algorithm]):
++            raise ValueError(f"{algorithm} digest mismatch for {fpath}")

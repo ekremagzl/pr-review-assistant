@@ -1,0 +1,51 @@
+diff --git a/src/batou/lib/download.py b/src/batou/lib/download.py
+index fc24da4..2460545 100644
+--- a/src/batou/lib/download.py
++++ b/src/batou/lib/download.py
+@@ -1,4 +1,5 @@
+ import os.path
++import time
+ import urllib.parse
+ 
+ import requests
+@@ -20,6 +21,9 @@
+     target = None  # Filename where the download will be stored.
+     checksum = None
+     requests_kwargs = None
++    # Alternative URIs that are tried, in order, when `uri` fails.
++    mirrors = ()
++    retry_delay = 10
+ 
+     def configure(self):
+         if not self.target:
+@@ -60,14 +64,22 @@
+         )
+ 
+     def _update_requests(self):
+-        r = requests.get(
+-            self.uri, **(self.requests_kwargs if self.requests_kwargs else {})
+-        )
+-        r.raise_for_status()
+-
+-        with open(self.target, "wb") as fd:
+-            for chunk in r.iter_content(4 * 1024**2):
+-                fd.write(chunk)
++        kwargs = self.requests_kwargs if self.requests_kwargs else {}
++        while True:
++            for uri in [self.uri] + self.mirrors:
++                try:
++                    r = requests.get(uri, **kwargs)
++                    r.raise_for_status()
++                except requests.RequestException as e:
++                    batou.output.annotate(
++                        "Download from {} failed: {}".format(uri, e)
++                    )
++                    continue
++                with open(self.target, "wb") as fd:
++                    for chunk in r.iter_content(4 * 1024**2):
++                        fd.write(chunk)
++                return
++            time.sleep(self.retry_delay)
+ 
+     def _update_urllib(self):
+         path, headers = urlretrieve(self.uri, self.target)

@@ -1,0 +1,142 @@
+{
+ "01_dataset_util": {
+  "repo": "pudo/dataset",
+  "commit": "5c2dc8d3",
+  "license": "MIT",
+  "path": "dataset/util.py",
+  "description": "Toplu işlem yardımcıları: satırları parçalara bölme, parçaları birleştirme, zaman damgalı yedek tablo adı"
+ },
+ "02_dataset_chunked": {
+  "repo": "pudo/dataset",
+  "commit": "5c2dc8d3",
+  "license": "MIT",
+  "path": "dataset/chunked.py",
+  "description": "ChunkedInsert/ChunkedUpdate yanına toplu silme (ChunkedDelete) eklenir"
+ },
+ "03_dataset_database": {
+  "repo": "pudo/dataset",
+  "commit": "5c2dc8d3",
+  "license": "MIT",
+  "path": "dataset/database.py",
+  "description": "Database'e tablo satır sayıları ve tabloları JSON satırları olarak dışa aktarma eklenir"
+ },
+ "04_clean_dataset_connect": {
+  "repo": "pudo/dataset",
+  "commit": "5c2dc8d3",
+  "license": "MIT",
+  "path": "dataset/__init__.py",
+  "description": "Hatasız: connect() şemayı DATABASE_SCHEMA ortam değişkeninden de alır"
+ },
+ "05_dataset_urls": {
+  "repo": "pudo/dataset",
+  "commit": "5c2dc8d3",
+  "license": "MIT",
+  "path": "dataset/util.py",
+  "description": "Bağlantı adreslerinde gizli sorgu parametrelerini maskeleme, sqlite dosya yolu, sunucu sürümü kontrolü"
+ },
+ "06_oauthlib_oauth2_utils": {
+  "repo": "oauthlib/oauthlib",
+  "commit": "1fd52536",
+  "license": "BSD-3-Clause",
+  "path": "oauthlib/oauth2/rfc6749/utils.py",
+  "description": "OAuth2 yardımcıları: izinli yönlendirme adresi kontrolü, mutlak bitiş zamanı, geliştirmede localhost için güvenli taşıma istisnası"
+ },
+ "07_oauthlib_oauth1_utils": {
+  "repo": "oauthlib/oauthlib",
+  "commit": "1fd52536",
+  "license": "BSD-3-Clause",
+  "path": "oauthlib/oauth1/rfc5849/utils.py",
+  "description": "OAuth1 yardımcıları: zaman damgası tazelik kontrolü ve imza için parametre sıralama"
+ },
+ "08_oauthlib_tokens": {
+  "repo": "oauthlib/oauthlib",
+  "commit": "1fd52536",
+  "license": "BSD-3-Clause",
+  "path": "oauthlib/oauth2/rfc6749/tokens.py",
+  "description": "Bearer belirteçleri: günlük için parmak izi, çerezden belirteç okuma, iptal edilmiş belirteçlerin hatırlanması"
+ },
+ "09_clean_oauthlib_revocation": {
+  "repo": "oauthlib/oauthlib",
+  "commit": "1fd52536",
+  "license": "BSD-3-Clause",
+  "path": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+  "description": "Hatasız: başarılı iptal cevabına da önbellek başlıkları eklenir, günlük mesajı düzeltilir"
+ },
+ "10_oauthlib_common": {
+  "repo": "oauthlib/oauthlib",
+  "commit": "1fd52536",
+  "license": "BSD-3-Clause",
+  "path": "oauthlib/common.py",
+  "description": "Ortak yardımcılar: Basic kimlik doğrulama başlığını çözme, PKCE doğrulayıcısı, tekrar eden parametreler"
+ },
+ "11_dandi_digests": {
+  "repo": "dandi/dandi-cli",
+  "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+  "license": "Apache-2.0",
+  "path": "dandi/support/digests.py",
+  "description": "Özet (digest) yardımcıları: klasördeki dosyaların özetleri ve özet karşılaştırma"
+ },
+ "12_dandi_keyring": {
+  "repo": "dandi/dandi-cli",
+  "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+  "license": "Apache-2.0",
+  "path": "dandi/keyring.py",
+  "description": "Anahtarlık: şifreli dosya anahtarlığına geçiş ve API anahtarını dosyaya yedekleme"
+ },
+ "13_dandi_iterators": {
+  "repo": "dandi/dandi-cli",
+  "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+  "license": "Apache-2.0",
+  "path": "dandi/support/iterators.py",
+  "description": "Yineleyici yardımcıları: gruplama, ilk n öğe, yeniden denemeli yineleme"
+ },
+ "14_clean_dandi_formatter": {
+  "repo": "dandi/dandi-cli",
+  "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+  "license": "Apache-2.0",
+  "path": "dandi/cli/formatter.py",
+  "description": "Hatasız: biçimlendiricilere satır sayısı özeti eklenir"
+ },
+ "15_dandi_delete": {
+  "repo": "dandi/dandi-cli",
+  "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+  "license": "Apache-2.0",
+  "path": "dandi/delete.py",
+  "description": "Silme: silinecek yolları dosyadan okuma ve kuru çalıştırma (dry run) raporu"
+ },
+ "16_batou_archive": {
+  "repo": "flyingcircusio/batou",
+  "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+  "license": "BSD-2-Clause",
+  "path": "src/batou/lib/archive.py",
+  "description": "Arşiv: zip/tar açarken yalnızca değişen dosyaları güncelleme ve arşiv boyutu sınırı"
+ },
+ "17_batou_download": {
+  "repo": "flyingcircusio/batou",
+  "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+  "license": "BSD-2-Clause",
+  "path": "src/batou/lib/download.py",
+  "description": "İndirme: ayna (mirror) listesi, yeniden deneme ve özet kontrolü"
+ },
+ "18_batou_template": {
+  "repo": "flyingcircusio/batou",
+  "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+  "license": "BSD-2-Clause",
+  "path": "src/batou/template.py",
+  "description": "Şablonlar: şablon önbelleği ve ortam değişkenlerinden şablon değişkeni"
+ },
+ "19_clean_batou_cron": {
+  "repo": "flyingcircusio/batou",
+  "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+  "license": "BSD-2-Clause",
+  "path": "src/batou/lib/cron.py",
+  "description": "Hatasız: cron görevlerine isteğe bağlı açıklama satırı eklenir"
+ },
+ "20_batou_utils": {
+  "repo": "flyingcircusio/batou",
+  "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+  "license": "BSD-2-Clause",
+  "path": "src/batou/utils.py",
+  "description": "Yardımcılar: sürüm karşılaştırma, ortam dosyası okuma, komut zaman aşımı"
+ }
+}

@@ -1,0 +1,54 @@
+diff --git a/dandi/support/iterators.py b/dandi/support/iterators.py
+index e557597..907ccea 100644
+--- a/dandi/support/iterators.py
++++ b/dandi/support/iterators.py
+@@ -1,7 +1,9 @@
+ """Various helpful iterators"""
+ 
++from itertools import islice
+ from queue import Empty, Queue
+-from threading import Thread
++from threading import Event, Thread
++from time import sleep
+ 
+ 
+ class IteratorWithAggregation:
+@@ -118,3 +120,38 @@
+         t.join()
+         if self._exc is not None:
+             raise self._exc  # lgtm [py/illegal-raise]
++
++
++def batched(iterable, n):
++    """Yield tuples of ``n`` items from ``iterable``; the last one may be shorter."""
++    if n < 1:
++        raise ValueError("n must be at least one")
++    it = iter(iterable)
++    while True:
++        batch = tuple(islice(it, n))
++        if not batch:
++            return
++        yield batch
++
++
++def drain(queue: Queue, stop: Event):
++    """Yield items from ``queue`` until ``stop`` is set and the queue is empty."""
++    while not (stop.is_set() and queue.empty()):
++        try:
++            yield queue.get_nowait()
++        except Empty:
++            continue
++
++
++def retrying(func, attempts=3, delay=1.0):
++    """
++    Call ``func`` until it succeeds, waiting ``delay`` seconds between
++    attempts.  The last exception is re-raised if all attempts fail.
++    """
++    for attempt in range(attempts):
++        try:
++            return func()
++        except Exception:
++            if attempt == attempts:
++                raise
++            sleep(delay)

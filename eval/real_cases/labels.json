@@ -1,0 +1,54 @@
+{
+ "PennyLaneAI__pennylane-3182": {"name": "pennylane_queuing", "labels": {
+  "pennylane/queuing.py:148": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Bağlam yöneticisi yield'i try/finally içine almıyor; with bloğunda istisna olursa önceki durum (_active_contexts) geri yüklenmiyor."}}},
+ "asottile__pyupgrade-332": {"name": "pyupgrade_reraise", "labels": {
+  "pyupgrade.py:1561": {"categories": ["bug_risk"], "ctx": false,
+   "note": "İşlem önceliği: 'a and b and not c or d' parantezsiz; d doğruysa isinstance/_is_six kontrolleri atlanıyor."}}},
+ "beetbox__beets-3982": {"name": "beets_ifdef", "labels": {
+  "beets/library.py:1756": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Belgede 'alan varsa' deniyor ama biçimlendirilmiş değerin doğruluğuna bakılıyor; alan var ama değeri boş/yanlış-değerli ise falseval dönüyor."}}},
+ "canonical__operator-1000": {"name": "operator_secret", "labels": {
+  "ops/model.py:1193": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Önbellekteki iç sözlük kopyalanmadan döndürülüyor; çağıran değiştirirse önbellek de değişiyor."}}},
+ "eonu__sequentia-251": {"name": "sequentia_dtwi", "labels": {
+  "sequentia/models/knn/base.py:209": {"categories": ["bug_risk"], "ctx": true,
+   "note": "Bağımsız (özellik başına) DTW tek boyutlu _dtw1d yerine çok boyutlu _dtw'yi çağırıyor."}}},
+ "gawel__pyquery-221": {"name": "pyquery_html", "labels": {
+  "pyquery/pyquery.py:1088": {"categories": ["bug_risk", "security"], "ctx": false,
+   "note": "html() çıktısında öğenin ilk metni (tag.text) kaçışsız ekleniyor; çocuklar serileştirilirken kaçışlanıyor, metin kaçışlanmıyor (HTML enjeksiyonu / bozuk çıktı)."}}},
+ "google__mobly-328": {"name": "mobly_logcat", "labels": {
+  "mobly/controllers/android_device.py:839": {"categories": ["bug_risk", "security"], "ctx": false,
+   "note": "Kabuk komutunda dosya yolu tırnaksız; boşluk içeren yol (cihaz modeli adı) bölünüyor."}}},
+ "googleapis__google-resumable-media-python-450": {"name": "resumable_media_range", "labels": {
+  "google/resumable_media/requests/download.py:224": {"categories": ["bug_risk"], "ctx": true,
+   "note": "Kesilen indirme yeniden başlarken aralık başlangıcı self.start'ı hesaba katmıyor; start verilmişse yanlış bayttan devam ediyor."},
+  "google/resumable_media/requests/download.py:429": {"categories": ["bug_risk"], "ctx": true,
+   "note": "RawDownload'da aynı hata: aralık başlangıcına self.start eklenmiyor."}}},
+ "john-kurkowski__tldextract-258": {"name": "tldextract_cache", "labels": {
+  "tldextract/cache.py:169": {"maybe": "Düzeltme tip ipucunu List'ten Iterable'a çeviriyor; davranış hatası değil, ne doğru ne yanlış alarm sayılır."},
+  "tldextract/cache.py:206": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Fonksiyon namespace parametresi alıyor ama sonucu sabit 'urls' ad alanına yazıyor; okuma ve yazma farklı ad alanında."}}},
+ "mrf345__flask_minify-12": {"name": "flask_minify_endpoint", "labels": {
+  "flask_minify/main.py:75": {"categories": ["bug_risk"], "ctx": false,
+   "note": "getattr'ın varsayılanı yalnız öznitelik yoksa geçerli; request.endpoint None olduğunda None dönüyor, metin bekleyen yer (regex eşleme) kırılıyor."}}},
+ "pre-commit__pre-commit-hooks-944": {"name": "precommit_sorter", "labels": {
+  "pre_commit_hooks/file_contents_sorter.py:40": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Boş dosyada after boş liste; yine de '\\n' ekleniyor, boş dosya değişmiş sayılıp tek satır sonuyla yazılıyor."}}},
+ "tophat__syrupy-607": {"name": "syrupy_location", "labels": {
+  "src/syrupy/location.py:117": {"categories": ["bug_risk"], "ctx": false,
+   "note": "Dosya adı alt dize olarak aranıyor ('in'); test_a, test_abc yolunda da eşleşiyor. Tam ad karşılaştırılmalı."}}},
+ "icetemple__genrss-11": {"name": "genrss_image", "labels": {
+  "genrss/__init__.py:103": {"categories": ["bug_risk"], "ctx": false,
+   "note": "isinstance yanlış değişkene uygulanıyor (image yerine channel_image olmalı)."}}},
+ "googleapis__python-datastore-115": {"name": "datastore_id_or_name", "labels": {
+  "google/cloud/datastore/key.py:444": {"categories": ["bug_risk"], "ctx": false,
+   "note": "'self.id or self.name': id 0 olduğunda yanlış-değerli sayılıp name dönüyor; None kontrolü yapılmalı."}}},
+ "slackapi__python-slack-events-api-76": {"name": "slack_events_headers", "labels": {
+  "slackeventsapi/server.py:92": {"categories": ["bug_risk", "security"], "ctx": false,
+   "note": "Zaman damgası başlığı yoksa int(None) TypeError veriyor (500); eksik başlık reddedilmeli."},
+  "slackeventsapi/server.py:100": {"categories": ["bug_risk", "security"], "ctx": false,
+   "note": "İmza başlığı yoksa None doğrulamaya gidiyor ve hata veriyor; eksik imza baştan reddedilmeli."}}},
+ "typesafehub__conductr-cli-538": {"name": "conductr_docker_run",
+  "skip": "Etiket belirsiz: docker_run çıkış kodunu döndürüyor, hemen altındaki docker_rm de aynı kalıpta. Hata ancak çağıranlara bakınca anlaşılıyor; düzeltme assert ekliyor. Kural gereği atıldı."}
+}

@@ -1,0 +1,445 @@
+### 1. mozilla__bleach-720  (mozilla/bleach, Apache License 2.0)
+    bug: linkify with entities inside anchor strings are incorrectly escaped **Describe the bug** linkify on a string with entities inside anchor element text resul
+    - token_buffer.append(token)
+    + token_buffer.extend(list(self.extract_entities(token)))
+### 2. line__line-bot-sdk-python-274  (line/line-bot-sdk-python, Apache License 2.0)
+    Can't send FlexMessage with Hero block ## System Informations * Python version: 3.7.7 * SDK version: 1.16.0 * OS: macOS Mojave 10.14.3 ## Expected Behavior The 
+    - self.hero = self.get_or_new_from_json_dict(hero, ImageComponent)
+    + self.hero = self.get_or_new_from_json_dict_with_types(
+    + hero, {
+    + 'image': ImageComponent,
+    + 'box': BoxComponent
+    + }
+    + )
+### 3. kellyjonbrazil__jc-593  (kellyjonbrazil/jc, MIT License)
+    Incorrect handling of "k" "K" and similar suffixes for df, should be binary Running `df -Bk` or `df -BK` is equivalent to `df -BKiB` but jc handles this as equi
+    - entry[key] = jc.utils.convert_size_to_int(entry[key])
+    + entry[key] = jc.utils.convert_size_to_int(entry[key], True)
+### 4. pvlib__pvanalytics-128  (pvlib/pvanalytics, MIT License)
+    Tests for clearsky.reno fail with pvlib 0.8.1 PVLib 0.8.1 changed the labeling of clear-sky periods (https://github.com/pvlib/pvlib-python/pull/1074) which is r
+    - delta_minutes = delta[1] / np.timedelta64(1, '60s')
+    + delta_minutes = delta[1].total_seconds() / 60
+### 5. astropy__astroquery-2444  (astropy/astroquery, BSD 3-Clause "New" or "Revised" License)
+    SvoFps.get_filter_index unit conversion issue? ``` wmin = 5000 * units.angstrom wmax = 7000 * units.angstrom index_a = svo.get_filter_index(wavelength_eff_min =
+    - wavelength_eff_min : `~astropy.units.Quantity` having units of angstrom, optional
+    - wavelength_eff_max : `~astropy.units.Quantity` having units of angstrom, optional
+    - query = {'WavelengthEff_min': wavelength_eff_min.value,
+    - 'WavelengthEff_max': wavelength_eff_max.value}
+    + wavelength_eff_min : `~astropy.units.Quantity` with units of length, optional
+    + wavelength_eff_max : `~astropy.units.Quantity` with units of length, optional
+    + query = {'WavelengthEff_min': wavelength_eff_min.to_value(u.angstrom),
+    + 'WavelengthEff_max': wavelength_eff_max.to_value(u.angstrom)}
+### 6. pydicom__pydicom-811  (pydicom/pydicom, MIT License)
+    0 byte file causes traceback on dcmreader <!-- Instructions For Filing a Bug: https://github.com/pydicom/pydicom/blob/master/CONTRIBUTING.md#filing-bugs --> ###
+    - fileobj.seek(-1, 1)
+    + if peek != b'':
+    + fileobj.seek(-1, 1)
+### 7. omni-us__jsonargparse-77  (omni-us/jsonargparse, MIT License)
+    'builtins.type' type hint is not parsed properly ### Setup to reproduce the issue: Within module _**my_module**_: _**a.py**_: ``` class A: def __init__(self, a:
+    - elif not serialize and not isinstance(val, Type):
+    - if (typehint in {Type, type} and not isinstance(val, (Type, type))) or \
+    - (typehint != Type and typehint_origin in {Type, type} and not _issubclass(val, subtypehints[0])):
+    + elif not serialize and not isinstance(val, type):
+    + if (typehint in {Type, type} and not isinstance(val, type)) or \
+    + (typehint not in {Type, type} and not _issubclass(val, subtypehints[0])):
+### 8. ucfopen__canvasapi-381  (ucfopen/canvasapi, MIT License)
+    try to loop through a PaginatedList of type Course but triggered AttributeError: 'NoneType' object has no attribute 'group' # Describe the bug It seems when I t
+    - from canvasapi.comm_message import CommMessage
+    - # Ensure that the user-supplied access token contains no leading or
+    - # trailing spaces that may cause issues when communicating with
+    - # the API.
+    + from canvasapi.comm_message import CommMessage
+    + # Ensure that the user-supplied access token and base_url contain no leading or
+    + # trailing spaces that might cause issues when communicating with the API.
+    + base_url = base_url.strip()
+### 9. beeware__briefcase-2075  (beeware/briefcase, BSD 3-Clause "New" or "Revised" License)
+    Poor default value for DBus access in Flatpak container ### Describe the bug Originally reported by @sarayourfriend via security@beeware.org; we've determined t
+    - # DBus access
+    - "socket=session-bus": True,
+### 10. asottile__pyupgrade-332  (asottile/pyupgrade, MIT License)
+    exception stack trace is replaced by a bare `raise` With python 3.7.4, the formatted exception stack trace will be replaced by a bare `raise`, and then make a s
+    - not _starargs(node) or self._is_star_sys_exc_info(node)
+    + (not _starargs(node) or self._is_star_sys_exc_info(node))
+### 11. Sceptre__sceptre-1513  (sceptre/sceptre, Apache License 2.0)
+    Cloudformation Hook Status message in sceptre output is confusing The cloudformation hook status reason and hook mode displayed as a part of sceptre cloudformat
+    - event["HookFailureMode"],
+### 12. encode__httpx-2523  (encode/httpx, BSD 3-Clause "New" or "Revised" License)
+    Support passing bytes keys/values in `params=...` ``` python >>> httpx.get('https://example.org', params={b'testparam': b'testvalue'}).url URL('https://example.
+    - return str(value)
+    + elif isinstance(value, (str, float, int)):
+    + return str(value)
+    + raise TypeError(
+    + f"Expected str, int, float, bool, or None. Got {type(value).__name__!r}."
+    + )
+### 13. streamlink__streamlink-2229  (streamlink/streamlink, BSD 2-Clause "Simplified" License)
+    powerapp.py No plugin can handle URL ## Error Report - [X] This is a bug report and I have read the Posting Guidelines. ### Description powerapp.com.tr should b
+    - url_re = re.compile(r"https?://(?:www.)?powerapp.com.tr/tv/(\w+)")
+    + url_re = re.compile(r"https?://(?:www.)?powerapp.com.tr/tvs?/(\w+)")
+### 14. python-lsp__python-lsp-server-454  (python-lsp/python-lsp-server, MIT License)
+    notebookDocumentSync notebookSelector type error https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#notebookDocumentSyn
+    - "notebookSelector": {"cells": [{"language": "python"}]}
+    + "notebookSelector": [{"cells": [{"language": "python"}]}]
+### 15. tox-dev__tox-2207  (tox-dev/tox, MIT License)
+    Parallel mode with -e ALL fails Using ``-p`` together with ``-e ALL`` runs **all environments in all subprocesses**. Using ``-e <list,of,all,envs>`` on the othe
+    - if (from_option and "ALL" in from_option) or (
+    - not from_option and from_environ and "ALL" in from_environ.split(",")
+    - ):
+    + if (
+    + (from_option and "ALL" in from_option)
+    + or (not from_option and from_environ and "ALL" in from_environ.split(","))
+    + ) and PARALLEL_ENV_VAR_KEY_PRIVATE not in os.environ:
+### 16. akaihola__darker-499  (akaihola/darker, BSD License)
+    mypy fails with "baseline-revision is not a valid Python package name" in the baseline worktree if the git repo toplevel contains __init__.py **Describe the bug
+    - tmp_path = Path(tmpdir) / "baseline-revision"
+    + tmp_path = Path(tmpdir) / "baseline-revision" / root.name
+### 17. Textualize__textual-4103  (textualize/textual, MIT License)
+    `Option` indexing appears to break after an `OptionList.clear_options` and `OptionList.add_option(s)` This looks to be a bug introduced in v0.48 of Textual. Con
+    - # Pull out the content that is genuine options. Add them to the
+    - # list of options and map option IDs to their new indices.
+    - self._options.extend(new_options)
+    + # Pull out the content that is genuine options, create any new
+    + # ID mappings required, then add the new options to the option
+    + # list.
+    + self._options.extend(new_options)
+### 18. rorodata__firefly-31  (rorodata/firefly, Apache License 2.0)
+    Incorrect HTTP Error Codes When a request is made to a firefly server with data in invalid format like: ``` curl -i -d '{"a": [5 8]}' https://0.0.0.0:8080/predi
+    - kwargs = self.get_inputs(request)
+    + try:
+    + kwargs = self.get_inputs(request)
+    + except ValueError as err:
+    + return self.make_response({"error": str(err)}, status=400)
+    + 
+### 19. joke2k__faker-1569  (joke2k/faker, MIT License)
+    too long iban generated for pl-PL locale * Faker version: 9.8.2 * OS: MacOs 12.0.1 IBANs generated for pl_PL locales are 30 characters long. This is too many. V
+    - bban_format = "#" * 26
+    + bban_format = "#" * 24
+### 20. modernatx__seqlike-76  (modernatx/seqlike, Apache License 2.0)
+    fix codons_table bug Adding entries to a codon table generated by `python_codon_tables.get_codons_table()` has the insidious effect of adding these entries to c
+    - human_codon_table = get_codons_table("h_sapiens_9606")
+    - yeast_codon_table = get_codons_table("s_cerevisiae_4932")
+    - ecoli_codon_table = get_codons_table("e_coli_316407")
+    + human_codon_table = get_codons_table("h_sapiens_9606").copy()
+    + yeast_codon_table = get_codons_table("s_cerevisiae_4932").copy()
+    + ecoli_codon_table = get_codons_table("e_coli_316407").copy()
+### 21. vitalik__django-ninja-434  (vitalik/django-ninja, MIT License)
+    [BUG] Declaring path param as any kind of instance crashes (at `signature.details.is_collection_type`) Declaring a path with parameters from e.g. `typing.NewTyp
+    - return issubclass(annotation, types)
+    + return (
+    + isinstance(annotation, types)
+    + if not isinstance(annotation, type)
+    + else issubclass(annotation, types)
+    + )
+### 22. googleapis__google-resumable-media-python-450  (googleapis/google-resumable-media-python, Apache License 2.0)
+    Incorrect start offset when range reads are interrupted #### Environment details GCP A100 machines (unclear about exact software, as this bug was countered inte
+    - self._bytes_downloaded, self.end, self._headers
+    - self._bytes_downloaded, self.end, self._headers
+    + (self.start or 0) + self._bytes_downloaded, self.end, self._headers
+    + (self.start or 0) + self._bytes_downloaded, self.end, self._headers
+### 23. mie-lab__trackintel-516  (mie-lab/trackintel, MIT License)
+    Positionfix aggregation by tripleg id fails if user_id is a string The following minimal working example triggers an exception in `generate_triplegs` because `u
+    - {"user_id": ["mean"], "tracked_at": [min, max], pfs.geometry.name: list}
+    + {"user_id": ["first"], "tracked_at": [min, max], pfs.geometry.name: list}
+### 24. mne-tools__mne-python-12514  (mne-tools/mne-python, BSD 3-Clause "New" or "Revised" License)
+    BUG: EpochsTFR bug popping up in MNE-BIDS-Pipeline @drammock see https://app.circleci.com/pipelines/github/mne-tools/mne-bids-pipeline/4395/workflows/4c871947-2
+    - inst_type_str = hdf5_dict["inst_type_str"]
+    - Klass = dict(Epochs=EpochsTFR, Raw=RawTFR, Evoked=AverageTFR)[inst_type_str]
+    + if hdf5_dict["data"].ndim == 4:
+    + Klass = EpochsTFR
+    + elif "nave" in hdf5_dict:
+    + Klass = AverageTFR
+    + else:
+    + Klass = RawTFR
+### 25. sunpy__sunpy-6423  (sunpy/sunpy, BSD 2-Clause "Simplified" License)
+    GOES-XRS units for the quality flag are not units ### Describe the bug the quality flag which is now included in the GOES-XRS timeseries doesn't have associated
+    - ("xrsa_quality", int),
+    - ("xrsb_quality", int),
+    + ("xrsa_quality", u.dimensionless_unscaled),
+    + ("xrsb_quality", u.dimensionless_unscaled),
+### 26. beetbox__beets-3982  (beetbox/beets, MIT License)
+    %ifdef does not work on flexattr fields with int or float ### Problem If I try `beet ls -a -f '$albumartist - (%if{$original_year,$original_year,$year}) - $albu
+    - if self.item.formatted().get(field):
+    + if field in self.item:
+### 27. PennyLaneAI__pennylane-3182  (pennylaneai/pennylane, Apache License 2.0)
+    [BUG] Inline transforms vs. Decorator transforms ### Expected behavior This script: ``` def circuit(circuit_param): qml.RY(circuit_param, wires=0) qml.Hadamard(
+    - yield
+    + try:
+    + yield
+    + except Exception as e:
+    + cls._active_contexts = previously_active_contexts
+    + raise e
+### 28. mapbox__mapbox-sdk-py-128  (mapbox/mapbox-sdk-py, MIT License)
+    Encoded polylines in wrong coordinate order Currently, we take the geojson point array and encode the point directly in [lon, lat] order. Polylines should be [l
+    - def encode_polyline(features, zoom_level=18):
+    - return codec.encode(points)
+    + def encode_polyline(features):
+    + latlon_points = [(x[1], x[0]) for x in points]
+    + return codec.encode(latlon_points)
+### 29. iamjackg__md2cf-97  (iamjackg/md2cf, MIT License)
+    Link parsing fails for document references Hi, I just noticed that it's not possible to use `md2cf` anymore with document references like table of contents, sin
+    - if self.enable_relative_links and (
+    - not parsed_link.scheme and not parsed_link.netloc
+    + if (
+    + self.enable_relative_links
+    + and (not parsed_link.scheme and not parsed_link.netloc)
+    + and parsed_link.path
+### 30. hgrecco__pint-1111  (hgrecco/pint, BSD)
+    Context redefinitions can't be overlayed When multiple contexts are active and more than one redefines the same unit, pint incorrectly picks up the first redefi
+    - for ctx in self._active_ctx.contexts:
+    + for ctx in reversed(self._active_ctx.contexts):
+### 31. Duke-GCB__lando-194  (duke-gcb/lando, MIT License)
+    Error in new DukeDSClient download ``` Traceback (most recent call last): File "/usr/local/lib/python3.5/dist-packages/lando/worker/worker.py", line 186, in run
+    - FileUrlDownloader.check_file_size(dds_file.current_version['size'], self.dest)
+    + FileUrlDownloader.check_file_size(dds_file.current_version['upload']['size'], self.dest)
+### 32. conan-io__conan-15699  (conan-io/conan, MIT License)
+    [bug] gnu triplet for os=Linux arch=x86 is suboptimal ### Environment Details (include every applicable attribute) * Operating System+version: ArchLinux current
+    - machine = {"x86": "i686" if os_ != "Linux" else "x86",
+    + machine = {"x86": "i686",
+### 33. gawel__pyquery-221  (gawel/pyquery, BSD License)
+    .html() fails to escape initial html entities The html() method returns incorrect results in some cases because it fails to escape HTML entities prior to the fi
+    - return tag.text or ''
+    - html = tag.text or ''
+    + from html import escape
+    + html = escape(tag.text or '', quote=False)
+    + return html
+### 34. mps-gmbh__hl7-parser-22  (mps-gmbh/hl7-parser, BSD 3-Clause "New" or "Revised" License)
+    Parser fails if a datetime is provided in extended composite id block The following message part contains an extended composite id block but can not be parsed `
+    - def __init__(self, composite, delimiter):
+    + def __init__(self, composite, delimiter, use_delimiter="subcomponent_separator"):
+### 35. 3YOURMIND__django-migration-linter-258  (3yourmind/django-migration-linter, Apache License 2.0)
+    Adding an index with a NOT NULL condition incorrectly triggers NOT_NULL rule Adding an index with a `WHERE` clause including `NOT NULL` gets flagged as a `NOT N
+    - re.search("(?<!DROP )NOT NULL", sql) and not sql.startswith("CREATE TABLE")
+    + re.search("(?<!DROP )NOT NULL", sql)
+    + and not (sql.startswith("CREATE TABLE") or sql.startswith("CREATE INDEX"))
+### 36. yt-project__unyt-437  (yt-project/unyt, BSD 3-Clause "New" or "Revised" License)
+    unyt fails to convert dimensionless array to astropy using .to_astropy() * unyt version: 2.9.3 * Python version: 3.8.10 * Operating System: Ubuntu (WSL) ### Des
+    - return self.value * _astropy.units.Unit(str(self.units), **kwargs)
+    + if self.units.is_dimensionless:
+    + s_units = ""
+    + else:
+    + s_units = str(self.units)
+    + return self.value * _astropy.units.Unit(s_units, **kwargs)
+### 37. lincc-frameworks__nested-pandas-236  (lincc-frameworks/nested-pandas, MIT License)
+    Cannot assign a new column to an empty NestedFrame **Bug report** ``` from nested_pandas.datasets import generate_data nf = generate_data(3, 10).iloc[:0] nf['ne
+    - return pa.compute.sum(self.list_lengths).as_py()
+    + sum_result = pa.compute.sum(self.list_lengths).as_py()
+    + if sum_result is None:
+    + sum_result = 0
+    + return sum_result
+### 38. fox-it__dissect.cstruct-88  (fox-it/dissect.cstruct, Apache License 2.0)
+    Tabs in constant expression should be treated like spaces For example: ```c #define A<tab>(B + C)<tab>// comment ``` currently errors when parsing, even though 
+    - from typing import TYPE_CHECKING, Callable, Optional, Union
+    - def equal(self, token: str, expected: Union[str, str[str]]) -> bool:
+    - expected: Optional[str] = None,
+    - elif self.match(expected=" ", append=False):
+    + from typing import TYPE_CHECKING, Callable, Optional
+    + def equal(self, token: str, expected: str | set[str]) -> bool:
+    + expected: Optional[str | set[str]] = None,
+    + elif self.match(expected={" ", "\t"}, append=False):
+### 39. pre-commit__pre-commit-1299  (pre-commit/pre-commit, MIT License)
+    core.hooksPath being set makes it not possible to install I have a laptop which has some mandaotry global settings for git, and I have not been able to enable p
+    - if git.has_core_hookpaths_set():
+    + if git_dir is None and git.has_core_hookpaths_set():
+### 40. probabl-ai__skore-1056  (probabl-ai/skore, MIT License)
+    bug: `skore.show_versions()` does not show `scikit-learn`'s version When running `skore.show_versions()`, the result is: ``` System: python: 3.12.5 (main, Aug 6
+    - deps.append(requirement)
+    + import re
+    + # Extract just the package name before any version specifiers
+    + package_name = re.split(r"[<>=~!]", requirement)[0].strip()
+    + deps.append(package_name)
+### 41. tox-dev__tox-travis-137  (tox-dev/tox-travis, MIT License)
+    master branch fails with tox master ``` [7931] /home/vsts/work/1/s/upstream/tox-travis$ /home/vsts/work/1/s/upstream/tox-travis/.tox/py37/bin/py.test ==========
+    - config.envlist = envlist
+    + # Also set envlist_default to allow us to inspect outcomes
+    + # via tox -l in the tests, until a better solution arrives.
+    + config.envlist_default = config.envlist = envlist
+### 42. marshmallow-code__apispec-424  (marshmallow-code/apispec, MIT License)
+    Consider coercing response codes to strings The OpenAPI specification [allows responses of the form 2XX, 4XX, etc](https://github.com/OAI/OpenAPI-Specification/
+    - :param str obj_type: 'parameter' or 'response'
+    - operation["responses"][code] = get_ref(
+    + :param str obj_type: "parameter" or "response"
+    + responses = OrderedDict()
+    + responses[str(code)] = get_ref(
+    + operation["responses"] = responses
+### 43. john-kurkowski__tldextract-258  (john-kurkowski/tldextract, BSD 3-Clause "New" or "Revised" License)
+    "update" caches public suffix list to wrong directory Hi! First off, I love `tldextract`, thanks for building it! The way we use `tldextract` is slightly specia
+    - from typing import Callable, Dict, Hashable, List, Optional, TypeVar, Union
+    - hashed_argnames: List[str],
+    - self.set(namespace="urls", key=key_args, value=result)
+    + from typing import Callable, Dict, Hashable, Iterable, Optional, TypeVar, Union
+    + hashed_argnames: Iterable[str],
+    + self.set(namespace=namespace, key=key_args, value=result)
+### 44. MAIF__arta-32  (maif/arta, Apache License 2.0)
+    Error with simple conditions when a field is written in pascalCase/CamelCase Ex: `simple_condition: input.pascalCaseVariable=="TEST" ` Error: arta.exceptions.Co
+    - data_path_patt: str = r"(?:input\.|output\.)(?:[a-z_\.]*)"
+    + data_path_patt: str = r"(?:input\.|output\.)(?:[a-zA-Z_\.]*)"
+### 45. mrf345__flask_minify-12  (mrf345/flask_minify, MIT License)
+    Some endpoints are causing errors in Flask-Minify This is my setup: `minify(app=app, bypass=[r'users\.register', r'users\.contact'])` If I don't supply an argum
+    - return getattr(request, 'endpoint', '')
+    + return getattr(request, 'endpoint', '') or ''
+### 46. borgbackup__borg-6683  (borgbackup/borg, BSD License)
+    borg create: Everything 0 archive_progress at end of backup <!-- Thank you for reporting an issue. *IMPORTANT* - *before* creating a new issue please look aroun
+    - data = self.as_dict()
+    - 'path': remove_surrogates(item.path if item else ''),
+    + if not final:
+    + data = self.as_dict()
+    + data['path'] = remove_surrogates(item.path if item else '')
+    + else:
+    + data = {}
+    + 'finished': final,
+### 47. globality-corp__flake8-logging-format-62  (globality-corp/flake8-logging-format, Apache License 2.0)
+    False positive using argparse's ArgumentParser.error() metho Code like this using the error method of argparse's ArgumentParser class will trigger “G004 Logging
+    - if self.get_id_attr(node.func.value) == "warnings":
+    + if self.get_id_attr(node.func.value) in ["parser", "warnings"]:
+### 48. tianocore__edk2-pytool-library-365  (tianocore/edk2-pytool-library, BSD-2-Clause-Patent)
+    [Bug]: \edk2toollib\uefi\edk2\parsers\dec_parser.py fails parsing PCDs when a string contains '|' ### Contact Details _No response_ ### Describe the Bug File: \
+    - op = sp[2].split("|")
+    + import re
+    + 
+    + # Regular expression pattern to match the symbol '|' that is not inside quotes
+    + pattern = r'\|(?=(?:[^\'"]*[\'"][^\'"]*[\'"])*[^\'"]*$)'
+    + op = re.split(pattern, sp[2])
+    + 
+### 49. eonu__sequentia-251  (eonu/sequentia, MIT License)
+    Fix independent DTW ### Has this already been reported? - [X] This is a new bug! ### Expected behaviour Below should be calling `self._dtw1d`. https://github.co
+    - return self._dtw(a, b, window=window)
+    + return self._dtw1d(a, b, window=window)
+### 50. tefra__xsdata-826  (tefra/xsdata, MIT License)
+    xs:decimal improperly converted to scientific notation xsdata version tested = 23.6 Python versions tested = 3.8, 3.9, 3.10, 3.11 ---- When an XSD Element has t
+    - return str(value)
+    + return f"{value:f}"
+### 51. canonical__charmcraft-2106  (canonical/charmcraft, Apache License 2.0)
+    `charmcraft publish-lib` exits with 0 even if publishing fails ### Bug Description Currently `charmcraft publish-lib` correctly fails the library push if someth
+    - return_code = 0
+    - return_code = 1
+    + return_code = 0
+    + return_code = 1
+    + return_code = 1
+    + return_code = 1
+    + return_code = 1
+### 52. jupyterhub__oauthenticator-116  (jupyterhub/oauthenticator, BSD 3-Clause "New" or "Revised" License)
+    GitLab auth fails for non admin users Recent changes in GitLab's API have removed the "is_admin" property from most API calls: https://gitlab.com/gitlab-org/git
+    - is_admin = resp_json["is_admin"]
+    + is_admin = resp_json.get("is_admin", False)
+### 53. lark-parser__lark-1120  (lark-parser/lark, MIT License)
+    Caching does not work with recursive pattern **Describe the bug** I tried to leverage caching to speed up the loading time of my grammar, but it didn't work, so
+    - return 1, sre_constants.MAXREPEAT
+    - return 0, sre_constants.MAXREPEAT
+    + # MAXREPEAT is a none pickable subclass of int, therefore needs to be converted to enable caching
+    + return 1, int(sre_constants.MAXREPEAT)
+    + return 0, int(sre_constants.MAXREPEAT)
+### 54. fgmacedo__python-statemachine-370  (fgmacedo/python-statemachine, MIT License)
+    SignatureAdapter wrap * Python State Machine version: 2.0.0 * Python version: 3.7.16 * Operating System: MacBook ### Description I have a decorator class for st
+    - sig.__name__ = method.__name__
+    + from functools import partial
+    + sig.__name__ = (
+    + method.func.__name__ if isinstance(method, partial) else method.__name__
+    + )
+### 55. fairlearn__fairlearn-636  (fairlearn/fairlearn, MIT License)
+    MetricFrame: missing error message #### Describe the bug #### Steps/Code to Reproduce ![image](https://user-images.githubusercontent.com/10245648/98857843-7bce5
+    - f_arr = np.squeeze(np.asarray(features))
+    + f_arr = np.atleast_1d(np.squeeze(np.asarray(features)))
+### 56. lepture__mistune-143  (lepture/mistune, BSD 3-Clause "New" or "Revised" License)
+    nested html links are broken with parse_block_html this is a variant of #81 example_in = '<div><a href="https://example.com">Example.com</a></div>' mistune.mark
+    - 'escape', 'autolink', 'url', 'link', 'reflink',
+    + 'escape', 'inline_html', 'autolink', 'url', 'link', 'reflink',
+### 57. frictionlessdata__frictionless-py-1092  (frictionlessdata/frictionless-py, MIT License)
+    Pandas tutorial example code has wrong imports # Overview The [Pandas Tutorial](https://framework.frictionlessdata.io/docs/tutorials/formats/pandas-tutorial/) h
+    - cell = cell.replace(self.field.group_char, "")
+    - cell = cell.replace(self.field.decimal_char, ".")
+    + cell = cell.replace(self.field.group_char, "")
+    + if self.field.decimal_char != "." and "." in cell:
+    + return None
+    + cell = cell.replace(self.field.decimal_char, ".")
+### 58. googleapis__python-bigquery-1999  (googleapis/python-bigquery, Apache License 2.0)
+    BUG: `bq_to_arrow_field` in `_pandas_helper.py` always sets `pyarrow.field` to nullable [Current implementation](https://github.com/googleapis/python-bigquery/b
+    - nullable=True,
+    + nullable=False if bq_field.mode.upper() == "REPEATED" else True,
+### 59. google__mobly-328  (google/mobly, Apache License 2.0)
+    `AndroidDevice` adb logcat file name gets truncated If device model name includes space, the output file name of adb logcat is incorrect. For example, for model
+    - cmd = '"%s" -s %s logcat -v threadtime %s >> %s' % (adb.ADB,
+    - self.serial,
+    - extra_params,
+    - logcat_file_path)
+    + cmd = '"%s" -s %s logcat -v threadtime %s >> "%s"' % (
+    + adb.ADB, self.serial, extra_params, logcat_file_path)
+### 60. aws__chalice-1552  (aws/chalice, Apache License 2.0)
+    Builtin-auth to root url does not work The same auth handler works for any URL except `/`'. ``` $ cat app.py from chalice import Chalice, AuthResponse, Unauthor
+    - if route in ['/', '*']:
+    - # We have to special case the '/' case.  For whatever
+    - # reason, API gateway adds an extra '/' to the method_arn
+    - # of the auth request, so we need to do the same thing.
+    - # We also have to handle the '*' case which is for wildcards
+    + if route == '*':
+    + # We also have to handle the '*' case which matches
+    + # all routes.
+### 61. auth0__auth0-python-463  (auth0/auth0-python, MIT License)
+    TypeError when updating universal login template <!-- **Please do not report security vulnerabilities here**. The Responsible Disclosure Program (https://auth0.
+    - type="put_universal-login_body",
+### 62. tophat__syrupy-607  (tophat/syrupy, Apache License 2.0)
+    Unused snapshots when running on filename (test_a.py) that's the prefix of another (test_abc.py) **Describe the bug** I have a project that has filenames where 
+    - return self.filename in snapshot_location
+    + loc = Path(snapshot_location)
+    + # "test_file" should match_"test_file.ext" or "test_file/whatever.ext", but not
+    + # "test_file_suffix.ext"
+    + return self.filename == loc.stem or self.filename == loc.parent.name
+### 63. getsentry__responses-444  (getsentry/responses, Apache License 2.0)
+    multipart_matcher doesn't work with non-UTF-8 bytes ### Environment `responses==0.16.0`, `python==3.8.12` ### Steps to Reproduce ```python import requests impor
+    - if isinstance(request_body, bytes):
+    - request_body = request_body.decode("utf-8")
+    - 
+    - prepared_body = prepared_body.decode("utf-8")
+    + 
+    + # since headers always come as str, need to convert to bytes
+    + prepared_boundary = prepared_boundary.encode("utf-8")
+    + request_boundary = request_boundary.encode("utf-8")
+### 64. canonical__operator-1000  (canonical/operator, Apache License 2.0)
+    secret.get_content() un-intuitively cached locally "Screenshot" from a debugger session. As you can see, I'm fetching contents of a secret, saving it to `dict` 
+    - return self._content
+    + Returns:
+    + A copy of the secret's content dictionary.
+    + 
+    + return self._content.copy()
+### 65. influxdata__influxdb-client-python-93  (influxdata/influxdb-client-python, MIT License)
+    trim trailing slash for urls When using a url without a trailing slash, everything works fine: `client = InfluxDBClient(url="https://us-west-2-1.aws.cloud2.infl
+    - conf.host = self.url
+    + if self.url.endswith("/"):
+    + conf.host = self.url[:-1]
+    + else:
+    + conf.host = self.url
+### 66. jupyter__nbformat-198  (jupyter/nbformat, BSD 3-Clause "New" or "Revised" License)
+    When using fastjsonschema, nbformat.v4.new_code_cell throws error Reproducer - `env NBFORMAT_VALIDATOR=fastjsonschema python3 -c 'import nbformat; nbformat.v4.n
+    - validate_func = self._validator if schema is None else fastjsonschema.compile(schema)
+    + super().__init__(schema)
+    + if schema is not None:
+    + return self._default_validator.iter_errors(data, schema)
+    + 
+    + validate_func = self._validator
+### 67. macbre__sql-metadata-387  (macbre/sql-metadata, MIT License)
+    limit_and_offset method bug? example query: sqltext = Parser("SELECT count(*) FROM aa WHERE grad = 88038 AND userid in(222,333) AND type = 1 AND checkable = 'se
+    - elif token.previous_token.is_punctuation:
+    + elif (
+    + token.previous_token.is_punctuation
+    + and token.last_keyword_normalized == "LIMIT"
+    + ):
+    + #  enter this condition only when the limit has already been parsed
+### 68. model-bakers__model_bakery-520  (model-bakers/model_bakery, Apache License 2.0)
+    Regression for DateField/DateTimeField in 1.20.3 **Describe the issue** This is a regression introduced in #507. Version 1.20.3 is affected, the 1.20.2 and abov
+    - if _is_auto_datetime_field(field):
+    - return True
+    - 
+    + # use .update() to force update auto_now fields
+    + # to make the resulting instance has the specified values
+    + for k, v in attrs.items():
+    + setattr(instance, k, v)
+    + 
+### 69. horejsek__python-fastjsonschema-116  (horejsek/python-fastjsonschema, BSD 3-Clause "New" or "Revised" License)
+    "date-time" not full supported e.g.: ```python >>> import fastjsonschema >>> fastjsonschema.validate({'type': 'string', 'format': 'date-time'},'2020-09-09T01:01
+    - 'date-time': r'^\d{4}-[01]\d-[0-3]\d(t|T)[0-2]\d:[0-5]\d:[0-5]\d(?:\.\d+)?(?:[+-][0-2]\d:[0-5]\d|z|Z)\Z',
+    + 'date-time': r'^\d{4}-[01]\d-[0-3]\d(t|T)[0-2]\d:[0-5]\d:[0-5]\d(?:\.\d+)?(?:[+-][0-2]\d:[0-5]\d|[+-][0-2]\d[0
+### 70. pre-commit__pre-commit-hooks-944  (pre-commit/pre-commit-hooks, MIT License)
+    `file-contents-sorter` adds an extra blank line if the file to be sorted is empty I am on `v.4.4.0`, Python `3.11.4`, macOS Ventura `13.4.1`. My `.pre-commit-co
+    - after_string = b'\n'.join(after) + b'\n'
+    + after_string = b'\n'.join(after)
+    + 
+    + if after_string:
+    + after_string += b'\n'

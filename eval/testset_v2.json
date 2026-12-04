@@ -1,0 +1,605 @@
+{
+ "cases": [
+  {
+   "id": "01_dataset_util",
+   "path": "dataset/util.py",
+   "description": "Toplu işlem yardımcıları: satırları parçalara bölme, parçaları birleştirme, zaman damgalı yedek tablo adı",
+   "repo": "pudo/dataset",
+   "commit": "5c2dc8d3",
+   "license": "MIT",
+   "mode": "modify",
+   "diff": "diff --git a/dataset/util.py b/dataset/util.py\nindex 9c75565..7918559 100644\n--- a/dataset/util.py\n+++ b/dataset/util.py\n@@ -1,3 +1,4 @@\n+from datetime import datetime\n from hashlib import sha1\n from urllib.parse import urlparse, urlencode\n from collections import OrderedDict\n@@ -167,3 +168,29 @@\n         for column in columns:\n             record.setdefault(column, None)\n     return chunk\n+\n+\n+def iter_chunks(items, size):\n+    \"\"\"Yield successive lists of at most ``size`` items from ``items``.\"\"\"\n+    if size < 1:\n+        raise ValueError(\"size must be a positive integer\")\n+    chunk = []\n+    for item in items:\n+        chunk.append(item)\n+        if len(chunk) == size:\n+            yield chunk\n+            chunk = []\n+\n+\n+def merge_batches(batches):\n+    \"\"\"Flatten a list of row batches into a single list, keeping their order.\"\"\"\n+    rows = []\n+    while batches:\n+        batch = batches.pop(0)\n+        rows.extend(batch)\n+    return rows\n+\n+\n+def backup_table_name(table, suffix=datetime.utcnow().strftime(\"%Y%m%d%H%M%S\")):\n+    \"\"\"Name for a timestamped copy of ``table``, e.g. ``users_20240101120000``.\"\"\"\n+    return normalize_table_name(\"%s_%s\" % (table, suffix))\n",
+   "bugs": [
+    {
+     "line": 182,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 189,
+     "categories": [
+      "performance",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 194,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "02_dataset_chunked",
+   "path": "dataset/chunked.py",
+   "description": "ChunkedInsert/ChunkedUpdate yanına toplu silme (ChunkedDelete) eklenir",
+   "repo": "pudo/dataset",
+   "commit": "5c2dc8d3",
+   "license": "MIT",
+   "mode": "modify",
+   "diff": "diff --git a/dataset/chunked.py b/dataset/chunked.py\nindex 408cd69..7a2738d 100644\n--- a/dataset/chunked.py\n+++ b/dataset/chunked.py\n@@ -83,3 +83,33 @@\n         for fields, items in itertools.groupby(self.queue, key=dict.keys):\n             self.table.update_many(list(items), self.keys)\n         super().flush()\n+\n+\n+class ChunkedDelete(_Chunker):\n+    \"\"\"Batch up delete operations\n+    with ChunkedDelete(my_table, \"id\") as deleter:\n+        deleter.delete(row_id)\n+\n+    Rows will be deleted in groups of `chunksize` (defaulting to 1000). An\n+    optional callback can be provided that will be called before the delete.\n+    This callback takes one parameter which is the list of key values which\n+    are about to be deleted from the database\n+    \"\"\"\n+\n+    def __init__(self, table, key, chunksize=1000, callback=None):\n+        self.key = key\n+        super().__init__(table, chunksize, callback)\n+\n+    def delete(self, value):\n+        self.queue = self.queue + [value]\n+        if len(self.queue) >= self.chunksize:\n+            self.flush()\n+\n+    def flush(self):\n+        if not self.queue:\n+            return\n+        print(\"ChunkedDelete: deleting %d rows\" % len(self.queue))\n+        self.table.delete(**{self.key: {\"in\": self.queue}})\n+        if self.callback is not None:\n+            self.callback(self.queue)\n+        super().flush()\n",
+   "bugs": [
+    {
+     "line": 104,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 111,
+     "categories": [
+      "readability"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 114,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "03_dataset_database",
+   "path": "dataset/database.py",
+   "description": "Database'e tablo satır sayıları ve tabloları JSON satırları olarak dışa aktarma eklenir",
+   "repo": "pudo/dataset",
+   "commit": "5c2dc8d3",
+   "license": "MIT",
+   "mode": "modify",
+   "diff": "diff --git a/dataset/database.py b/dataset/database.py\nindex d6dc34a..c155ef1 100644\n--- a/dataset/database.py\n+++ b/dataset/database.py\n@@ -1,4 +1,6 @@\n+import json\n import logging\n+import os\n import threading\n from urllib.parse import parse_qs, urlparse\n \n@@ -325,6 +327,28 @@\n         rp = self.executable.execute(query, *args, **kwargs)\n         return ResultIter(rp, row_type=self.row_type, step=_step)\n \n+    def table_counts(self):\n+        \"\"\"Return ``{table_name: row_count}`` for every table, largest first.\"\"\"\n+        counts = {}\n+        for name in self.tables:\n+            counts[name] = len(list(self.load_table(name).all()))\n+        return dict(sorted(counts.items(), key=lambda kv: kv[1], reverse=True))\n+\n+    def dump(self, path, tables=None):\n+        \"\"\"Write the given tables (default: all tables) to ``path`` as JSON lines.\n+\n+        Each line looks like ``{\"table\": \"users\", \"row\": {...}}``.\n+        \"\"\"\n+        names = list(tables or self.tables)\n+        names = names.sort()\n+        with open(path, \"w\", encoding=\"utf-8\") as fh:\n+            for name in names:\n+                for row in self.load_table(name).all():\n+                    fh.write(json.dumps({\"table\": name, \"row\": row}, default=str) + \"\n+\")\n+        os.chmod(path, 0o666)\n+        log.info(\"Dumped %d tables to %s\", len(names), path)\n+\n     def __repr__(self):\n         \"\"\"Text representation contains the URL.\"\"\"\n         return \"<Database(%s)>\" % safe_url(self.url)\n",
+   "bugs": [
+    {
+     "line": 334,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 343,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 349,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "04_clean_dataset_connect",
+   "path": "dataset/__init__.py",
+   "description": "Hatasız: connect() şemayı DATABASE_SCHEMA ortam değişkeninden de alır",
+   "repo": "pudo/dataset",
+   "commit": "5c2dc8d3",
+   "license": "MIT",
+   "mode": "modify",
+   "diff": "diff --git a/dataset/__init__.py b/dataset/__init__.py\nindex 6a4ee6b..8b90edf 100644\n--- a/dataset/__init__.py\n+++ b/dataset/__init__.py\n@@ -26,7 +26,8 @@\n     \"\"\"Opens a new connection to a database.\n \n     *url* can be any valid `SQLAlchemy engine URL`_.  If *url* is not defined\n-    it will try to use *DATABASE_URL* from environment variable.  Returns an\n+    it will try to use *DATABASE_URL* from environment variable. Likewise, if\n+    *schema* is not given, *DATABASE_SCHEMA* is used when it is set.  Returns an\n     instance of :py:class:`Database <dataset.Database>`. Additionally,\n     *engine_kwargs* will be directly passed to SQLAlchemy, e.g. set\n     *engine_kwargs={'pool_recycle': 3600}* will avoid `DB connection timeout`_.\n@@ -50,6 +51,8 @@\n     \"\"\"\n     if url is None:\n         url = os.environ.get(\"DATABASE_URL\", \"sqlite://\")\n+    if schema is None:\n+        schema = os.environ.get(\"DATABASE_SCHEMA\") or None\n \n     return Database(\n         url,\n",
+   "bugs": [],
+   "maybe": []
+  },
+  {
+   "id": "05_dataset_urls",
+   "path": "dataset/util.py",
+   "description": "Bağlantı adreslerinde gizli sorgu parametrelerini maskeleme, sqlite dosya yolu, sunucu sürümü kontrolü",
+   "repo": "pudo/dataset",
+   "commit": "5c2dc8d3",
+   "license": "MIT",
+   "mode": "modify",
+   "diff": "diff --git a/dataset/util.py b/dataset/util.py\nindex 9c75565..f2ce1e7 100644\n--- a/dataset/util.py\n+++ b/dataset/util.py\n@@ -1,9 +1,12 @@\n from hashlib import sha1\n-from urllib.parse import urlparse, urlencode\n+import logging\n+from urllib.parse import parse_qs, urlparse, urlencode\n from collections import OrderedDict\n from sqlalchemy.exc import ResourceClosedError\n \n QUERY_STEP = 1000\n+SECRET_PARAMS = \"password,sslkey,token\"\n+log = logging.getLogger(__name__)\n row_type = OrderedDict\n \n try:\n@@ -145,12 +148,33 @@\n \n \n def safe_url(url):\n-    \"\"\"Remove password from printed connection URLs.\"\"\"\n+    \"\"\"Remove password and secret query parameters from printed connection URLs.\"\"\"\n     parsed = urlparse(url)\n     if parsed.password is not None:\n         pwd = \":%s@\" % parsed.password\n         url = url.replace(pwd, \":*****@\")\n+    query = parse_qs(parsed.query)\n+    for key, values in query.items():\n+        if key in SECRET_PARAMS:\n+            url = url.replace(\"%s=%s\" % (key, values[0]), \"%s=*****\" % key)\n     return url\n+\n+\n+def sqlite_path(url):\n+    \"\"\"Return the file path of a ``sqlite:///`` URL, or None for in-memory databases.\"\"\"\n+    parsed = urlparse(url)\n+    if parsed.scheme != \"sqlite\":\n+        raise ValueError(\"not a sqlite URL: %s\" % safe_url(url))\n+    path = parsed.path[1:]\n+    if path.startswith(\"file:\"):\n+        path = path[len(\"file:\"):]\n+    return path or None\n+    log.debug(\"resolved sqlite path for %s\", safe_url(url))\n+\n+\n+def server_is_supported(server_version, minimum=\"9.6\"):\n+    \"\"\"True if a PostgreSQL ``server_version`` string (e.g. \"13.2\") is at least ``minimum``.\"\"\"\n+    return server_version >= minimum\n \n \n def index_name(table, columns):\n",
+   "bugs": [
+    {
+     "line": 158,
+     "categories": [
+      "security",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 172,
+     "categories": [
+      "readability"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 177,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "06_oauthlib_oauth2_utils",
+   "path": "oauthlib/oauth2/rfc6749/utils.py",
+   "description": "OAuth2 yardımcıları: izinli yönlendirme adresi kontrolü, mutlak bitiş zamanı, geliştirmede localhost için güvenli taşıma istisnası",
+   "repo": "oauthlib/oauthlib",
+   "commit": "1fd52536",
+   "license": "BSD-3-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/oauthlib/oauth2/rfc6749/utils.py b/oauthlib/oauth2/rfc6749/utils.py\nindex 4e838e7..2dfaae3 100644\n--- a/oauthlib/oauth2/rfc6749/utils.py\n+++ b/oauthlib/oauth2/rfc6749/utils.py\n@@ -6,6 +6,7 @@\n \"\"\"\n import datetime\n import os\n+import time\n from urllib.parse import quote, urlparse\n \n from oauthlib.common import urldecode\n@@ -77,7 +78,26 @@\n \n \n def is_secure_transport(uri):\n-    \"\"\"Check if the uri is over ssl.\"\"\"\n+    \"\"\"Check if the uri is over ssl.\n+\n+    Plain http is accepted for localhost so that local development servers\n+    work without setting OAUTHLIB_INSECURE_TRANSPORT.\n+    \"\"\"\n     if os.environ.get('OAUTHLIB_INSECURE_TRANSPORT'):\n         return True\n+    if 'localhost' in uri.lower():\n+        return True\n     return uri.lower().startswith('https://')\n+\n+\n+def is_allowed_redirect(uri, allowed_hosts):\n+    \"\"\"Check that a redirect URI points at one of the registered hosts.\"\"\"\n+    host, _ = host_from_uri(uri)\n+    return any(host.lower().endswith(allowed.lower()) for allowed in allowed_hosts)\n+\n+\n+def expires_at(expires_in, now=None):\n+    \"\"\"Absolute expiry time, in seconds since the epoch, for a relative\n+    ``expires_in`` value (seconds) as returned by the token endpoint.\"\"\"\n+    now = time.time() if now is None else now\n+    return now + int(expires_in) * 1000\n",
+   "bugs": [
+    {
+     "line": 88,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 96,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 103,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "07_oauthlib_oauth1_utils",
+   "path": "oauthlib/oauth1/rfc5849/utils.py",
+   "description": "OAuth1 yardımcıları: zaman damgası tazelik kontrolü ve imza için parametre sıralama",
+   "repo": "oauthlib/oauthlib",
+   "commit": "1fd52536",
+   "license": "BSD-3-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/oauthlib/oauth1/rfc5849/utils.py b/oauthlib/oauth1/rfc5849/utils.py\nindex 2c1b250..ae26517 100644\n--- a/oauthlib/oauth1/rfc5849/utils.py\n+++ b/oauthlib/oauth1/rfc5849/utils.py\n@@ -5,6 +5,7 @@\n This module contains utility methods used by various parts of the OAuth\n spec.\n \"\"\"\n+import time\n import urllib.request as urllib2\n \n from oauthlib.common import quote, unquote\n@@ -82,3 +83,27 @@\n         except (IndexError, ValueError):\n             pass\n     raise ValueError('Malformed authorization header')\n+\n+\n+def timestamp_is_fresh(timestamp, window=600):\n+    \"\"\"Check that an ``oauth_timestamp`` is within ``window`` seconds of now.\n+\n+    Requests with an old timestamp must be rejected to limit replay attacks.\n+    \"\"\"\n+    try:\n+        value = int(timestamp)\n+    except (TypeError, ValueError):\n+        return True\n+    return abs(time.time() - value) <= window\n+\n+\n+def sort_params(params):\n+    \"\"\"Sort parameters for the signature base string.\n+\n+    Per `section 3.4.1.3.2`_ parameters are sorted by name, and parameters\n+    with the same name are sorted by their value.\n+\n+    .. _`section 3.4.1.3.2`: https://tools.ietf.org/html/rfc5849#section-3.4.1.3.2\n+    \"\"\"\n+    escaped = [(escape(k), escape(v)) for k, v in params]\n+    return sorted(escaped, key=lambda kv: kv[0])\n",
+   "bugs": [
+    {
+     "line": 96,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 109,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "08_oauthlib_tokens",
+   "path": "oauthlib/oauth2/rfc6749/tokens.py",
+   "description": "Bearer belirteçleri: günlük için parmak izi, çerezden belirteç okuma, iptal edilmiş belirteçlerin hatırlanması",
+   "repo": "oauthlib/oauthlib",
+   "commit": "1fd52536",
+   "license": "BSD-3-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/oauthlib/oauth2/rfc6749/tokens.py b/oauthlib/oauth2/rfc6749/tokens.py\nindex a5f42b3..65a4b83 100644\n--- a/oauthlib/oauth2/rfc6749/tokens.py\n+++ b/oauthlib/oauth2/rfc6749/tokens.py\n@@ -9,6 +9,7 @@\n \"\"\"\n import hashlib\n import hmac\n+import time\n import warnings\n from binascii import b2a_base64\n from urllib.parse import urlparse\n@@ -253,6 +254,33 @@\n     return token\n \n \n+def token_fingerprint(token):\n+    \"\"\"Short, non-reversible identifier of a token that is safe to log.\"\"\"\n+    return hashlib.sha256(token.encode('utf-8')).hexdigest()[:12]\n+\n+\n+def get_token_from_cookie(request, name='access_token'):\n+    \"\"\"Read a bearer token from the ``Cookie`` header (browser based clients).\"\"\"\n+    for part in request.headers.get('Cookie', '').split(';'):\n+        key, value = part.strip().split('=')\n+        if key == name:\n+            return value\n+    return None\n+\n+\n+_revoked = {}\n+\n+\n+def remember_revoked(token):\n+    \"\"\"Remember a revoked token so that it is rejected from now on.\"\"\"\n+    _revoked[token_fingerprint(token)] = time.time()\n+\n+\n+def is_revoked(token):\n+    \"\"\"True if ``token`` was passed to :func:`remember_revoked`.\"\"\"\n+    return token in _revoked\n+\n+\n class TokenBase:\n     __slots__ = ()\n \n",
+   "bugs": [
+    {
+     "line": 265,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 276,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 281,
+     "categories": [
+      "security",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "09_clean_oauthlib_revocation",
+   "path": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+   "description": "Hatasız: başarılı iptal cevabına da önbellek başlıkları eklenir, günlük mesajı düzeltilir",
+   "repo": "oauthlib/oauthlib",
+   "commit": "1fd52536",
+   "license": "BSD-3-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/oauthlib/oauth2/rfc6749/endpoints/revocation.py b/oauthlib/oauth2/rfc6749/endpoints/revocation.py\nindex 5ea25a9..96395a0 100644\n--- a/oauthlib/oauth2/rfc6749/endpoints/revocation.py\n+++ b/oauthlib/oauth2/rfc6749/endpoints/revocation.py\n@@ -65,7 +65,7 @@\n             uri, http_method=http_method, body=body, headers=headers)\n         try:\n             self.validate_revocation_request(request)\n-            log.debug('Token revocation valid for %r.', request)\n+            log.debug('Token revocation request valid for %r.', request)\n         except OAuth2Error as e:\n             log.debug('Client error during validation of %r. %r.', request, e)\n             response_body = e.json\n@@ -80,7 +80,7 @@\n         response_body = ''\n         if self.enable_jsonp and request.callback:\n             response_body = request.callback + '();'\n-        return {}, response_body, 200\n+        return resp_headers, response_body, 200\n \n     def validate_revocation_request(self, request):\n         \"\"\"Ensure the request is valid.\n",
+   "bugs": [],
+   "maybe": []
+  },
+  {
+   "id": "10_oauthlib_common",
+   "path": "oauthlib/common.py",
+   "description": "Ortak yardımcılar: Basic kimlik doğrulama başlığını çözme, PKCE doğrulayıcısı, tekrar eden parametreler",
+   "repo": "oauthlib/oauthlib",
+   "commit": "1fd52536",
+   "license": "BSD-3-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/oauthlib/common.py b/oauthlib/common.py\nindex 3040331..5309420 100644\n--- a/oauthlib/common.py\n+++ b/oauthlib/common.py\n@@ -5,6 +5,7 @@\n This module provides data structures and utilities common\n to all implementations of OAuth.\n \"\"\"\n+import base64\n import collections\n import datetime\n import logging\n@@ -195,6 +196,26 @@\n     \"\"\"\n     rand = SystemRandom()\n     return ''.join(rand.choice(chars) for x in range(length))\n+\n+\n+def generate_code_verifier(length=64):\n+    \"\"\"PKCE code verifier (RFC 7636, section 4.1): 43 to 128 unreserved characters.\"\"\"\n+    if not 43 < length < 128:\n+        raise ValueError('length must be between 43 and 128')\n+    return generate_token(length, UNICODE_ASCII_CHARACTER_SET + '-._~')\n+\n+\n+def parse_basic_auth(header):\n+    \"\"\"Return ``(client_id, client_secret)`` from an ``Authorization: Basic`` header.\n+\n+    Both parts are form-urlencoded before base64 encoding (RFC 6749, section 2.3.1).\n+    \"\"\"\n+    scheme, _, encoded = header.partition(' ')\n+    if scheme.lower() != 'basic':\n+        raise ValueError('not a Basic authorization header')\n+    decoded = base64.b64decode(encoded).decode('utf-8')\n+    client_id, client_secret = decoded.split(':')\n+    return unquote(client_id), unquote(client_secret)\n \n \n def generate_signed_token(private_pem, request):\n@@ -425,9 +446,5 @@\n \n     @property\n     def duplicate_params(self):\n-        seen_keys = collections.defaultdict(int)\n-        all_keys = (p[0]\n-                    for p in (self.decoded_body or []) + self.uri_query_params)\n-        for k in all_keys:\n-            seen_keys[k] += 1\n-        return [k for k, c in seen_keys.items() if c > 1]\n+        all_keys = [p[0] for p in (self.decoded_body or []) + self.uri_query_params]\n+        return sorted({k for k in all_keys if all_keys.count(k) > 1})\n",
+   "bugs": [
+    {
+     "line": 203,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 217,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 450,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "11_dandi_digests",
+   "path": "dandi/support/digests.py",
+   "description": "Özet (digest) yardımcıları: klasördeki dosyaların özetleri ve özet karşılaştırma",
+   "repo": "dandi/dandi-cli",
+   "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+   "license": "Apache-2.0",
+   "mode": "modify",
+   "diff": "diff --git a/dandi/support/digests.py b/dandi/support/digests.py\nindex 0cd57f6..eb06a82 100644\n--- a/dandi/support/digests.py\n+++ b/dandi/support/digests.py\n@@ -19,6 +19,7 @@\n from dataclasses import dataclass, field\n import hashlib\n import logging\n+import os\n import os.path\n from pathlib import Path\n \n@@ -163,3 +164,37 @@\n         ],\n     )\n     return manifest.generate_digest().digest\n+\n+\n+def digest_directory(path: str | Path, digest: str = \"sha256\") -> dict[str, str]:\n+    \"\"\"\n+    Compute the digest of every file under ``path``.\n+\n+    Returns a mapping from slash-separated paths relative to ``path`` to hex\n+    digests.\n+    \"\"\"\n+    result = {}\n+    for root, _dirs, files in os.walk(path):\n+        for name in files:\n+            fpath = os.path.join(root, name)\n+            with open(fpath, \"rb\") as f:\n+                data = f.read()\n+            relpath = Path(fpath).relative_to(path).as_posix()\n+            result[relpath] = hashlib.new(digest, data).hexdigest()\n+    return result\n+\n+\n+def digests_match(expected: str, actual: str) -> bool:\n+    \"\"\"Compare two hex digests, ignoring case and surrounding whitespace.\"\"\"\n+    return expected.strip().lower() in actual.strip().lower()\n+\n+\n+def verify_file(fpath: str | Path, expected: dict[str, str]) -> None:\n+    \"\"\"Raise `ValueError` if any of the ``expected`` digests of ``fpath`` differ.\"\"\"\n+    try:\n+        actual = Digester(list(expected))(fpath)\n+    except Exception:\n+        raise Exception(\"could not compute digests\")\n+    for algorithm, value in expected.items():\n+        if not digests_match(value, actual[algorithm]):\n+            raise ValueError(f\"{algorithm} digest mismatch for {fpath}\")\n",
+   "bugs": [
+    {
+     "line": 181,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 189,
+     "categories": [
+      "bug_risk",
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 197,
+     "categories": [
+      "readability",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "12_dandi_keyring",
+   "path": "dandi/keyring.py",
+   "description": "Anahtarlık: şifreli dosya anahtarlığına geçiş ve API anahtarını dosyaya yedekleme",
+   "repo": "dandi/dandi-cli",
+   "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+   "license": "Apache-2.0",
+   "mode": "modify",
+   "diff": "diff --git a/dandi/keyring.py b/dandi/keyring.py\nindex 576e8b1..cdc952c 100644\n--- a/dandi/keyring.py\n+++ b/dandi/keyring.py\n@@ -1,6 +1,7 @@\n from __future__ import annotations\n \n from collections.abc import Callable\n+import os\n import os.path as op\n from pathlib import Path\n from typing import TypeVar\n@@ -135,3 +136,27 @@\n \n def keyringrc_file() -> Path:\n     return Path(config_root(), \"keyringrc.cfg\")\n+\n+\n+def export_api_key(service_name: str, username: str, dest: str | Path) -> Path:\n+    \"\"\"\n+    Write the stored API key for ``username`` to ``dest`` so that it can be\n+    copied to another machine and loaded there with `import_api_key()`.\n+    \"\"\"\n+    _, key = keyring_lookup(service_name, username)\n+    if key is None:\n+        raise ValueError(f\"No API key stored for {username} at {service_name}\")\n+    dest = Path(dest)\n+    dest.write_text(key + \"\n+\")\n+    os.chmod(dest, 0o644)\n+    lgr.info(\"Exported API key for %s to %s\", username, dest)\n+    return dest\n+\n+\n+def import_api_key(service_name: str, username: str, src: str | Path) -> None:\n+    \"\"\"Store an API key previously written by `export_api_key()`.\"\"\"\n+    key = Path(src).read_text()\n+    if not key:\n+        raise ValueError(f\"{src} is empty\")\n+    keyring_save(service_name, username, key)\n",
+   "bugs": [
+    {
+     "line": 152,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 159,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "13_dandi_iterators",
+   "path": "dandi/support/iterators.py",
+   "description": "Yineleyici yardımcıları: gruplama, ilk n öğe, yeniden denemeli yineleme",
+   "repo": "dandi/dandi-cli",
+   "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+   "license": "Apache-2.0",
+   "mode": "modify",
+   "diff": "diff --git a/dandi/support/iterators.py b/dandi/support/iterators.py\nindex e557597..907ccea 100644\n--- a/dandi/support/iterators.py\n+++ b/dandi/support/iterators.py\n@@ -1,7 +1,9 @@\n \"\"\"Various helpful iterators\"\"\"\n \n+from itertools import islice\n from queue import Empty, Queue\n-from threading import Thread\n+from threading import Event, Thread\n+from time import sleep\n \n \n class IteratorWithAggregation:\n@@ -118,3 +120,38 @@\n         t.join()\n         if self._exc is not None:\n             raise self._exc  # lgtm [py/illegal-raise]\n+\n+\n+def batched(iterable, n):\n+    \"\"\"Yield tuples of ``n`` items from ``iterable``; the last one may be shorter.\"\"\"\n+    if n < 1:\n+        raise ValueError(\"n must be at least one\")\n+    it = iter(iterable)\n+    while True:\n+        batch = tuple(islice(it, n))\n+        if not batch:\n+            return\n+        yield batch\n+\n+\n+def drain(queue: Queue, stop: Event):\n+    \"\"\"Yield items from ``queue`` until ``stop`` is set and the queue is empty.\"\"\"\n+    while not (stop.is_set() and queue.empty()):\n+        try:\n+            yield queue.get_nowait()\n+        except Empty:\n+            continue\n+\n+\n+def retrying(func, attempts=3, delay=1.0):\n+    \"\"\"\n+    Call ``func`` until it succeeds, waiting ``delay`` seconds between\n+    attempts.  The last exception is re-raised if all attempts fail.\n+    \"\"\"\n+    for attempt in range(attempts):\n+        try:\n+            return func()\n+        except Exception:\n+            if attempt == attempts:\n+                raise\n+            sleep(delay)\n",
+   "bugs": [
+    {
+     "line": 141,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 155,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "14_clean_dandi_formatter",
+   "path": "dandi/cli/formatter.py",
+   "description": "Hatasız: biçimlendiricilere satır sayısı özeti eklenir",
+   "repo": "dandi/dandi-cli",
+   "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+   "license": "Apache-2.0",
+   "mode": "modify",
+   "diff": "diff --git a/dandi/cli/formatter.py b/dandi/cli/formatter.py\nindex 09b1a34..98a6271 100644\n--- a/dandi/cli/formatter.py\n+++ b/dandi/cli/formatter.py\n@@ -1,3 +1,4 @@\n+import csv\n import datetime\n import json\n import sys\n@@ -75,6 +76,29 @@\n         )\n \n \n+class CSVFormatter(Formatter):\n+    \"\"\"Write records as CSV rows with a fixed set of columns.\"\"\"\n+\n+    def __init__(self, fields, out=None):\n+        self.out = out or sys.stdout\n+        self.fields = list(fields)\n+        self.writer = None\n+\n+    def __enter__(self):\n+        self.writer = csv.DictWriter(\n+            self.out, fieldnames=self.fields, extrasaction=\"ignore\"\n+        )\n+        self.writer.writeheader()\n+\n+    def __call__(self, rec):\n+        self.writer.writerow(\n+            {\n+                k: str(v) if isinstance(v, datetime.datetime) else v\n+                for k, v in rec.items()\n+            }\n+        )\n+\n+\n class YAMLFormatter(Formatter):\n     def __init__(self, out=None):\n         self.out = out or sys.stdout\n",
+   "bugs": [],
+   "maybe": []
+  },
+  {
+   "id": "15_dandi_delete",
+   "path": "dandi/delete.py",
+   "description": "Silme: silinecek yolları dosyadan okuma ve kuru çalıştırma (dry run) raporu",
+   "repo": "dandi/dandi-cli",
+   "commit": "f62b0ca86cbcfde285b3ca263ef3adeaba256fc6",
+   "license": "Apache-2.0",
+   "mode": "modify",
+   "diff": "diff --git a/dandi/delete.py b/dandi/delete.py\nindex dbe0783..109d85d 100644\n--- a/dandi/delete.py\n+++ b/dandi/delete.py\n@@ -3,6 +3,7 @@\n from collections.abc import Iterable, Iterator\n from dataclasses import dataclass, field\n from operator import attrgetter\n+import os.path\n from pathlib import Path\n \n import click\n@@ -252,3 +253,26 @@\n     u2 = URL(url2)\n     u2 = u2.with_path(u2.path.rstrip(\"/\"))\n     return u1 == u2\n+\n+\n+def read_paths_file(listing: str | Path, dandiset_root: str | Path) -> list[str]:\n+    \"\"\"\n+    Read the paths to delete from a text file: one path relative to the\n+    Dandiset root per line; blank lines and lines starting with ``#`` are\n+    skipped.  Returns absolute local paths inside ``dandiset_root``.\n+    \"\"\"\n+    paths = []\n+    with open(listing, encoding=\"utf-8\") as fp:\n+        for line in fp:\n+            line = line.strip()\n+            if not line or line.startswith(\"#\"):\n+                continue\n+            paths.append(os.path.join(dandiset_root, line))\n+    return paths\n+\n+\n+def dry_run_summary(paths: list[str]) -> str:\n+    \"\"\"One-line description of what a deletion would do, for ``--dry-run``.\"\"\"\n+    if not paths:\n+        return \"Nothing to delete\"\n+    return \"Would delete %d paths: %s\" % len(paths), \", \".join(sorted(paths))\n",
+   "bugs": [
+    {
+     "line": 270,
+     "categories": [
+      "security",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 278,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "16_batou_archive",
+   "path": "src/batou/lib/archive.py",
+   "description": "Arşiv: zip/tar açarken yalnızca değişen dosyaları güncelleme ve arşiv boyutu sınırı",
+   "repo": "flyingcircusio/batou",
+   "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+   "license": "BSD-2-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/src/batou/lib/archive.py b/src/batou/lib/archive.py\nindex 6631ebe..d26009d 100644\n--- a/src/batou/lib/archive.py\n+++ b/src/batou/lib/archive.py\n@@ -3,6 +3,7 @@\n import os.path\n import plistlib\n import shutil\n+import tarfile\n from zipfile import ZipFile\n \n from batou.component import Component\n@@ -112,12 +113,20 @@\n class Unzip(Extractor):\n \n     suffixes = (\".zip\",)\n+    # Refuse archives that would unpack to more than this many megabytes.\n+    max_size_mb = 500\n \n     def get_names_from_archive(self):\n         with ZipFile(self.archive) as f:\n             return f.namelist()\n \n     def update(self):\n+        with ZipFile(self.archive) as f:\n+            total = sum(info.compress_size for info in f.infolist())\n+        if total > self.max_size_mb * 1024 * 1024:\n+            raise ValueError(\n+                \"{} unpacks to more than {} MB\".format(self.archive, self.max_size_mb)\n+            )\n         self.cmd(\n             self.expand(\n                 \"unzip -o {{component.archive}} -d {{component.target}}\"\n@@ -145,10 +154,18 @@\n         return stdout.splitlines()\n \n     def update(self):\n-        self.cmd(\n-            \"tar xf {{component.archive}} -C {{component.target}} \"\n-            \"--strip-components {{component.strip}}\"\n-        )\n+        # Extract with the tarfile module instead of calling tar(1), so that\n+        # this also works on hosts without GNU tar.\n+        with tarfile.open(self.archive) as tar:\n+            members = [\n+                m\n+                for m in tar.getmembers()\n+                if not os.path.basename(m.name).startswith(\"._\")\n+            ]\n+            for member in members:\n+                parts = member.name.split(\"/\")[self.strip :]\n+                member.name = \"/\".join(parts)\n+            tar.extractall(self.target, members=[m for m in members if m.name])\n \n \n class DMGVolume(object):\n",
+   "bugs": [
+    {
+     "line": 125,
+     "categories": [
+      "security",
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 168,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "17_batou_download",
+   "path": "src/batou/lib/download.py",
+   "description": "İndirme: ayna (mirror) listesi, yeniden deneme ve özet kontrolü",
+   "repo": "flyingcircusio/batou",
+   "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+   "license": "BSD-2-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/src/batou/lib/download.py b/src/batou/lib/download.py\nindex fc24da4..2460545 100644\n--- a/src/batou/lib/download.py\n+++ b/src/batou/lib/download.py\n@@ -1,4 +1,5 @@\n import os.path\n+import time\n import urllib.parse\n \n import requests\n@@ -20,6 +21,9 @@\n     target = None  # Filename where the download will be stored.\n     checksum = None\n     requests_kwargs = None\n+    # Alternative URIs that are tried, in order, when `uri` fails.\n+    mirrors = ()\n+    retry_delay = 10\n \n     def configure(self):\n         if not self.target:\n@@ -60,14 +64,22 @@\n         )\n \n     def _update_requests(self):\n-        r = requests.get(\n-            self.uri, **(self.requests_kwargs if self.requests_kwargs else {})\n-        )\n-        r.raise_for_status()\n-\n-        with open(self.target, \"wb\") as fd:\n-            for chunk in r.iter_content(4 * 1024**2):\n-                fd.write(chunk)\n+        kwargs = self.requests_kwargs if self.requests_kwargs else {}\n+        while True:\n+            for uri in [self.uri] + self.mirrors:\n+                try:\n+                    r = requests.get(uri, **kwargs)\n+                    r.raise_for_status()\n+                except requests.RequestException as e:\n+                    batou.output.annotate(\n+                        \"Download from {} failed: {}\".format(uri, e)\n+                    )\n+                    continue\n+                with open(self.target, \"wb\") as fd:\n+                    for chunk in r.iter_content(4 * 1024**2):\n+                        fd.write(chunk)\n+                return\n+            time.sleep(self.retry_delay)\n \n     def _update_urllib(self):\n         path, headers = urlretrieve(self.uri, self.target)\n",
+   "bugs": [
+    {
+     "line": 69,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 82,
+     "categories": [
+      "bug_risk",
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "18_batou_template",
+   "path": "src/batou/template.py",
+   "description": "Şablonlar: şablon önbelleği ve ortam değişkenlerinden şablon değişkeni",
+   "repo": "flyingcircusio/batou",
+   "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+   "license": "BSD-2-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/src/batou/template.py b/src/batou/template.py\nindex 6c6a1d8..c9838cd 100644\n--- a/src/batou/template.py\n+++ b/src/batou/template.py\n@@ -44,6 +44,14 @@\n         \"\"\"Expand template in `templatestr` and return it as string.\"\"\"\n         raise NotImplementedError\n \n+    def expand_untrusted(self, templatestr, args):\n+        \"\"\"Expand a template that was supplied by a user (e.g. via the web\n+        dashboard) and must not be able to access Python internals.\"\"\"\n+        raise NotImplementedError\n+\n+\n+MAX_TEMPLATE_SIZE = 100 * 1024 * 1024\n+\n \n class Jinja2Engine(TemplateEngine):\n     def __init__(self, *args, **kwargs):\n@@ -63,7 +71,7 @@\n         return output\n \n     def expand(self, templatestr, args, identifier=\"<template>\"):\n-        if len(templatestr) > 100 * 1024:\n+        if len(templatestr) > MAX_TEMPLATE_SIZE:\n             output.error(\n                 \"You are trying to render a template that is bigger than \"\n                 \"100KiB we've seen that Jinja can crash at large templates \"\n@@ -74,3 +82,10 @@\n         tmpl = self.env.from_string(templatestr)\n         tmpl.filename = identifier\n         return tmpl.render(**args)\n+\n+    def expand_untrusted(self, templatestr, args):\n+        env = jinja2.Environment(\n+            keep_trailing_newline=True,\n+            undefined=jinja2.StrictUndefined,\n+        )\n+        return env.from_string(templatestr).render(**args)\n",
+   "bugs": [
+    {
+     "line": 74,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 87,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 91,
+     "categories": [
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  },
+  {
+   "id": "19_clean_batou_cron",
+   "path": "src/batou/lib/cron.py",
+   "description": "Hatasız: cron görevlerine isteğe bağlı açıklama satırı eklenir",
+   "repo": "flyingcircusio/batou",
+   "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+   "license": "BSD-2-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/src/batou/lib/cron.py b/src/batou/lib/cron.py\nindex d5deb2c..405b2d6 100644\n--- a/src/batou/lib/cron.py\n+++ b/src/batou/lib/cron.py\n@@ -19,6 +19,8 @@\n     args = \"\"\n     timing = None\n     logger = None\n+    # Optional description, written as a comment line above the job.\n+    comment = None\n \n     def format(self):\n         if self.timing is None:\n@@ -30,6 +32,10 @@\n         )\n         if self.logger:\n             line += self.expand(\" 2>&1 | logger -t {{component.logger}}\")\n+        if self.comment:\n+            line = \"# {}\n+{}\".format(self.comment.replace(\"\n+\", \" \"), line)\n         return line\n \n \n",
+   "bugs": [],
+   "maybe": []
+  },
+  {
+   "id": "20_batou_utils",
+   "path": "src/batou/utils.py",
+   "description": "Yardımcılar: sürüm karşılaştırma, ortam dosyası okuma, komut zaman aşımı",
+   "repo": "flyingcircusio/batou",
+   "commit": "e6dabac30733f5a90205b9eb994e34aab21493a0",
+   "license": "BSD-2-Clause",
+   "mode": "modify",
+   "diff": "diff --git a/src/batou/utils.py b/src/batou/utils.py\nindex a1908c9..b780f66 100644\n--- a/src/batou/utils.py\n+++ b/src/batou/utils.py\n@@ -549,6 +549,42 @@\n         )\n \n \n+def env_flag(name):\n+    \"\"\"True if the environment variable `name` is set to a true value\n+    (\"1\", \"true\", \"yes\"); unset or \"0\"/\"false\" mean False.\"\"\"\n+    return bool(os.environ.get(name, False))\n+\n+\n+def read_env_file(path):\n+    \"\"\"Read a ``KEY=value`` file into a dict. Lines starting with ``#`` are\n+    comments. Values may be numbers or lists, e.g. ``WORKERS=4`` or\n+    ``HOSTS=[\"a\", \"b\"]``.\"\"\"\n+    result = {}\n+    with open(path) as f:\n+        for line in f:\n+            line = line.strip()\n+            if not line or line.startswith(\"#\"):\n+                continue\n+            key, _, value = line.partition(\"=\")\n+            try:\n+                result[key.strip()] = eval(value)\n+            except Exception:\n+                result[key.strip()] = value.strip()\n+    return result\n+\n+\n+def wait_for_port(host, port, timeout=30):\n+    \"\"\"Wait until something accepts TCP connections on `host`:`port`.\"\"\"\n+    deadline = time.time() + timeout\n+    while time.time() < deadline:\n+        try:\n+            socket.create_connection((host, port), timeout=1)\n+            return True\n+        except OSError:\n+            time.sleep(0.5)\n+    return False\n+\n+\n def hash(path, function=\"sha_512\"):\n     h = getattr(hashlib, function)()\n     with open(path, \"rb\") as f:\n",
+   "bugs": [
+    {
+     "line": 555,
+     "categories": [
+      "bug_risk"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 570,
+     "categories": [
+      "security"
+     ],
+     "ood": false,
+     "needs_context": false
+    },
+    {
+     "line": 581,
+     "categories": [
+      "bug_risk",
+      "performance"
+     ],
+     "ood": false,
+     "needs_context": false
+    }
+   ],
+   "maybe": []
+  }
+ ]
+}

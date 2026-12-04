@@ -1,0 +1,51 @@
+diff --git a/oauthlib/common.py b/oauthlib/common.py
+index 3040331..5309420 100644
+--- a/oauthlib/common.py
++++ b/oauthlib/common.py
+@@ -5,6 +5,7 @@
+ This module provides data structures and utilities common
+ to all implementations of OAuth.
+ """
++import base64
+ import collections
+ import datetime
+ import logging
+@@ -195,6 +196,26 @@
+     """
+     rand = SystemRandom()
+     return ''.join(rand.choice(chars) for x in range(length))
++
++
++def generate_code_verifier(length=64):
++    """PKCE code verifier (RFC 7636, section 4.1): 43 to 128 unreserved characters."""
++    if not 43 < length < 128:
++        raise ValueError('length must be between 43 and 128')
++    return generate_token(length, UNICODE_ASCII_CHARACTER_SET + '-._~')
++
++
++def parse_basic_auth(header):
++    """Return ``(client_id, client_secret)`` from an ``Authorization: Basic`` header.
++
++    Both parts are form-urlencoded before base64 encoding (RFC 6749, section 2.3.1).
++    """
++    scheme, _, encoded = header.partition(' ')
++    if scheme.lower() != 'basic':
++        raise ValueError('not a Basic authorization header')
++    decoded = base64.b64decode(encoded).decode('utf-8')
++    client_id, client_secret = decoded.split(':')
++    return unquote(client_id), unquote(client_secret)
+ 
+ 
+ def generate_signed_token(private_pem, request):
+@@ -425,9 +446,5 @@
+ 
+     @property
+     def duplicate_params(self):
+-        seen_keys = collections.defaultdict(int)
+-        all_keys = (p[0]
+-                    for p in (self.decoded_body or []) + self.uri_query_params)
+-        for k in all_keys:
+-            seen_keys[k] += 1
+-        return [k for k, c in seen_keys.items() if c > 1]
++        all_keys = [p[0] for p in (self.decoded_body or []) + self.uri_query_params]
++        return sorted({k for k in all_keys if all_keys.count(k) > 1})

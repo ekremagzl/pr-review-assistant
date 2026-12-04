@@ -1,0 +1,21 @@
+diff --git a/google/cloud/datastore/key.py b/google/cloud/datastore/key.py
+index e447293..cad272f 100644
+--- a/google/cloud/datastore/key.py
++++ b/google/cloud/datastore/key.py
+@@ -432,6 +432,16 @@
+         :returns: The (string) name of the key.
+         """
+         return self.path[-1].get("name")
++
++    @property
++    def id_or_name(self):
++        """Getter. Based on the last element of path.
++
++        :rtype: int (if ``id``) or string (if ``name``)
++        :returns: The last element of the key's path if it is either an ``id``
++                  or a ``name``.
++        """
++        return self.id or self.name
+ 
+     @property
+     def project(self):
