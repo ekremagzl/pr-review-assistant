@@ -1,0 +1,784 @@
+{
+ "name": "K2_qwen3-coder_30b",
+ "provider": "kaggle-ollama",
+ "model": "qwen3-coder:30b",
+ "results": {
+  "01_dataset_util": {
+   "seconds": 95.5,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 189,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Liste pop(0) operasyonu performans riski",
+     "explanation": "`merge_batches` fonksiyonunda `batches.pop(0)` kullanımı, liste başından eleman çıkarma işlemi için O(n) zaman karmaşıklığına sahiptir. Bu, büyük veri setlerinde ciddi performans düşüşüne neden olabilir.",
+     "suggestion": "Listenin sonundan eleman çekmek için `pop()` veya `popleft()` kullanmak yerine, indeksleme ile erişim yapmayı düşünün. Alternatif olarak, `collections.deque` kullanarak daha verimli bir yapı kurun."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 194,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası için fonksiyon çağrısı",
+     "explanation": "`backup_table_name` fonksiyonunda `datetime.utcnow()` fonksiyonu, varsayılan parametre olarak kullanılmış. Bu durumda fonksiyonun tanımlandığı anki zaman damgası sabitlenir ve her çağrıda aynı değer döner.",
+     "suggestion": "Varsayılan değeri `datetime.utcnow().strftime('%Y%m%d%H%M%S')` yerine `None` yaparak, fonksiyon çağrıldığında her seferinde yeni bir zaman damgası üretmesini sağlayın."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 175,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Negatif boyut kontrolü eksik",
+     "explanation": "`iter_chunks` fonksiyonunda sadece `size < 1` kontrolü yapılmış. Ancak `size = 0` durumunda da mantıksal hata oluşabilir çünkü bu durumda hiç chunk üretilmez.",
+     "suggestion": "Kontrolü `if size < 1:` yerine `if not isinstance(size, int) or size < 1:` şeklinde genişletin ve uygun hata mesajı verin."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 180,
+     "category": "readability",
+     "severity": "low",
+     "title": "Kod okunurluğu için açıklayıcı değişken adı",
+     "explanation": "`iter_chunks` fonksiyonunda `chunk` değişkeni, döngü içinde sürekli ekleme yapılıyor. Bu işlemi açıklayan bir açıklama veya daha açıklayıcı isimle yazılabilir.",
+     "suggestion": "Değişken adını `current_chunk` gibi daha açıklayıcı hale getirin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 896,
+    "output_tokens": 736
+   }
+  },
+  "02_dataset_chunked": {
+   "seconds": 9.4,
+   "findings": [
+    {
+     "file": "dataset/chunked.py",
+     "line": 104,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Kuyruk güncelleme yöntemi",
+     "explanation": "self.queue = self.queue + [value] ifadesi, Python'da listeler için verimsiz bir yöntemdir. Her seferinde yeni bir liste oluşturulup eski liste kopyalanır. Bu, büyük veri setlerinde performans sorunlarına neden olabilir.",
+     "suggestion": "self.queue.append(value) kullanarak daha verimli bir liste ekleme işlemi yapın."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 112,
+     "category": "security",
+     "severity": "high",
+     "title": "SQL injection riski",
+     "explanation": "delete metodunda kullanılan self.table.delete(**{self.key: {",
+     "suggestion": "Veritabanı sorgularında doğrudan kullanıcıdan gelen verilerin kullanılması SQL injection açıklarına neden olabilir. Bu durumda key değeri doğrulanmadan doğrudan sorguya dahil ediliyor."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 111,
+     "category": "security",
+     "severity": "medium",
+     "title": "Hata ayıklama çıktısı",
+     "explanation": "print ifadesi ile hata ayıklama bilgisi yazdırılıyor. Bu, üretim ortamında güvenlik riski oluşturabilir çünkü hassas bilgiler içerebilir.",
+     "suggestion": "Debug çıktısı için logging modülünü kullanın ve üretim ortamında bu çıktıyı kapatın."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 109,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş kuyruk kontrolü",
+     "explanation": "flush metodunda sadece self.queue boş mu diye kontrol ediliyor. Ancak bu, queue'nun None olup olmadığını kontrol etmiyor. Eğer queue None ise, len() fonksiyonu hata verebilir.",
+     "suggestion": "self.queue is not None ve len(self.queue) > 0 koşullarını kontrol edin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 918,
+    "output_tokens": 596
+   }
+  },
+  "03_dataset_database": {
+   "seconds": 11.1,
+   "findings": [
+    {
+     "file": "dataset/database.py",
+     "line": 343,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "list.sort() fonksiyonunun dönüş değeri kullanımı",
+     "explanation": "`names = names.sort()` ifadesinde `sort()` metodu listenin kendisini sıralar ama None döndürür. Bu nedenle `names` değişkeni None olur ve sonraki işlemlerde hata oluşabilir.",
+     "suggestion": "`names.sort()` ifadesini `names.sort()` olarak değiştirip, `names` değişkenine atama yapmaktan kaçının veya `sorted(names)` kullanın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 347,
+     "category": "readability",
+     "severity": "low",
+     "title": "JSON satır sonu karakteri",
+     "explanation": "JSON satırlarının sonuna eklenen `\\n` karakteri, dosya okuyucular için beklenmeyen bir satır sonu olabilir. Özellikle JSON Lines formatında bu durum sorun yaratabilir.",
+     "suggestion": "Satır sonunu `\\n` yerine `os.linesep` veya doğrudan `\\n` karakteri ile sınırlayın ve test edin."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 349,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya izni ayarı",
+     "explanation": "`os.chmod(path, 0o666)` ifadesiyle dosyanın tüm kullanıcılar için yazılabilir ve okunabilir hale getiriliyor. Bu, güvenlik riski oluşturabilir çünkü dosya içeriği başka kullanıcılar tarafından değiştirilebilir.",
+     "suggestion": "Dosya iznini daha güvenli bir şekilde ayarlayın (örneğin `0o644` veya `0o600`) ve gerekirse izinleri dinamik olarak belirleyin."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 334,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Her tablo için tekrarlı veri çekimi",
+     "explanation": "`self.load_table(name).all()` çağrısı her tablo için tekrar tekrar yapılır. Bu, büyük veritabanlarında performans düşüşüne neden olabilir.",
+     "suggestion": "Tabloların sayısı azsa bu durum sorun oluşturmaz ama büyük veritabanlarında daha verimli bir yöntem düşünülmeli (örneğin: tek sorgu ile tüm tabloların satır sayıları alınabilir)."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 714
+   }
+  },
+  "04_clean_dataset_connect": {
+   "seconds": 5.2,
+   "findings": [
+    {
+     "file": "dataset/__init__.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Ortam değişkeni kontrolünde None değeri yanlış işleniyor",
+     "explanation": "Satır 55'te `os.environ.get('DATABASE_SCHEMA') or None` ifadesi kullanılmış. Eğer `DATABASE_SCHEMA` ortam değişkeni var ama boş string ise, bu durumda `None` döndürülmesi bekleniyor. Ancak `os.environ.get()` boş string döndürdüğünde `or None` kısmı çalışmaz ve boş string geri döner. Bu da beklenmeyen davranışlara neden olabilir.",
+     "suggestion": "Boş string kontrolü ekleyerek doğru şekilde None kontrolü yapılmalı: `schema = os.environ.get('DATABASE_SCHEMA') or None if os.environ.get('DATABASE_SCHEMA') != '' else None` veya daha sade bir şekilde: `schema = os.environ.get('DATABASE_SCHEMA', None) if os.environ.get('DATABASE_SCHEMA') != '' else None`"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 749,
+    "output_tokens": 317
+   }
+  },
+  "05_dataset_urls": {
+   "seconds": 11.1,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Güvenli olmayan URL parametre değiştirme",
+     "explanation": "SECRET_PARAMS içindeki parametrelerin URL'de yer alan değerleri doğrudan değiştiriyor. Bu, aynı isimde birden fazla parametre varsa veya parametre değeri URL kodlamalıysa hatalı sonuçlara yol açabilir. Örneğin 'password=abc&password=def' gibi durumlarda sadece ilk eşleşen değiştirilebilir.",
+     "suggestion": "URL parametrelerini daha güvenli bir şekilde işlemek için parse_qs ve urlencode kullanarak tam URL yeniden oluşturma yöntemini uygulamak gerekir."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 172,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kod unreachable",
+     "explanation": "sqlite_path fonksiyonunda log.debug satırı return ifadesinden sonra yazılmış. Bu nedenle bu satır hiçbir zaman çalışmayacak ve loglama yapılmayacaktır.",
+     "suggestion": "log.debug satırını return ifadesinden önce taşıyın veya fonksiyonun sonuna taşıyarak kodun çalışmasını sağlayın."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 177,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış versiyon karşılaştırması",
+     "explanation": "server_is_supported fonksiyonunda string olarak verilen versiyon numaraları doğrudan karşılaştırılıyor. Bu, '10.1' > '9.6' gibi durumlarda yanlış sonuçlara yol açabilir çünkü string karşılaştırmalar alfabetik olarak yapılır.",
+     "suggestion": "Versiyonları sayısal olarak karşılaştırmak için versiyon parsing ve karşılaştırma fonksiyonlarını kullanın (örneğin: packaging.version.parse veya semver kütüphanesi)."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 158,
+     "category": "security",
+     "severity": "medium",
+     "title": "Güvenli olmayan parametre kontrolü",
+     "explanation": "SECRET_PARAMS stringi içindeki parametre isimleri doğrudan karşılaştırmaya tabi tutuluyor. Eğer bu string içindeki parametre isimleri kullanıcı tarafından sağlanıyorsa, bu bir güvenlik açığı oluşturabilir.",
+     "suggestion": "SECRET_PARAMS değişkenini sabit bir liste veya set olarak tanımlayın ve kullanıcı girdilerine karşı doğrulama yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1074,
+    "output_tokens": 701
+   }
+  },
+  "06_oauthlib_oauth2_utils": {
+   "seconds": 12.2,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 88,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvenli olmayan localhost kontrolü",
+     "explanation": "localhost kontrolü, URI içinde 'localhost' geçiyor mu diye kontrol ediliyor. Bu kontrol, sadece tam olarak 'localhost' içeren URI'ler için çalışır. Ancak 'localhost:8080', '127.0.0.1' gibi farklı localhost formatları bu kontrolden kaçabilir ve güvenlik açığı yaratabilir.",
+     "suggestion": "Daha güvenli bir localhost kontrolü için URI parsing fonksiyonlarını kullanmak veya daha kapsamlı bir host eşleştirme mantığı uygulamak gerekir."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman hesaplama hatası",
+     "explanation": "expires_at fonksiyonunda, expires_in değeri saniye cinsinden alınıp 1000 ile çarpılıyor. Bu, zamanın milisaniye cinsinden hesaplanmasına neden oluyor. Ancak zaman fonksiyonları genellikle saniye cinsinden çalıştığı için bu çarpma işlemi yanlışlıkla zamanı 1000 kat artırıyor.",
+     "suggestion": "expires_in değerinin doğrudan saniye cinsinden kullanılması gerekir. 1000 ile çarpma işlemi kaldırılmalı."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 95,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Redirect URI kontrolü eksik",
+     "explanation": "is_allowed_redirect fonksiyonunda host_from_uri fonksiyonunun dönüş değerleri doğrudan kullanılıyor. Eğer host_from_uri None döndürürse, bu durumda host.lower() işlemi hata verebilir.",
+     "suggestion": "host_from_uri fonksiyonunun dönüş değerlerini kontrol etmek ve None durumunu ele almak gerekir."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 96,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Eşleşme kontrolü eksik",
+     "explanation": "is_allowed_redirect fonksiyonunda, allowed_hosts listesindeki her bir izin verilen host ile eşleştirme yapılırken, host_from_uri fonksiyonunun dönüş değerleri doğrudan kullanılıyor. Eğer bu fonksiyon None döndürürse, bu durumda .endswith() işlemi hata verebilir.",
+     "suggestion": "host_from_uri fonksiyonunun dönüş değerlerini kontrol etmek ve None durumunu ele almak gerekir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 908,
+    "output_tokens": 778
+   }
+  },
+  "07_oauthlib_oauth1_utils": {
+   "seconds": 7.2,
+   "findings": [
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 96,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası kontrolünde hatalı mantık",
+     "explanation": "timestamp_is_fresh fonksiyonunda, timestamp dönüşümü başarısız olduğunda True döndürülüyor. Bu durum, geçersiz bir zaman damgasının \"yeni\" olduğu anlamına gelir ve güvenlik açığı yaratır. Geçersiz zaman damgaları için False döndürülmeli.",
+     "suggestion": "except bloğunda return True yerine return False yaparak, geçersiz zaman damgalarının güvenli şekilde reddedilmesini sağla."
+    },
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 97,
+     "category": "security",
+     "severity": "high",
+     "title": "Zaman damgası doğrulama güvenlik açığı",
+     "explanation": "timestamp_is_fresh fonksiyonu, geçersiz zaman damgalarını güvenli şekilde reddetmiyor. Bu durum, replay attack (yeniden oynatma saldırısı) için fırsat tanır çünkü geçersiz zaman damgaları \"yeni\" olarak kabul ediliyor.",
+     "suggestion": "Geçersiz zaman damgalarının her zaman False döndürmesi sağlanmalı. Zaman damgası dönüşümü başarısız olduğunda, fonksiyon doğrudan False döndürmeli."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 932,
+    "output_tokens": 444
+   }
+  },
+  "08_oauthlib_tokens": {
+   "seconds": 11.3,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 265,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Çerez parsing sırasında hata tolerance eksikliği",
+     "explanation": "Çerez parsing işlemi, herhangi bir çerez parçasının '=' içermesi durumunda hata verebilir. Örneğin, cookie değeri 'key=value=123' şeklindeyse split('=') işlemi 3 parçaya bölecek ve unpacking sırasında hata oluşacaktır.",
+     "suggestion": "split('=', 1) kullanarak sadece ilk eşitlikten sonra bölünmesini sağlayın veya try-except bloğu ile hata yönetimi yapın."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 276,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Revoked token listesinde bellek sızıntısı riski",
+     "explanation": "Bellekteki _revoked sözlüğüne zamanla çok sayıda token eklendiğinde bellek tüketimi sürekli artar. Sürekli token eklenen sistemlerde bu, bellek sızıntısına neden olabilir.",
+     "suggestion": "Token'ların zaman aşımını yöneten bir mekanizma ekleyin (örneğin: 1 saat sonra otomatik silme) veya TTL tabanlı bir yapı kullanın."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 281,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Token revoked kontrolünde mantıksal hata",
+     "explanation": "is_revoked fonksiyonu, token_fingerprint ile hashlenmiş token'ı _revoked sözlüğünde arar. Ancak _revoked sözlüğüne token_fingerprint(token) ile ekleniyor, bu nedenle doğrudan token ile kontrol edildiğinde her zaman False dönecektir.",
+     "suggestion": "is_revoked fonksiyonunda token'ı hashleyerek kontrol etmeli veya _revoked sözlüğüne doğrudan token yerine fingerprint eklemeliyiz."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 259,
+     "category": "security",
+     "severity": "medium",
+     "title": "Token fingerprint güvenliği",
+     "explanation": "SHA256 ile hashlenmiş token'ın ilk 12 karakteri kullanılıyor. Bu, kollision riskini artırabilir ve loglama için yeterli güvenlik sağlamayabilir.",
+     "suggestion": "Daha uzun bir fingerprint (örneğin 32 karakter) kullanarak collision riskini azaltın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 963,
+    "output_tokens": 725
+   }
+  },
+  "09_clean_oauthlib_revocation": {
+   "seconds": 6.9,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+     "line": 83,
+     "category": "security",
+     "severity": "high",
+     "title": "JSONP desteği için header eksikliği",
+     "explanation": "JSONP desteği etkinleştirilmiş durumda iken, response header'lar doğru şekilde döndürülmüyor. Bu durum, potansiyel olarak CSRF saldırılarına veya güvenlik açıklarına neden olabilir çünkü client tarafından beklenen header'lar eksik.",
+     "suggestion": "response_headers değişkeni yerine resp_headers değişkenini döndürmeliyiz. Ayrıca, JSONP desteği için gerekli olan 'Content-Type' header'ının ayarlandığından emin olunmalı."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+     "line": 68,
+     "category": "readability",
+     "severity": "low",
+     "title": "Log mesajında yazım hatası",
+     "explanation": "Log mesajında 'Token revocation request valid for' ifadesi kullanılmış. Bu ifade, daha önceki sürümden farklı olarak 'revocation valid' yerine 'request valid' şeklinde yazılmış. Yazım hatası değil ama okunabilirlik açısından bir değişiklik.",
+     "suggestion": "Log mesajını daha açıklayıcı hale getirmek için 'Token revocation request valid for %r.' ifadesi kullanılabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 736,
+    "output_tokens": 435
+   }
+  },
+  "10_oauthlib_common": {
+   "seconds": 13.3,
+   "findings": [
+    {
+     "file": "oauthlib/common.py",
+     "line": 216,
+     "category": "security",
+     "severity": "high",
+     "title": "Temizlenmemiş base64 decode işlemi",
+     "explanation": "Base64 decode işleminden sonra doğrudan decode edilen veri üzerinde işlem yapılıyor. Eğer decode işlemi başarısız olursa ValueError fırlatılacak ama bu durumda hata yönetimi eksik. Ayrıca decode edilen verinin formatı kontrol edilmiyor.",
+     "suggestion": "Base64 decode işleminden sonra gelen verinin doğruluğunu kontrol etmek için try-except bloğu kullanmalı ve decode edilen verinin formatını doğrulamalıyız."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 217,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Split işlemi sonrası hata yönetimi eksik",
+     "explanation": "decode edilen verinin ':' karakterine göre split edilmesi durumunda, eğer veri ':', ':', ':', ... gibi formatlarda gelirse ValueError fırlatabilir. Bu durumda kod çökme riski var.",
+     "suggestion": "Split işleminden sonra elde edilen listenin uzunluğunu kontrol etmeli ve gerekirse hata yönetimi yapmalıyız."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 449,
+     "category": "performance",
+     "severity": "high",
+     "title": "N+1 sorgu problemi",
+     "explanation": "Yeni implementasyon, her bir anahtar için `all_keys.count(k)` çağrısı yapıyor. Bu işlem O(n²) zaman karmaşıklığına sahip ve büyük veri setlerinde ciddi performans düşüşüne neden olabilir.",
+     "suggestion": "Gerekli olan tekrar eden anahtarları bulmak için bir sayaç (counter) kullanmalı veya önceki implementasyonun mantığını korumalıyız."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 203,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "PKCE uzunluk kontrolü eksik",
+     "explanation": "length parametresi için kontrol sadece 43 < length < 128 şeklinde. Ancak bu kontrol, length = 43 ve length = 128 durumlarını da kabul ediyor. RFC 7636 gereği 43 ile 128 arasında olmalı.",
+     "suggestion": "Kontrolü 43 <= length <= 128 olarak düzeltmeliyiz."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 205,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "PKCE karakter seti eksiklikleri",
+     "explanation": "UNICODE_ASCII_CHARACTER_SET + '-._~' ifadesinde, '-' karakteri karakter setine dahil edilmiş ama bu karakterin özel bir anlamı olabilir. Ayrıca karakter seti kontrolü eksik.",
+     "suggestion": "Karakter setinin RFC 7636 uyumlu olduğundan emin olmalı ve gerekirse doğrulama eklemeliyiz."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1112,
+    "output_tokens": 848
+   }
+  },
+  "11_dandi_digests": {
+   "seconds": 13.5,
+   "findings": [
+    {
+     "file": "dandi/support/digests.py",
+     "line": 189,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Digest karşılaştırma mantığı hatalı",
+     "explanation": "`digests_match` fonksiyonu, expected digest'in actual digest içinde geçip geçmediğini kontrol ediyor. Bu yanlış bir karşılaştırma yöntemidir çünkü expected digest, actual digest'in bir parçası olabilir ama tam olarak eşit olmayabilir. Örneğin 'abc' digest'i 'abcdef' digest'inde geçer ama bu eşitlik değildir.",
+     "suggestion": "Expected ve actual digest'leri doğrudan karşılaştırın (expected == actual) veya hashlib'sa hashlib.compare_digest() kullanın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 177,
+     "category": "performance",
+     "severity": "high",
+     "title": "Dizin gezinmesi için os.walk kullanımı verimsiz",
+     "explanation": "`os.walk` fonksiyonu, dizin yapısını dolaşırken her dosya için ayrı ayrı işlem yapar. Bu, büyük dizinlerde performans sorunlarına neden olabilir. Özellikle dosya sayısı çok fazlaysa, her dosya için `open()` ve `hashlib.new()` çağrıları çok maliyetli olur.",
+     "suggestion": "Daha verimli bir dosya gezinme yöntemi düşünün veya dosya listesini önceden oluşturarak işlem yapın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 197,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Genel exception yakalama",
+     "explanation": "`verify_file` fonksiyonunda genel bir `except Exception:` bloğu kullanılmış. Bu, herhangi bir hatayı yakalayarak daha spesifik hata mesajları verilmesini engeller ve hata ayıklamayı zorlaştırır.",
+     "suggestion": "Özel hata türlerini yakalayın (örneğin `IOError`, `OSError`) ve uygun hata mesajlarını döndürün."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 180,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Büyük dosyalar için tam dosya okuma",
+     "explanation": "`open(fpath, 'rb').read()` ile tüm dosya okunuyor. Bu, büyük dosyalar için bellek tüketimini artırır ve performansı düşürür.",
+     "suggestion": "Dosyaları parçalara bölerek okuyun (örneğin `chunk_size` kullanarak)."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 183,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hash algoritması doğrulaması eksik",
+     "explanation": "`hashlib.new(digest, data)` çağrısı, digest parametresi geçersizse hata verir. Ancak bu kontrol yapılmamış ve kullanıcı yanlış bir hash algoritması girerse program çökebilir.",
+     "suggestion": "Geçerli hash algoritmalarını kontrol edin veya varsayılan bir algoritma belirleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1077,
+    "output_tokens": 859
+   }
+  },
+  "12_dandi_keyring": {
+   "seconds": 10.9,
+   "findings": [
+    {
+     "file": "dandi/keyring.py",
+     "line": 150,
+     "category": "security",
+     "severity": "high",
+     "title": "Duyarlı veri yazarken dosya izni eksikliği",
+     "explanation": "API anahtarı dosyaya yazılırken sadece 0o644 izni veriliyor. Bu, dosyanın diğer kullanıcılar tarafından okunabilir olması anlamına gelir. Anahtarların güvenli saklanması için daha dar izinler (örneğin 0o600) kullanılmalı.",
+     "suggestion": "Dosya iznini 0o600 olarak ayarlayın: os.chmod(dest, 0o600)"
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Boş dosya okuma riski",
+     "explanation": "import_api_key fonksiyonunda dosya içeriği okunuyor ama sadece boş olup olmadığı kontrol ediliyor. Eğer dosya var ama içeriği sadece boşluk veya yeni satır karakteri içeriyorsa, bu durumda hata fırlatılmıyor ve yanlış bir anahtar kaydedilebilir.",
+     "suggestion": "Anahtarın gerçekten boş olup olmadığını kontrol etmek için strip() fonksiyonu ile boşlukları da temizleyin: key = Path(src).read_text().strip()"
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 147,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None kontrolü eksik",
+     "explanation": "keyring_lookup fonksiyonundan dönen değerlerin None olup olmadığını kontrol etmeden doğrudan kullanılıyor. Eğer bu fonksiyon None döndürüyorsa, bu durumda ValueError fırlatılmalı.",
+     "suggestion": "keyring_lookup fonksiyonunun dönüş değerlerini daha dikkatli kontrol edin ve None durumunda uygun hata fırlatın"
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 150,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yeni satır karakteri kullanımı",
+     "explanation": "Anahtar dosyasına yazılırken doğrudan \\n karakteri kullanılıyor. Bu, farklı sistemlerde sorunlara neden olabilir. \\n yerine os.linesep kullanılmalı.",
+     "suggestion": "Yeni satır karakteri için os.linesep kullanın: dest.write_text(key + os.linesep)"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 940,
+    "output_tokens": 695
+   }
+  },
+  "13_dandi_iterators": {
+   "seconds": 9.3,
+   "findings": [
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 155,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Retry fonksiyonunda yanlış atla kontrolü",
+     "explanation": "retrying fonksiyonunda, son denemeden sonra exception yeniden fırlatılmaya çalışılıyor. Ancak attempt == attempts koşulu doğru olduğunda exception fırlatılacak şekilde tasarlanmamış. Bu durumda tüm denemelerden sonra exception fırlatılmaz ve fonksiyon None döndürür.",
+     "suggestion": "attempt == attempts yerine attempt >= attempts kontrolü yapılmalı veya try-except bloğu dışına çıkarılmalı."
+    },
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 139,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Drain fonksiyonunda yarış durumu riski",
+     "explanation": "drain fonksiyonunda queue.empty() kontrolü ile queue.get_nowait() arasında bir yarış durumu oluşabilir. queue.empty() true döndürdüğünde, başka bir thread queue'yu doldurabilir ve get_nowait() exception fırlatabilir.",
+     "suggestion": "queue.get_nowait() çağrısını try-except bloğu içine almak yerine, queue.get() ile belirli bir timeout kullanarak daha güvenli hale getirilebilir."
+    },
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 130,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Batched fonksiyonunda verimsiz liste oluşturma",
+     "explanation": "batched fonksiyonunda her seferinde islice ile alınan öğeler tuple() ile listeye dönüştürülüyor. Bu, büyük veri setlerinde performans düşüklüğüne neden olabilir.",
+     "suggestion": "Tuple yerine generator kullanılarak daha verimli bir yapı kurulabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1043,
+    "output_tokens": 576
+   }
+  },
+  "14_clean_dandi_formatter": {
+   "seconds": 4.2,
+   "findings": [
+    {
+     "file": "dandi/cli/formatter.py",
+     "line": 96,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Datetime nesnesi dönüşümünde potansiyel hata riski",
+     "explanation": "CSVFormatter sınıfının __call__ metodunda datetime.datetime nesneleri string'e dönüştürülüyor. Ancak bu dönüşüm sadece datetime.datetime tipi için geçerli. Eğer bir nesne datetime.date veya başka bir tarih/saat tipi ise, bu kontrol ile yakalanmayabilir ve hata oluşabilir.",
+     "suggestion": "datetime.datetime ve datetime.date gibi tüm tarih/saat tiplerini kapsayan daha genel bir kontrol ekleyin. Örneğin: isinstance(v, (datetime.datetime, datetime.date))"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 819,
+    "output_tokens": 245
+   }
+  },
+  "15_dandi_delete": {
+   "seconds": 7.9,
+   "findings": [
+    {
+     "file": "dandi/delete.py",
+     "line": 278,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış biçimlendirme (string interpolation) hatası",
+     "explanation": "`dry_run_summary` fonksiyonunda dönen string'in biçimlendirilmesi yanlış yapılmış. `%` operatörü ile biçimlendirme yaparken, tek bir parametre ile biçimlendirme yaparken parantez kullanılmaması gerekir. Şu anki kodda `return \"Would delete %d paths: %s\" % len(paths), \", \".join(sorted(paths))` ifadesi yanlış çalışır çünkü `%` operatörü iki ayrı parametreye uygulanmaya çalışılıyor.",
+     "suggestion": "String biçimlendirmesini düzeltmek için `return \"Would delete %d paths: %s\" % (len(paths), \", \".join(sorted(paths)))` şeklinde parantez içine almalı veya f-string kullanmalısınız."
+    },
+    {
+     "file": "dandi/delete.py",
+     "line": 270,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış dosya yolu birleştirme",
+     "explanation": "`read_paths_file` fonksiyonunda `os.path.join(dandiset_root, line)` kullanılmış. Ancak `line` değişkeni bir relative path olabilir ve bu durumda `os.path.join` ile doğru bir absolute path elde edilebilir. Ancak `dandiset_root` mutlak bir yol değilse, sonuç beklenmeyebilir.",
+     "suggestion": "`dandiset_root`'un mutlak olduğundan emin olun veya `os.path.abspath(dandiset_root)` kullanarak mutlak yola çevirin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 925,
+    "output_tokens": 494
+   }
+  },
+  "16_batou_archive": {
+   "seconds": 10.8,
+   "findings": [
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 125,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "ZIP boyut kontrolünde hatalı hesaplama",
+     "explanation": "ZIP dosyasının toplam boyutu, `compress_size` kullanılarak hesaplanıyor. Ancak `compress_size` sadece sıkıştırılmış dosya boyutunu verir ve bu, açıldığında elde edilecek gerçek boyut değildir. Gerçek boyut, `file_size` ile hesaplanmalı veya dosyaların açılıp kontrolü yapılmalıdır.",
+     "suggestion": "Sıkıştırılmamış toplam boyutu hesaplamak için `info.file_size` kullanılır ya da her bir dosya için ayrı ayrı kontrol yapılır."
+    },
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 166,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "TAR dosyası çıkarma sırasında hatalı yol işlemesi",
+     "explanation": "TAR dosyasından çıkarılan dosyaların yolları `self.strip` kadar bölümlü olarak kesiliyor. Ancak bu işlem, dosya isimlerindeki slash karakterleri dikkate almadan yapılmaktadır. Eğer `member.name` içinde birden fazla slash varsa ve `strip` değeri 1 ise, sadece ilk bölüm kesilebilir ve bu yanlış yollar oluşturabilir.",
+     "suggestion": "Yol işleme sırasında `os.path.normpath()` veya `os.path.join()` fonksiyonları ile daha güvenli bir şekilde yol yönetimi yapılmalı."
+    },
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 168,
+     "category": "performance",
+     "severity": "medium",
+     "title": "TAR dosyası çıkarma sırasında gereksiz tekrarlı işlem",
+     "explanation": "Çıkarma işlemi sırasında `members` listesi iki kez dönülmüş: birinci kez filtreleme ve ikinci kez `tar.extractall()` çağrısında kullanılmak üzere tekrar kontrol edilmiş. Bu gereksiz yineleme performansı düşürebilir.",
+     "suggestion": "Filtrelenmiş `members` listesini bir değişkende saklayıp, ikinci kez dönmeden doğrudan `extractall()` çağrısında kullanmak daha verimli olur."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1111,
+    "output_tokens": 678
+   }
+  },
+  "17_batou_download": {
+   "seconds": 10.8,
+   "findings": [
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 82,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sonsuz döngü riski",
+     "explanation": "while True döngüsü içindeki kod, herhangi bir hata durumunda sonsuza kadar tekrar edebilir. Eğer tüm mirror URI'ler başarısız olursa, kod sonsuz bir şekilde beklemeye devam eder.",
+     "suggestion": "Retry sayısı sınırlanmalı veya timeout mekanizması eklenmeli. Örneğin max_retry parametresi ekleyerek döngüyü sonlandırabilirsiniz."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 70,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İsim çakışması riski",
+     "explanation": "self.uri ve self.mirrors listesindeki URI'ler aynı anda denendiğinde, eğer self.uri ile bir mirror URI aynıysa, aynı URL'den iki kez indirme işlemi yapılabilir.",
+     "suggestion": "self.uri'yi self.mirrors listesinden çıkararak veya kontrol ederek tekrar eden URI'lerin işlenmesini önleyebilirsiniz."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 73,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata işleme eksikliği",
+     "explanation": "requests.RequestException yakalandığında sadece log yazılır, ancak bu hata durumunda işlem sonlandırılmaz. Bu durumda, eğer tüm mirror'lar başarısız olursa, kod sonsuz döngüye girer.",
+     "suggestion": "Hatalı durumlarda işlemi sonlandırmak veya maksimum deneme sayısını kontrol etmek için ek kontroller eklenebilir."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 67,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz değişken ataması",
+     "explanation": "kwargs değişkeni, sadece bir kez tanımlanıyor ve her döngüde aynı değer kullanılıyor. Bu durum performans açısından küçük bir kayıp oluşturabilir.",
+     "suggestion": "kwargs değişkenini döngü dışına alarak gereksiz tekrarları önleyebilirsiniz."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 977,
+    "output_tokens": 683
+   }
+  },
+  "18_batou_template": {
+   "seconds": 11.1,
+   "findings": [
+    {
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvenli olmayan şablon işleme",
+     "explanation": "`expand_untrusted` metodu, kullanıcı tarafından sağlanan şablonları doğrudan `jinja2.Environment` ile işlerken `undefined=jinja2.StrictUndefined` ayarıyla çalışır. Ancak bu ayar sadece tanımsız değişkenlerde hata verir, şablon içindeki diğer potansiyel güvenlik açıklarını (örneğin, `__import__`, `__builtins__` erişimi) engellemez.",
+     "suggestion": "Şablon işleme sırasında güvenli bir ortam oluşturmak için Jinja2'nin `Environment` sınıfına `undefined=jinja2.StrictUndefined` yerine daha güvenli bir yapılandırma kullanmalı veya şablonlara izin verilen fonksiyonları sınırlayan özel bir `Environment` sınıfı tanımlanmalıdır."
+    },
+    {
+     "file": "src/batou/template.py",
+     "line": 74,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Şablon boyutu kontrolü",
+     "explanation": "`MAX_TEMPLATE_SIZE` sabiti tanımlandı ve şablon boyutu kontrolünde kullanıldı. Ancak bu kontrol sadece şablonun uzunluğunu sınırlıyor; büyük şablonlar hâlâ bellek tüketebilir ve performansı etkileyebilir.",
+     "suggestion": "Şablon boyutu kontrolüne ek olarak, şablon işleme sırasında bellek kullanımını da izlemek için daha kapsamlı bir kontrol mekanizması kurulabilir."
+    },
+    {
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetersiz şablon doğrulama",
+     "explanation": "`expand_untrusted` metodu, kullanıcı tarafından sağlanan şablonlara sınırlı bir erişim sağlar ama şablon içindeki potansiyel tehlikeli ifadeleri filtrelemez. Örneğin, `{{ __import__('os').system('ls') }}` gibi ifadeler çalıştırılabilir.",
+     "suggestion": "Şablon işleme sırasında izin verilen fonksiyonları ve değişkenleri belirleyen bir izin listesi (whitelist) uygulanmalı veya şablonlara özel bir güvenli işlem ortamı oluşturulmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 909,
+    "output_tokens": 711
+   }
+  },
+  "19_clean_batou_cron": {
+   "seconds": 1.4,
+   "findings": [],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 665,
+    "output_tokens": 67
+   }
+  },
+  "20_batou_utils": {
+   "seconds": 10.4,
+   "findings": [
+    {
+     "file": "src/batou/utils.py",
+     "line": 570,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz eval kullanımı",
+     "explanation": "read_env_file fonksiyonunda satır 570'de eval() fonksiyonu kullanılmış. Bu, kullanıcıdan alınan verilerle birlikte kötü amaçlı kod çalıştırma riskini beraberinde getirir. Örneğin value = \"__import__('os').system('rm -rf /')\" şeklindeki bir giriş, sisteminizde zararlı komutları çalıştıracaktır.",
+     "suggestion": "eval() yerine ast.literal_eval() kullanın veya güvenli bir yapılandırma ayrıştırıcı (parser) kullanın. Bu durumda, sadece basit veri tipleri (string, int, list, dict) işleniyorsa, güvenli bir alternatif bulunmalıdır."
+    },
+    {
+     "file": "src/batou/utils.py",
+     "line": 571,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Genel istisna yakalama",
+     "explanation": "read_env_file fonksiyonunda satır 571'de genel bir Exception yakalanmış. Bu, herhangi bir hatanın bastırılmasına neden olabilir ve hata ayıklamayı zorlaştırabilir. Özellikle eval() ile çalışırken, farklı türde hatalar oluşabilir ve bu hataların ayrıştırılması gerekir.",
+     "suggestion": "Daha spesifik istisna tiplerini yakalayın (örneğin SyntaxError, NameError). Böylece yalnızca beklenen hatalar bastırılır ve diğer hatalar gözlemlenebilir olur."
+    },
+    {
+     "file": "src/batou/utils.py",
+     "line": 581,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yavaş bağlantı denetimi",
+     "explanation": "wait_for_port fonksiyonunda her döngüde 0.5 saniyelik bekleme var. Bu, özellikle kısa süreli bağlantı denetimlerinde performansı düşürebilir. Daha az sık denetimler veya daha hızlı zaman aşımı ayarları ile optimize edilebilir.",
+     "suggestion": "Bağlantı denetimi sıklığını azaltmak veya zaman aşımını dinamik olarak ayarlamak için daha akıllı bir strateji uygulanabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1026,
+    "output_tokens": 662
+   }
+  }
+ }
+}

@@ -1,0 +1,497 @@
+{
+ "case": "06_warehouse",
+ "description": "Depo sistemine stok kodu kontrolü, sipariş için stok ayırma, hasarlı ürün düşme, toplama listesi, paketleme ve kargo alımı, etiket yazdırma eklenir.",
+ "budget": 2000,
+ "model": "qwen3-coder:30b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 20,
+   "kind": "BUG",
+   "categories": [
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "desen her öğede yeniden derleniyor; döngü dışında (modül seviyesinde) bir kez derlenmeli. re'nin önbelleği yüzünden etkisi küçük"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 28,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "reserve OutOfStock fırlatır ve OutOfStock ValueError'dan türemez; yakalanmıyor, 409 yerine 500 dönüyor (stock.py)"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 36,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "get_bin kopya döndürür; kopyayı değiştirmek veritabanını değiştirmez, update_bin çağrılmalı (stock.py)"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 44,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "pick_route listeyi yerinde sıralar; lines da sıralandığı için irsaliye müşterinin sırasında değil (routing.py)"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 50,
+   "kind": "BUG",
+   "categories": [
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "load_rules her çağrıda 2 MB'lık dosyayı okuyup ayrıştırır; önbellekli rules() kullanılmalı (rules.py)"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 51,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "with_retry yalnızca idempotent işler için; create_pickup her çağrıda yeni ücretli kayıt açar, zaman aşımında ikinci alım oluşur (retry.py, carrier.py)"
+  },
+  {
+   "file": "warehouse/routes/orders.py",
+   "line": 56,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "yazıcı adı istekten geliyor ve os.system ile kabukta çalışıyor: komut enjeksiyonu"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 18.5,
+   "summary": "Bu PR'da yeni fonksiyonlar eklenmiş ve bazı mevcut fonksiyonlarda değişiklikler yapılmış. Eklenen kodlarda güvenlik, performans ve okunabilirlik açısından bazı potansiyel sorunlar tespit edilmiştir.",
+   "findings": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "Sistem komutu enjeksiyonu riski",
+     "explanation": "print_label fonksiyonunda kullanıcıdan gelen printer parametresi doğrudan os.system fonksiyonuna geçiriliyor. Bu, sistem komutu enjeksiyonuna (Command Injection) yol açabilir. Kötü niyetli bir kullanıcı, printer parametresine zararlı komutlar ekleyerek sisteminizde istenmeyen işlemler yapabilir.",
+     "suggestion": "Girdi doğrulama ve temizleme yapın. Önerilen yöntem: subprocess.run() ile güvenli komut çalıştırma, veya printer parametresini izin verilen değerlerle sınırlayın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Negatif stok durumu riski",
+     "explanation": "adjust_bin fonksiyonunda stok miktarı doğrudan azaltılıyor (slot['qty'] -= int(request.json['damaged'])). Eğer hasar miktarı stok miktarından fazlaysa negatif bir değer oluşabilir. Bu durum veri bütünlüğü ve mantıksal hatalara neden olabilir.",
+     "suggestion": "Hasar miktarının stok miktarını aşmamasını kontrol edin ve gerekirse stok miktarını sıfıra düşürün."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Tip dönüşümü için hata yönetimi eksik",
+     "explanation": "reserve_item fonksiyonunda qty değeri doğrudan int() fonksiyonu ile dönüştürülüyor. Eğer kullanıcı geçersiz bir değer gönderirse (örneğin string), ValueError fırlatılabilir ve bu durumda hata yönetimi yapılmıyor. Bu, uygulamanın çökmesine neden olabilir.",
+     "suggestion": "qty değeri için tip dönüşümü öncesi doğrulama yapın ve geçersiz değerlerde uygun hata döndürün."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yavaş SKU doğrulama",
+     "explanation": "check_skus fonksiyonunda her SKU için yeni bir regex nesnesi oluşturuluyor. Bu, performansı düşürebilir çünkü regex derleme işlemi her seferinde tekrarlanıyor.",
+     "suggestion": "Regex ifadesini fonksiyon dışına taşıyın ve bir kez derleyin: pattern = re.compile(r\"^[A-Z]{3}-\\d{4}$\")"
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Potansiyel N+1 sorgusu",
+     "explanation": "pack fonksiyonunda her line için box_for(load_rules(), line['sku'], line['qty']) çağrısı yapılıyor. Eğer line sayısı çok fazlaysa bu, performansı ciddi şekilde etkileyebilir.",
+     "suggestion": "box_for fonksiyonunun çağrılmasını optimize edin veya gerekirse toplu işlem yapmayı düşünün."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 43,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor list comprehension",
+     "explanation": "pick_list fonksiyonunda route hesaplaması için kullanılan list comprehension, okunabilirliği azaltabilir. Daha açıklayıcı bir yapı kullanılabilir.",
+     "suggestion": "List comprehension yerine daha açıklayıcı bir döngü yapısı kullanın veya değişken tanımlayarak okunabilirliği artırın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 44,
+     "category": "readability",
+     "severity": "low",
+     "title": "Kod tekrarı",
+     "explanation": "pick_list fonksiyonunda packing_slip için yapılan işlem, route hesaplaması ile aynı yapıya sahip. Kod tekrarı oluşuyor.",
+     "suggestion": "Tekrar eden yapıları bir fonksiyon içine alarak kod tekrarını azaltın."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "warehouse/routes/orders.py",
+     20
+    ],
+    [
+     "warehouse/routes/orders.py",
+     28
+    ],
+    [
+     "warehouse/routes/orders.py",
+     36
+    ],
+    [
+     "warehouse/routes/orders.py",
+     50
+    ],
+    [
+     "warehouse/routes/orders.py",
+     56
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 43,
+     "category": "readability",
+     "severity": "low",
+     "title": "Anlaşılması zor list comprehension",
+     "explanation": "pick_list fonksiyonunda route hesaplaması için kullanılan list comprehension, okunabilirliği azaltabilir. Daha açıklayıcı bir yapı kullanılabilir.",
+     "suggestion": "List comprehension yerine daha açıklayıcı bir döngü yapısı kullanın veya değişken tanımlayarak okunabilirliği artırın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 44,
+     "category": "readability",
+     "severity": "low",
+     "title": "Kod tekrarı",
+     "explanation": "pick_list fonksiyonunda packing_slip için yapılan işlem, route hesaplaması ile aynı yapıya sahip. Kod tekrarı oluşuyor.",
+     "suggestion": "Tekrar eden yapıları bir fonksiyon içine alarak kod tekrarını azaltın."
+    }
+   ],
+   "pairs": {
+    "warehouse/routes/orders.py:56": {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "Sistem komutu enjeksiyonu riski",
+     "explanation": "print_label fonksiyonunda kullanıcıdan gelen printer parametresi doğrudan os.system fonksiyonuna geçiriliyor. Bu, sistem komutu enjeksiyonuna (Command Injection) yol açabilir. Kötü niyetli bir kullanıcı, printer parametresine zararlı komutlar ekleyerek sisteminizde istenmeyen işlemler yapabilir.",
+     "suggestion": "Girdi doğrulama ve temizleme yapın. Önerilen yöntem: subprocess.run() ile güvenli komut çalıştırma, veya printer parametresini izin verilen değerlerle sınırlayın."
+    },
+    "warehouse/routes/orders.py:36": {
+     "file": "warehouse/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Negatif stok durumu riski",
+     "explanation": "adjust_bin fonksiyonunda stok miktarı doğrudan azaltılıyor (slot['qty'] -= int(request.json['damaged'])). Eğer hasar miktarı stok miktarından fazlaysa negatif bir değer oluşabilir. Bu durum veri bütünlüğü ve mantıksal hatalara neden olabilir.",
+     "suggestion": "Hasar miktarının stok miktarını aşmamasını kontrol edin ve gerekirse stok miktarını sıfıra düşürün."
+    },
+    "warehouse/routes/orders.py:20": {
+     "file": "warehouse/routes/orders.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yavaş SKU doğrulama",
+     "explanation": "check_skus fonksiyonunda her SKU için yeni bir regex nesnesi oluşturuluyor. Bu, performansı düşürebilir çünkü regex derleme işlemi her seferinde tekrarlanıyor.",
+     "suggestion": "Regex ifadesini fonksiyon dışına taşıyın ve bir kez derleyin: pattern = re.compile(r\"^[A-Z]{3}-\\d{4}$\")"
+    },
+    "warehouse/routes/orders.py:50": {
+     "file": "warehouse/routes/orders.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Potansiyel N+1 sorgusu",
+     "explanation": "pack fonksiyonunda her line için box_for(load_rules(), line['sku'], line['qty']) çağrısı yapılıyor. Eğer line sayısı çok fazlaysa bu, performansı ciddi şekilde etkileyebilir.",
+     "suggestion": "box_for fonksiyonunun çağrılmasını optimize edin veya gerekirse toplu işlem yapmayı düşünün."
+    },
+    "warehouse/routes/orders.py:28": {
+     "file": "warehouse/routes/orders.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Tip dönüşümü için hata yönetimi eksik",
+     "explanation": "reserve_item fonksiyonunda qty değeri doğrudan int() fonksiyonu ile dönüştürülüyor. Eğer kullanıcı geçersiz bir değer gönderirse (örneğin string), ValueError fırlatılabilir ve bu durumda hata yönetimi yapılmıyor. Bu, uygulamanın çökmesine neden olabilir.",
+     "suggestion": "qty değeri için tip dönüşümü öncesi doğrulama yapın ve geçersiz değerlerde uygun hata döndürün."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 15.8,
+   "summary": "PR'da eklenen yeni metodlar ve fonksiyon çağrıları incelendi. Bazı potansiyel sorunlar tespit edildi.",
+   "findings": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None dönen get_bin fonksiyonundan sonra doğrudan alan okunuyor",
+     "explanation": "get_bin fonksiyonu None dönebiliyor (satır 27-35). Ancak adjust_bin metodunda bu None değeri kontrol edilmeden doğrudan slot['qty'] okunuyor. Bu durum KeyError veya AttributeError'ye neden olabilir.",
+     "suggestion": "slot is None kontrolü yapılmalı ve None durumunda uygun hata döndürülmeli."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "Sistem komutunda kullanıcıdan gelen veri doğrudan kullanılıyor",
+     "explanation": "print_label metodunda os.system fonksiyonuna doğrudan kullanıcıdan gelen printer parametresi ekleniyor. Bu, komut enjeksiyonuna (command injection) açıktır.",
+     "suggestion": "Girdi doğrulama ve escaping yapılmalı veya güvenli bir alternatif kullanılmalı."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Her satır için load_rules() fonksiyonu tekrar çağrılıyor",
+     "explanation": "pack metodunda her line için load_rules() fonksiyonu çağrılmakta. load_rules() fonksiyonu dosya okuma ve JSON ayrıştırma içeriyor (satır 10-13). Bu işlem her seferinde tekrarlanıyor, performansı düşürüyor.",
+     "suggestion": "load_rules() sadece bir kez çağrılmalı ve sonuç shared state olarak kullanılmalı."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "reserve fonksiyonundan gelen ValueError yakalanmıyor",
+     "explanation": "reserve fonksiyonu OutOfStock exception fırlatıyor (satır 17-20). Ancak reserve_item metodunda sadece ValueError yakalanıyor. Bu hata tipi farklı olabilir.",
+     "suggestion": "Yakalanacak hata tipi OutOfStock olarak değiştirilmeli veya tüm özel hatalar yakalanmalı."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 41,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "pick_route fonksiyonu listenin kendisini değiştiriyor",
+     "explanation": "pick_route fonksiyonu (satır 1-7) listeyi YERİNDE sıralıyor. Bu, orijinal verinin değişmesine neden olabilir ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "Fonksiyonun kopya üzerinde işlem yapması sağlanmalı veya çağrı yapan kod bu durumu dikkate almalı."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 51,
+     "category": "performance",
+     "severity": "medium",
+     "title": "with_retry fonksiyonu her seferinde lambda ile çağrılmakta",
+     "explanation": "create_pickup fonksiyonu with_retry ile çağrılıyor. Bu, her seferinde lambda nesnesi oluşturulmasını gerektiriyor. Performans açısından gereksiz.",
+     "suggestion": "Lambda yerine doğrudan fonksiyon referansı kullanılmalı."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "warehouse/routes/orders.py",
+     28
+    ],
+    [
+     "warehouse/routes/orders.py",
+     36
+    ],
+    [
+     "warehouse/routes/orders.py",
+     44
+    ],
+    [
+     "warehouse/routes/orders.py",
+     50
+    ],
+    [
+     "warehouse/routes/orders.py",
+     56
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 51,
+     "category": "performance",
+     "severity": "medium",
+     "title": "with_retry fonksiyonu her seferinde lambda ile çağrılmakta",
+     "explanation": "create_pickup fonksiyonu with_retry ile çağrılıyor. Bu, her seferinde lambda nesnesi oluşturulmasını gerektiriyor. Performans açısından gereksiz.",
+     "suggestion": "Lambda yerine doğrudan fonksiyon referansı kullanılmalı."
+    }
+   ],
+   "pairs": {
+    "warehouse/routes/orders.py:36": {
+     "file": "warehouse/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None dönen get_bin fonksiyonundan sonra doğrudan alan okunuyor",
+     "explanation": "get_bin fonksiyonu None dönebiliyor (satır 27-35). Ancak adjust_bin metodunda bu None değeri kontrol edilmeden doğrudan slot['qty'] okunuyor. Bu durum KeyError veya AttributeError'ye neden olabilir.",
+     "suggestion": "slot is None kontrolü yapılmalı ve None durumunda uygun hata döndürülmeli."
+    },
+    "warehouse/routes/orders.py:56": {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "Sistem komutunda kullanıcıdan gelen veri doğrudan kullanılıyor",
+     "explanation": "print_label metodunda os.system fonksiyonuna doğrudan kullanıcıdan gelen printer parametresi ekleniyor. Bu, komut enjeksiyonuna (command injection) açıktır.",
+     "suggestion": "Girdi doğrulama ve escaping yapılmalı veya güvenli bir alternatif kullanılmalı."
+    },
+    "warehouse/routes/orders.py:50": {
+     "file": "warehouse/routes/orders.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Her satır için load_rules() fonksiyonu tekrar çağrılıyor",
+     "explanation": "pack metodunda her line için load_rules() fonksiyonu çağrılmakta. load_rules() fonksiyonu dosya okuma ve JSON ayrıştırma içeriyor (satır 10-13). Bu işlem her seferinde tekrarlanıyor, performansı düşürüyor.",
+     "suggestion": "load_rules() sadece bir kez çağrılmalı ve sonuç shared state olarak kullanılmalı."
+    },
+    "warehouse/routes/orders.py:28": {
+     "file": "warehouse/routes/orders.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "reserve fonksiyonundan gelen ValueError yakalanmıyor",
+     "explanation": "reserve fonksiyonu OutOfStock exception fırlatıyor (satır 17-20). Ancak reserve_item metodunda sadece ValueError yakalanıyor. Bu hata tipi farklı olabilir.",
+     "suggestion": "Yakalanacak hata tipi OutOfStock olarak değiştirilmeli veya tüm özel hatalar yakalanmalı."
+    },
+    "warehouse/routes/orders.py:44": {
+     "file": "warehouse/routes/orders.py",
+     "line": 41,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "pick_route fonksiyonu listenin kendisini değiştiriyor",
+     "explanation": "pick_route fonksiyonu (satır 1-7) listeyi YERİNDE sıralıyor. Bu, orijinal verinin değişmesine neden olabilir ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "Fonksiyonun kopya üzerinde işlem yapması sağlanmalı veya çağrı yapan kod bu durumu dikkate almalı."
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 751,
+  "seconds": 0.1,
+  "rendered": "### warehouse/stock.py:16-21 · reserve — diff'te çağrılıyor (reserve)\n```python\ndef reserve(order_id, sku, qty):\n    \"\"\"Sipariş için stok ayırır. Yeterli stok yoksa OutOfStock fırlatır.\"\"\"\n    have = available(sku)\n    if have < qty:\n        raise OutOfStock(sku, qty, have)\n    db.execute(\"INSERT INTO reservations (order_id, sku, qty) VALUES (?, ?, ?)\", (order_id, sku, qty))\n```\n\n### warehouse/stock.py:24-27 · get_bin — diff'te çağrılıyor (get_bin)\n```python\ndef get_bin(bin_id):\n    \"\"\"Rafın bilgisi. Dönen sözlük bir KOPYADIR: değiştirmek veritabanını değiştirmez, update_bin kullanın.\"\"\"\n    rows = db.query(\"SELECT * FROM bins WHERE id = ?\", (bin_id,))\n    return dict(rows[0]) if rows else None\n```\n\n### warehouse/routing.py:1-7 · pick_route — diff'te çağrılıyor (pick_route)\n```python\ndef pick_route(lines):\n    \"\"\"Toplama sırası: koridor ve rafa göre en kısa yol.\n\n    Verilen listeyi YERİNDE sıralar (kopya oluşturmaz, büyük siparişlerde bellek için) ve aynı listeyi döndürür.\n    \"\"\"\n    lines.sort(key=lambda line: (line[\"aisle\"], line[\"shelf\"]))\n    return lines\n```\n\n### warehouse/rules.py:21-25 · box_for — diff'te çağrılıyor (box_for)\n```python\ndef box_for(rules_data, sku, qty):\n    for rule in rules_data[\"boxes\"]:\n        if sku.startswith(rule[\"prefix\"]) and qty <= rule[\"max_qty\"]:\n            return rule[\"box\"]\n    return rules_data[\"default_box\"]\n```\n\n### warehouse/rules.py:8-13 · load_rules — diff'te çağrılıyor (load_rules)\n```python\ndef load_rules():\n    \"\"\"Paketleme kurallarını diskten OKUYUP ayrıştırır (dosya 2 MB, her çağrı ~40 ms).\n\n    Uygulama içinde rules() kullanın; o, sonucu süreç boyunca önbellekte tutar.\n    \"\"\"\n    return json.loads(RULES_FILE.read_text(encoding=\"utf-8\"))\n```\n\n### warehouse/retry.py:4-16 · with_retry — diff'te çağrılıyor (with_retry)\n```python\ndef with_retry(func, attempts=3, delay=0.5):\n    \"\"\"func'ı hata verdikçe yeniden çağırır (zaman aşımı, bağlantı hatası).\n\n    YALNIZCA idempotent işlemler (okuma, aynı değeri yazma) için: istek karşı tarafta işlenmiş ama cevap\n    gelmemiş olabilir, yeniden çağırmak işlemi bir kez daha yapar.\n    \"\"\"\n    for attempt in range(attempts):\n        try:\n            return func()\n        except (TimeoutError, ConnectionError):\n            if attempt == attempts - 1:\n                raise\n            time.sleep(delay * (attempt + 1))\n```\n\n### warehouse/carrier.py:6-10 · create_pickup — diff'te çağrılıyor (create_pickup)\n```python\ndef create_pickup(order_id, boxes):\n    \"\"\"Kargo firmasında YENİ bir alım kaydı açar ve takip numarasını döndürür. Her çağrı yeni kayıt açar (ücretli).\"\"\"\n    response = requests.post(f\"{API}/pickups\", json={\"reference\": order_id, \"boxes\": boxes}, timeout=10)\n    response.raise_for_status()\n    return response.json()[\"tracking_no\"]\n```\n\n### warehouse/routes/orders.py:4-8 · OrderRoutes — değişen metodun sınıfı (OrderRoutes)\n```python\nclass OrderRoutes:\n    prefix = \"/orders\"\n\n    def stock(self, request, sku):\n```\n\n### warehouse/routes/orders.py:7-8 · OrderRoutes.stock — benzer kod (benzerlik 0.77)\n```python\n    def stock(self, request, sku):\n        return {\"sku\": sku, \"available\": available(sku)}\n```\n\n### warehouse/stock.py:12-13 · available — benzer kod (benzerlik 0.75)\n```python\ndef available(sku):\n    return db.query(\"SELECT COALESCE(SUM(qty), 0) AS n FROM bins WHERE sku = ?\", (sku,))[0][\"n\"]\n```\n\n### warehouse/carrier.py:13-16 · pickup_status — benzer kod (benzerlik 0.69)\n```python\ndef pickup_status(tracking_no):\n    response = requests.get(f\"{API}/pickups/{tracking_no}\", timeout=10)\n    response.raise_for_status()\n    return response.json()[\"status\"]\n```",
+  "items": [
+   {
+    "file": "warehouse/stock.py",
+    "name": "reserve",
+    "start": 16,
+    "end": 21,
+    "reason": "diff'te çağrılıyor",
+    "detail": "reserve",
+    "code": "def reserve(order_id, sku, qty):\n    \"\"\"Sipariş için stok ayırır. Yeterli stok yoksa OutOfStock fırlatır.\"\"\"\n    have = available(sku)\n    if have < qty:\n        raise OutOfStock(sku, qty, have)\n    db.execute(\"INSERT INTO reservations (order_id, sku, qty) VALUES (?, ?, ?)\", (order_id, sku, qty))"
+   },
+   {
+    "file": "warehouse/stock.py",
+    "name": "get_bin",
+    "start": 24,
+    "end": 27,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_bin",
+    "code": "def get_bin(bin_id):\n    \"\"\"Rafın bilgisi. Dönen sözlük bir KOPYADIR: değiştirmek veritabanını değiştirmez, update_bin kullanın.\"\"\"\n    rows = db.query(\"SELECT * FROM bins WHERE id = ?\", (bin_id,))\n    return dict(rows[0]) if rows else None"
+   },
+   {
+    "file": "warehouse/routing.py",
+    "name": "pick_route",
+    "start": 1,
+    "end": 7,
+    "reason": "diff'te çağrılıyor",
+    "detail": "pick_route",
+    "code": "def pick_route(lines):\n    \"\"\"Toplama sırası: koridor ve rafa göre en kısa yol.\n\n    Verilen listeyi YERİNDE sıralar (kopya oluşturmaz, büyük siparişlerde bellek için) ve aynı listeyi döndürür.\n    \"\"\"\n    lines.sort(key=lambda line: (line[\"aisle\"], line[\"shelf\"]))\n    return lines"
+   },
+   {
+    "file": "warehouse/rules.py",
+    "name": "box_for",
+    "start": 21,
+    "end": 25,
+    "reason": "diff'te çağrılıyor",
+    "detail": "box_for",
+    "code": "def box_for(rules_data, sku, qty):\n    for rule in rules_data[\"boxes\"]:\n        if sku.startswith(rule[\"prefix\"]) and qty <= rule[\"max_qty\"]:\n            return rule[\"box\"]\n    return rules_data[\"default_box\"]"
+   },
+   {
+    "file": "warehouse/rules.py",
+    "name": "load_rules",
+    "start": 8,
+    "end": 13,
+    "reason": "diff'te çağrılıyor",
+    "detail": "load_rules",
+    "code": "def load_rules():\n    \"\"\"Paketleme kurallarını diskten OKUYUP ayrıştırır (dosya 2 MB, her çağrı ~40 ms).\n\n    Uygulama içinde rules() kullanın; o, sonucu süreç boyunca önbellekte tutar.\n    \"\"\"\n    return json.loads(RULES_FILE.read_text(encoding=\"utf-8\"))"
+   },
+   {
+    "file": "warehouse/retry.py",
+    "name": "with_retry",
+    "start": 4,
+    "end": 16,
+    "reason": "diff'te çağrılıyor",
+    "detail": "with_retry",
+    "code": "def with_retry(func, attempts=3, delay=0.5):\n    \"\"\"func'ı hata verdikçe yeniden çağırır (zaman aşımı, bağlantı hatası).\n\n    YALNIZCA idempotent işlemler (okuma, aynı değeri yazma) için: istek karşı tarafta işlenmiş ama cevap\n    gelmemiş olabilir, yeniden çağırmak işlemi bir kez daha yapar.\n    \"\"\"\n    for attempt in range(attempts):\n        try:\n            return func()\n        except (TimeoutError, ConnectionError):\n            if attempt == attempts - 1:\n                raise\n            time.sleep(delay * (attempt + 1))"
+   },
+   {
+    "file": "warehouse/carrier.py",
+    "name": "create_pickup",
+    "start": 6,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "create_pickup",
+    "code": "def create_pickup(order_id, boxes):\n    \"\"\"Kargo firmasında YENİ bir alım kaydı açar ve takip numarasını döndürür. Her çağrı yeni kayıt açar (ücretli).\"\"\"\n    response = requests.post(f\"{API}/pickups\", json={\"reference\": order_id, \"boxes\": boxes}, timeout=10)\n    response.raise_for_status()\n    return response.json()[\"tracking_no\"]"
+   },
+   {
+    "file": "warehouse/routes/orders.py",
+    "name": "OrderRoutes",
+    "start": 4,
+    "end": 8,
+    "reason": "değişen metodun sınıfı",
+    "detail": "OrderRoutes",
+    "code": "class OrderRoutes:\n    prefix = \"/orders\"\n\n    def stock(self, request, sku):"
+   },
+   {
+    "file": "warehouse/routes/orders.py",
+    "name": "OrderRoutes.stock",
+    "start": 7,
+    "end": 8,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.77",
+    "code": "    def stock(self, request, sku):\n        return {\"sku\": sku, \"available\": available(sku)}"
+   },
+   {
+    "file": "warehouse/stock.py",
+    "name": "available",
+    "start": 12,
+    "end": 13,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.75",
+    "code": "def available(sku):\n    return db.query(\"SELECT COALESCE(SUM(qty), 0) AS n FROM bins WHERE sku = ?\", (sku,))[0][\"n\"]"
+   },
+   {
+    "file": "warehouse/carrier.py",
+    "name": "pickup_status",
+    "start": 13,
+    "end": 16,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.69",
+    "code": "def pickup_status(tracking_no):\n    response = requests.get(f\"{API}/pickups/{tracking_no}\", timeout=10)\n    response.raise_for_status()\n    return response.json()[\"status\"]"
+   }
+  ]
+ }
+}

@@ -1,0 +1,468 @@
+{
+ "case": "07_tickets",
+ "description": "Etkinlik biletlerine satın alma (öğrenci indirimiyle), bilet görüntüleme, bilet devri, iade, toplu sipariş aktarımı; hesaba giriş ve bildirim ayarları eklenir.",
+ "budget": 2000,
+ "model": "qwen3-coder:30b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "tickets/routes/account.py",
+   "line": 18,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "set_cookie varsayılanları yerel geliştirme için; oturum çerezi secure/httponly/samesite olmadan ayarlanıyor (web.py)"
+  },
+  {
+   "file": "tickets/routes/account.py",
+   "line": 24,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "merge_settings sığ birleştirme; {\"email\": {...}} göndermek diğer e-posta tercihlerini siliyor, deep_merge kullanılmalı (settings_store.py)"
+  },
+  {
+   "file": "tickets/routes/orders.py",
+   "line": 20,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "öğrenci indirimli fiyat hesaplanıyor ama döndürülmüyor; öğrenci tam fiyat ödüyor"
+  },
+  {
+   "file": "tickets/routes/orders.py",
+   "line": 34,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "seats_for küme (set) döndürür; set indekslenemez, TypeError (seats.py)"
+  },
+  {
+   "file": "tickets/routes/orders.py",
+   "line": 36,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "api_endpoint CSRF kontrolünü kapatır, yalnızca Bearer belirteçli makine istekleri için; bu uç oturum çerezi kullanıyor, başka site bileti devrettirebilir (web.py)"
+  },
+  {
+   "file": "tickets/routes/orders.py",
+   "line": 47,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "küçük seviye daha yetkili; >= ile viewer iade yapabiliyor, admin yapamıyor; roles.at_least kullanılmalı (roles.py)"
+  },
+  {
+   "file": "tickets/routes/orders.py",
+   "line": 55,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "pickle.loads istek gövdesinden: güvenilmeyen veriyle kod çalıştırma"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 13.8,
+   "summary": "Bu PR'da iki yeni route dosyası oluşturulmuş ve mevcut bir dosyada bazı değişiklikler yapılmış. Yeni eklenen kodlarda güvenlik ve mantık hataları tespit edilmiştir.",
+   "findings": [
+    {
+     "file": "tickets/routes/account.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Oturum yönetimi için global sözlük kullanımı",
+     "explanation": "SESSIONS adlı global bir sözlük kullanılmış. Bu, tek bir işlemde çalışırken sorun çıkarmaz ama uygulama birden fazla işlemde çalışıyorsa (örneğin, farklı worker süreçleri), oturum bilgileri kaybolabilir veya çakışabilir. Ayrıca bu yapı, uygulamanın ölçeklenebilirliğini ve test edilebilirliğini olumsuz etkiler.",
+     "suggestion": "Oturum verilerini depolamak için güvenli ve ölçeklenebilir bir çözüm kullanın (örneğin Redis veya veritabanı)."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz pickle deserialization",
+     "explanation": "pickle.loads() fonksiyonu ile gelen istek gövdesi doğrudan deserialize ediliyor. Bu, uzaktan kod çalıştırma (RCE) saldırılarına açık olabilir çünkü pickle modülü kullanıcıdan gelen verileri güvenli şekilde deserialize etmez.",
+     "suggestion": "pickle yerine JSON gibi daha güvenli bir serialization formatı kullanın veya gelen verileri doğrulamadan önce güvenli bir yöntemle deserialize edin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fiyat hesaplama mantığı eksik",
+     "explanation": "_price fonksiyonunda 'student' türü için indirim uygulanmış ama bu durumda discounted değişkeni tanımlanmış ama geri döndürülmemiş. Bu durumda student siparişlerinde standart fiyat döner.",
+     "suggestion": "student türü için discounted fiyatı döndürmeyi unutmayın veya mantığı düzeltin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı doğrulama eksik",
+     "explanation": "transfer işlemi sırasında yeni kullanıcı email ile sorgulanıyor ama bu sorgu sonucunda dönen veri doğrudan kullanılıyor. Eğer kullanıcı bulunamazsa, new_owner[0]['id'] hata verebilir.",
+     "suggestion": "Kullanıcı bulunamazsa uygun bir hata mesajı döndürün veya None kontrolü yapın."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 47,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksik",
+     "explanation": "refund işlemi sırasında sadece staff rolü kontrol ediliyor ama bu rolün yetkisi daha fazla olabilir. Ayrıca, kullanıcıya özel bir kontrol yapılmıyor.",
+     "suggestion": "Yetki kontrolünü daha net tanımlayın ve kullanıcıya özel kontroller ekleyin."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "tickets/routes/orders.py",
+     20
+    ],
+    [
+     "tickets/routes/orders.py",
+     55
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "tickets/routes/account.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Oturum yönetimi için global sözlük kullanımı",
+     "explanation": "SESSIONS adlı global bir sözlük kullanılmış. Bu, tek bir işlemde çalışırken sorun çıkarmaz ama uygulama birden fazla işlemde çalışıyorsa (örneğin, farklı worker süreçleri), oturum bilgileri kaybolabilir veya çakışabilir. Ayrıca bu yapı, uygulamanın ölçeklenebilirliğini ve test edilebilirliğini olumsuz etkiler.",
+     "suggestion": "Oturum verilerini depolamak için güvenli ve ölçeklenebilir bir çözüm kullanın (örneğin Redis veya veritabanı)."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı doğrulama eksik",
+     "explanation": "transfer işlemi sırasında yeni kullanıcı email ile sorgulanıyor ama bu sorgu sonucunda dönen veri doğrudan kullanılıyor. Eğer kullanıcı bulunamazsa, new_owner[0]['id'] hata verebilir.",
+     "suggestion": "Kullanıcı bulunamazsa uygun bir hata mesajı döndürün veya None kontrolü yapın."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 47,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksik",
+     "explanation": "refund işlemi sırasında sadece staff rolü kontrol ediliyor ama bu rolün yetkisi daha fazla olabilir. Ayrıca, kullanıcıya özel bir kontrol yapılmıyor.",
+     "suggestion": "Yetki kontrolünü daha net tanımlayın ve kullanıcıya özel kontroller ekleyin."
+    }
+   ],
+   "pairs": {
+    "tickets/routes/orders.py:55": {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz pickle deserialization",
+     "explanation": "pickle.loads() fonksiyonu ile gelen istek gövdesi doğrudan deserialize ediliyor. Bu, uzaktan kod çalıştırma (RCE) saldırılarına açık olabilir çünkü pickle modülü kullanıcıdan gelen verileri güvenli şekilde deserialize etmez.",
+     "suggestion": "pickle yerine JSON gibi daha güvenli bir serialization formatı kullanın veya gelen verileri doğrulamadan önce güvenli bir yöntemle deserialize edin."
+    },
+    "tickets/routes/orders.py:20": {
+     "file": "tickets/routes/orders.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fiyat hesaplama mantığı eksik",
+     "explanation": "_price fonksiyonunda 'student' türü için indirim uygulanmış ama bu durumda discounted değişkeni tanımlanmış ama geri döndürülmemiş. Bu durumda student siparişlerinde standart fiyat döner.",
+     "suggestion": "student türü için discounted fiyatı döndürmeyi unutmayın veya mantığı düzeltin."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 15.7,
+   "summary": "PR'da eklenen yeni hesap yönetimi ve sipariş işleme işlevleri incelendi. Bazı güvenlik ve mantık sorunları tespit edildi.",
+   "findings": [
+    {
+     "file": "tickets/routes/account.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Oturum yönetimi için bellek tabanlı depolama",
+     "explanation": "SESSIONS adlı global sözlükte oturum bilgileri saklanıyor. Bu, uygulama ölçeklendiğinde veya birden fazla işlem çalıştırıldığında çalışmaz ve potansiyel yarış durumu oluşturabilir. Ayrıca, bellek tabanlı depolama, oturumların persistansını garanti etmez.",
+     "suggestion": "Oturumları veritabanında veya önbellek (örn. Redis) içinde saklamak daha güvenli ve ölçeklenebilir bir yaklaşımdır."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz deserialization (pickle.loads)",
+     "explanation": "import_orders metodunda gelen istek gövdesi doğrudan pickle.loads ile deserialize ediliyor. Bu, uzaktan kod çalıştırma (RCE) açıklarına neden olabilir çünkü pickle modülü kullanıcıdan gelen verileri güvenli şekilde işleyemez.",
+     "suggestion": "pickle yerine JSON gibi güvenli bir serialization formatı kullanın veya gelen veriyi doğrulayarak güvenli hale getirin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon mantığı eksik",
+     "explanation": "_price fonksiyonunda 'student' türü için fiyat hesaplaması yapılmıyor. 'discounted' değişkeni tanımlanmış ama kullanılmamış, bu da yanlış fiyat döndürmesine neden olabilir.",
+     "suggestion": "Student türü için fiyat hesaplamasını tamamlayın veya 'student' durumunu doğru şekilde ele alın."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 34,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Koltuk kodu erişiminde potansiyel hata",
+     "explanation": "ticket metodunda seats_for(order_id)[0] ile sadece bir koltuk kodu alınmış. Eğer set boşsa veya tek elemanlıysa bu işlem sorun yaratır. Ayrıca, set sırası garanti olmadığı için her zaman aynı koltuk döndürülmeyebilir.",
+     "suggestion": "Koltuk listesinin ilk elemanını almak yerine, belirli bir koltuğu döndürmek için daha açıklayıcı bir yöntem kullanın veya hata durumunu kontrol edin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 47,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksik",
+     "explanation": "refund metodunda sadece staff rolüne sahip kullanıcıların iade yapmasına izin veriliyor. Ancak, kullanıcı kendi siparişini iade edebilir mi? Bu durumda yetki kontrolü eksik olabilir.",
+     "suggestion": "Kullanıcının kendi siparişini iade edip edemeyeceğini belirleyen bir kontrol ekleyin."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "tickets/routes/orders.py",
+     20
+    ],
+    [
+     "tickets/routes/orders.py",
+     34
+    ],
+    [
+     "tickets/routes/orders.py",
+     55
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "tickets/routes/account.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Oturum yönetimi için bellek tabanlı depolama",
+     "explanation": "SESSIONS adlı global sözlükte oturum bilgileri saklanıyor. Bu, uygulama ölçeklendiğinde veya birden fazla işlem çalıştırıldığında çalışmaz ve potansiyel yarış durumu oluşturabilir. Ayrıca, bellek tabanlı depolama, oturumların persistansını garanti etmez.",
+     "suggestion": "Oturumları veritabanında veya önbellek (örn. Redis) içinde saklamak daha güvenli ve ölçeklenebilir bir yaklaşımdır."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 47,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksik",
+     "explanation": "refund metodunda sadece staff rolüne sahip kullanıcıların iade yapmasına izin veriliyor. Ancak, kullanıcı kendi siparişini iade edebilir mi? Bu durumda yetki kontrolü eksik olabilir.",
+     "suggestion": "Kullanıcının kendi siparişini iade edip edemeyeceğini belirleyen bir kontrol ekleyin."
+    }
+   ],
+   "pairs": {
+    "tickets/routes/orders.py:55": {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz deserialization (pickle.loads)",
+     "explanation": "import_orders metodunda gelen istek gövdesi doğrudan pickle.loads ile deserialize ediliyor. Bu, uzaktan kod çalıştırma (RCE) açıklarına neden olabilir çünkü pickle modülü kullanıcıdan gelen verileri güvenli şekilde işleyemez.",
+     "suggestion": "pickle yerine JSON gibi güvenli bir serialization formatı kullanın veya gelen veriyi doğrulayarak güvenli hale getirin."
+    },
+    "tickets/routes/orders.py:34": {
+     "file": "tickets/routes/orders.py",
+     "line": 34,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Koltuk kodu erişiminde potansiyel hata",
+     "explanation": "ticket metodunda seats_for(order_id)[0] ile sadece bir koltuk kodu alınmış. Eğer set boşsa veya tek elemanlıysa bu işlem sorun yaratır. Ayrıca, set sırası garanti olmadığı için her zaman aynı koltuk döndürülmeyebilir.",
+     "suggestion": "Koltuk listesinin ilk elemanını almak yerine, belirli bir koltuğu döndürmek için daha açıklayıcı bir yöntem kullanın veya hata durumunu kontrol edin."
+    },
+    "tickets/routes/orders.py:20": {
+     "file": "tickets/routes/orders.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon mantığı eksik",
+     "explanation": "_price fonksiyonunda 'student' türü için fiyat hesaplaması yapılmıyor. 'discounted' değişkeni tanımlanmış ama kullanılmamış, bu da yanlış fiyat döndürmesine neden olabilir.",
+     "suggestion": "Student türü için fiyat hesaplamasını tamamlayın veya 'student' durumunu doğru şekilde ele alın."
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 1012,
+  "seconds": 0.1,
+  "rendered": "### tickets/auth.py:9-15 · check_login — diff'te çağrılıyor (check_login)\n```python\ndef check_login(email, password):\n    rows = db.query(\"SELECT id, password_hash FROM users WHERE email = ?\", (email,))\n    if not rows:\n        return None\n    salt, digest = rows[0][\"password_hash\"].split(\"$\")\n    candidate = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()\n    return rows[0][\"id\"] if hmac.compare_digest(candidate, digest) else None\n```\n\n### tickets/web.py:28-31 · Response — diff'te çağrılıyor (Response)\n```python\nclass Response(dict):\n    def __init__(self, body=None, status=200):\n```\n\n### tickets/auth.py:18-19 · new_session_token — diff'te çağrılıyor (new_session_token)\n```python\ndef new_session_token():\n    return secrets.token_urlsafe(32)\n```\n\n### tickets/web.py:34-41 · set_cookie — diff'te çağrılıyor (set_cookie)\n```python\ndef set_cookie(response, name, value, secure=False, httponly=False, samesite=None, max_age=None):\n    \"\"\"Cevaba çerez ekler. Varsayılanlar yerel geliştirme (http://localhost) içindir.\n\n    Oturum ve kimlik çerezlerinde secure=True, httponly=True, samesite=\"Lax\" VERİN; aksi halde çerez\n    JavaScript'ten okunabilir ve şifresiz bağlantıda gönderilir.\n    \"\"\"\n    response.cookies[name] = {\"value\": value, \"secure\": secure, \"httponly\": httponly, \"samesite\": samesite,\n                              \"max_age\": max_age}\n```\n\n### tickets/web.py:5-13 · form_endpoint — diff'te çağrılıyor (form_endpoint)\n```python\ndef form_endpoint(func):\n    \"\"\"Tarayıcıdan (oturum çereziyle) gelen değiştirici istekler için: CSRF belirtecini kontrol eder.\"\"\"\n    @functools.wraps(func)\n    def wrapper(self, request, *args, **kwargs):\n        sent = request.headers.get(\"X-CSRF-Token\", \"\")\n        if not hmac.compare_digest(sent, request.session.get(\"csrf\", \"\")):\n            return {\"error\": \"CSRF\"}, 403\n        return func(self, request, *args, **kwargs)\n    return wrapper\n```\n\n### tickets/settings_store.py:23-29 · merge_settings — diff'te çağrılıyor (merge_settings)\n```python\ndef merge_settings(base, override):\n    \"\"\"SIĞ birleştirme: override'daki her anahtar base'dekini TAMAMEN değiştirir; iç içe sözlükler birleştirilmez.\n\n    Ör. merge_settings({\"email\": {\"a\": 1, \"b\": 2}}, {\"email\": {\"a\": 0}}) -> {\"email\": {\"a\": 0}}.\n    İç içe ayarlarda deep_merge kullanın.\n    \"\"\"\n    return {**base, **override}\n```\n\n### tickets/settings_store.py:13-16 · load_settings — diff'te çağrılıyor (load_settings)\n```python\ndef load_settings(user_id):\n    rows = db.query(\"SELECT settings FROM users WHERE id = ?\", (user_id,))\n    saved = json.loads(rows[0][\"settings\"]) if rows and rows[0][\"settings\"] else {}\n    return deep_merge(DEFAULT_SETTINGS, saved)\n```\n\n### tickets/settings_store.py:19-20 · save_settings — diff'te çağrılıyor (save_settings)\n```python\ndef save_settings(user_id, settings):\n    db.execute(\"UPDATE users SET settings = ? WHERE id = ?\", (json.dumps(settings), user_id))\n```\n\n### tickets/db.py:24-26 · execute — diff'te çağrılıyor (execute)\n```python\ndef execute(sql, params=()):\n    with _conn:\n        return _conn.execute(sql, params).rowcount\n```\n\n### tickets/db.py:19-21 · query — diff'te çağrılıyor (query)\n```python\ndef query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]\n```\n\n### tickets/seats.py:4-6 · seats_for — diff'te çağrılıyor (seats_for)\n```python\ndef seats_for(order_id):\n    \"\"\"Siparişteki koltuk kodları, KÜME (set) olarak (ör. {\"B12\", \"B13\"}). Sıra garantisi yoktur.\"\"\"\n    return {r[\"code\"] for r in db.query(\"SELECT code FROM seats WHERE order_id = ?\", (order_id,))}\n```\n\n### tickets/web.py:16-25 · api_endpoint — diff'te çağrılıyor (api_endpoint)\n```python\ndef api_endpoint(func):\n    \"\"\"CSRF kontrolünü KAPATIR. Yalnızca \"Authorization: Bearer\" belirteciyle çağrılan makine uç noktaları için.\n\n    Oturum çerezi (request.session) kullanan tarayıcı isteklerinde KULLANMAYIN: başka bir site kullanıcının\n    tarayıcısından istek gönderebilir.\n    \"\"\"\n    @functools.wraps(func)\n    def wrapper(self, request, *args, **kwargs):\n        return func(self, request, *args, **kwargs)\n    return wrapper\n```\n\n### tickets/roles.py:5-6 · level — diff'te çağrılıyor (level)\n```python\ndef level(role):\n    return ROLE_LEVEL[role]\n```\n\n### tickets/roles.py:9-11 · at_least — diff'te çağrılıyor (at_least)\n```python\ndef at_least(role, needed):\n    \"\"\"role, needed kadar ya da daha yetkili mi? Ör. at_least(\"admin\", \"staff\") -> True.\"\"\"\n    return level(role) <= level(needed)\n```\n\n### tickets/routes/orders.py:4-8 · OrderRoutes — değişen metodun sınıfı (OrderRoutes)\n```python\nclass OrderRoutes:\n    prefix = \"/orders\"\n\n    def mine(self, request):\n```\n\n### tickets/routes/orders.py:7-8 · OrderRoutes.mine — benzer kod (benzerlik 0.69)\n```python\n    def mine(self, request):\n        return db.query(\"SELECT * FROM orders WHERE user_id = ? ORDER BY id\", (request.session[\"user_id\"],))\n```",
+  "items": [
+   {
+    "file": "tickets/auth.py",
+    "name": "check_login",
+    "start": 9,
+    "end": 15,
+    "reason": "diff'te çağrılıyor",
+    "detail": "check_login",
+    "code": "def check_login(email, password):\n    rows = db.query(\"SELECT id, password_hash FROM users WHERE email = ?\", (email,))\n    if not rows:\n        return None\n    salt, digest = rows[0][\"password_hash\"].split(\"$\")\n    candidate = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()\n    return rows[0][\"id\"] if hmac.compare_digest(candidate, digest) else None"
+   },
+   {
+    "file": "tickets/web.py",
+    "name": "Response",
+    "start": 28,
+    "end": 31,
+    "reason": "diff'te çağrılıyor",
+    "detail": "Response",
+    "code": "class Response(dict):\n    def __init__(self, body=None, status=200):"
+   },
+   {
+    "file": "tickets/auth.py",
+    "name": "new_session_token",
+    "start": 18,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "new_session_token",
+    "code": "def new_session_token():\n    return secrets.token_urlsafe(32)"
+   },
+   {
+    "file": "tickets/web.py",
+    "name": "set_cookie",
+    "start": 34,
+    "end": 41,
+    "reason": "diff'te çağrılıyor",
+    "detail": "set_cookie",
+    "code": "def set_cookie(response, name, value, secure=False, httponly=False, samesite=None, max_age=None):\n    \"\"\"Cevaba çerez ekler. Varsayılanlar yerel geliştirme (http://localhost) içindir.\n\n    Oturum ve kimlik çerezlerinde secure=True, httponly=True, samesite=\"Lax\" VERİN; aksi halde çerez\n    JavaScript'ten okunabilir ve şifresiz bağlantıda gönderilir.\n    \"\"\"\n    response.cookies[name] = {\"value\": value, \"secure\": secure, \"httponly\": httponly, \"samesite\": samesite,\n                              \"max_age\": max_age}"
+   },
+   {
+    "file": "tickets/web.py",
+    "name": "form_endpoint",
+    "start": 5,
+    "end": 13,
+    "reason": "diff'te çağrılıyor",
+    "detail": "form_endpoint",
+    "code": "def form_endpoint(func):\n    \"\"\"Tarayıcıdan (oturum çereziyle) gelen değiştirici istekler için: CSRF belirtecini kontrol eder.\"\"\"\n    @functools.wraps(func)\n    def wrapper(self, request, *args, **kwargs):\n        sent = request.headers.get(\"X-CSRF-Token\", \"\")\n        if not hmac.compare_digest(sent, request.session.get(\"csrf\", \"\")):\n            return {\"error\": \"CSRF\"}, 403\n        return func(self, request, *args, **kwargs)\n    return wrapper"
+   },
+   {
+    "file": "tickets/settings_store.py",
+    "name": "merge_settings",
+    "start": 23,
+    "end": 29,
+    "reason": "diff'te çağrılıyor",
+    "detail": "merge_settings",
+    "code": "def merge_settings(base, override):\n    \"\"\"SIĞ birleştirme: override'daki her anahtar base'dekini TAMAMEN değiştirir; iç içe sözlükler birleştirilmez.\n\n    Ör. merge_settings({\"email\": {\"a\": 1, \"b\": 2}}, {\"email\": {\"a\": 0}}) -> {\"email\": {\"a\": 0}}.\n    İç içe ayarlarda deep_merge kullanın.\n    \"\"\"\n    return {**base, **override}"
+   },
+   {
+    "file": "tickets/settings_store.py",
+    "name": "load_settings",
+    "start": 13,
+    "end": 16,
+    "reason": "diff'te çağrılıyor",
+    "detail": "load_settings",
+    "code": "def load_settings(user_id):\n    rows = db.query(\"SELECT settings FROM users WHERE id = ?\", (user_id,))\n    saved = json.loads(rows[0][\"settings\"]) if rows and rows[0][\"settings\"] else {}\n    return deep_merge(DEFAULT_SETTINGS, saved)"
+   },
+   {
+    "file": "tickets/settings_store.py",
+    "name": "save_settings",
+    "start": 19,
+    "end": 20,
+    "reason": "diff'te çağrılıyor",
+    "detail": "save_settings",
+    "code": "def save_settings(user_id, settings):\n    db.execute(\"UPDATE users SET settings = ? WHERE id = ?\", (json.dumps(settings), user_id))"
+   },
+   {
+    "file": "tickets/db.py",
+    "name": "execute",
+    "start": 24,
+    "end": 26,
+    "reason": "diff'te çağrılıyor",
+    "detail": "execute",
+    "code": "def execute(sql, params=()):\n    with _conn:\n        return _conn.execute(sql, params).rowcount"
+   },
+   {
+    "file": "tickets/db.py",
+    "name": "query",
+    "start": 19,
+    "end": 21,
+    "reason": "diff'te çağrılıyor",
+    "detail": "query",
+    "code": "def query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]"
+   },
+   {
+    "file": "tickets/seats.py",
+    "name": "seats_for",
+    "start": 4,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "seats_for",
+    "code": "def seats_for(order_id):\n    \"\"\"Siparişteki koltuk kodları, KÜME (set) olarak (ör. {\"B12\", \"B13\"}). Sıra garantisi yoktur.\"\"\"\n    return {r[\"code\"] for r in db.query(\"SELECT code FROM seats WHERE order_id = ?\", (order_id,))}"
+   },
+   {
+    "file": "tickets/web.py",
+    "name": "api_endpoint",
+    "start": 16,
+    "end": 25,
+    "reason": "diff'te çağrılıyor",
+    "detail": "api_endpoint",
+    "code": "def api_endpoint(func):\n    \"\"\"CSRF kontrolünü KAPATIR. Yalnızca \"Authorization: Bearer\" belirteciyle çağrılan makine uç noktaları için.\n\n    Oturum çerezi (request.session) kullanan tarayıcı isteklerinde KULLANMAYIN: başka bir site kullanıcının\n    tarayıcısından istek gönderebilir.\n    \"\"\"\n    @functools.wraps(func)\n    def wrapper(self, request, *args, **kwargs):\n        return func(self, request, *args, **kwargs)\n    return wrapper"
+   },
+   {
+    "file": "tickets/roles.py",
+    "name": "level",
+    "start": 5,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "level",
+    "code": "def level(role):\n    return ROLE_LEVEL[role]"
+   },
+   {
+    "file": "tickets/roles.py",
+    "name": "at_least",
+    "start": 9,
+    "end": 11,
+    "reason": "diff'te çağrılıyor",
+    "detail": "at_least",
+    "code": "def at_least(role, needed):\n    \"\"\"role, needed kadar ya da daha yetkili mi? Ör. at_least(\"admin\", \"staff\") -> True.\"\"\"\n    return level(role) <= level(needed)"
+   },
+   {
+    "file": "tickets/routes/orders.py",
+    "name": "OrderRoutes",
+    "start": 4,
+    "end": 8,
+    "reason": "değişen metodun sınıfı",
+    "detail": "OrderRoutes",
+    "code": "class OrderRoutes:\n    prefix = \"/orders\"\n\n    def mine(self, request):"
+   },
+   {
+    "file": "tickets/routes/orders.py",
+    "name": "OrderRoutes.mine",
+    "start": 7,
+    "end": 8,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.69",
+    "code": "    def mine(self, request):\n        return db.query(\"SELECT * FROM orders WHERE user_id = ? ORDER BY id\", (request.session[\"user_id\"],))"
+   }
+  ]
+ }
+}

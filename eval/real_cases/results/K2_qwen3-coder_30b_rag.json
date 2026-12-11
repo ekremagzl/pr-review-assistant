@@ -1,0 +1,739 @@
+{
+ "name": "K2_qwen3-coder_30b_rag",
+ "provider": "kaggle-ollama",
+ "model": "qwen3-coder:30b",
+ "results": {
+  "01_pennylane_queuing": {
+   "seconds": 13.1,
+   "findings": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 146,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Context manager'da kuyruk durumu sıfırlanırken referans paylaşımı",
+     "explanation": "Yeni eklenen `stop_recording` context manager'ında, `previously_active_contexts = cls._active_contexts` satırı bir referans ataması yapıyor. Bu durumda, `cls._active_contexts` listesinin içeriği değişirse, `previously_active_contexts` da etkilenir. Bu, beklenmeyen davranışlara ve hatalara yol açabilir.",
+     "suggestion": "Referans paylaşımını önlemek için `list.copy()` veya `list[:]` kullanarak derin kopya oluşturmalı veya `copy.deepcopy` kullanmalısınız."
+    },
+    {
+     "file": "pennylane/queuing.py",
+     "line": 147,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Context manager'da kuyruk durumu sıfırlanıyor",
+     "explanation": "`stop_recording` context manager'ında `cls._active_contexts = []` satırı ile kuyruk listesi tamamen temizleniyor. Bu, iç içe context manager kullanımında beklenmeyen sonuçlara yol açabilir çünkü dış context manager'ın kuyruğu sıfırlanmış olur.",
+     "suggestion": "Kuyruk durumunu daha güvenli bir şekilde yönetmek için, mevcut context manager'ın kendi içeriğini koruyacak şekilde tasarlanmalı veya iç içe kullanım senaryoları için test edilmeli."
+    },
+    {
+     "file": "pennylane/queuing.py",
+     "line": 149,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Context manager'da kuyruk durumu geri yükleniyor",
+     "explanation": "`stop_recording` context manager'ında `cls._active_contexts = previously_active_contexts` satırı ile önceki kuyruk durumu geri yükleniyor. Ancak bu işlem, `previously_active_contexts` listesinin içeriğinin değişebileceğini varsayar. Eğer bu liste başka bir yerde değiştirilmişse, bu durumda hatalı kuyruk durumu oluşabilir.",
+     "suggestion": "Kuyruk durumunun geri yüklenmesi sırasında, `previously_active_contexts` listesinin kopyasını alarak referans paylaşımından kaçınmalı veya bu değişkenin içeriğinin güvenli olduğundan emin olmalısınız."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 3752,
+    "output_tokens": 700
+   }
+  },
+  "02_pyupgrade_reraise": {
+   "seconds": 25.6,
+   "findings": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1539,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "_is_six fonksiyonuna None dönebilecek argüman geçiliyor",
+     "explanation": "visit_Call metodunda _is_six(node.func, ('raise_from',)) çağrısı yapılıyor. Ancak node.func bir ast.Name olmayabilir ve bu durumda _is_six fonksiyonuna None geçebilir. Bu fonksiyon içindeki kontrolsüz erişim potansiyel hata riski oluşturabilir.",
+     "suggestion": "node.func kontrolü yapılarak None durumu ele alınmalı"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Boole işleçleri sıralamasında yanlışlık var",
+     "explanation": "Satır 1561'de 'or self._is_star_sys_exc_info(node)' ifadesi, önceki koşulun false olması durumunda çalışacak şekilde tasarlanmamış. Bu durumda _is_star_sys_exc_info(node) her zaman çağrılabilir ve potansiyel olarak None dönebilir.",
+     "suggestion": "Parantez kullanarak doğru öncelik sırası belirlenmeli"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1573,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sınıf ismi kontrolü eksik",
+     "explanation": "Satır 1573'te node.args[0].id == self._class_info_stack[-1].name kontrolü yapılıyor. Ancak _class_info_stack boş olabilir veya sınıf bilgisi None dönebilir. Bu durumda AttributeError oluşabilir.",
+     "suggestion": "None kontrolü eklenebilir"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1580,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "str() fonksiyonuna geçilen argüman kontrolsüz",
+     "explanation": "Satır 1580'de node.func.id == 'str' kontrolü yapılıyor. Ancak node.func bir ast.Name olmayabilir ve bu durumda AttributeError oluşabilir.",
+     "suggestion": "node.func kontrolü yapılmalı"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1600,
+     "category": "security",
+     "severity": "medium",
+     "title": "Kod çözme fonksiyonunda güvenlik açığı",
+     "explanation": "Satır 1600'de _is_codec(node.args[0].s, 'utf-8') çağrısı yapılıyor. node.args[0] None olabilir ve bu durumda AttributeError oluşabilir. Ayrıca kod çözme işlemi güvenli değil.",
+     "suggestion": "None kontrolü eklenebilir"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1612,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "U_MODE_REMOVE kontrolü eksik",
+     "explanation": "Satır 1612'de len(node.args) == 2 ve node.args[1].s in U_MODE_REMOVE kontrolü yapılıyor. Ancak node.args[1] None olabilir ve bu durumda AttributeError oluşabilir.",
+     "suggestion": "None kontrolü eklenebilir"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1545,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İç içe çağrıda None kontrolü eksik",
+     "explanation": "Satır 1545'te node.args[0].func çağrısı yapılıyor. Ancak node.args[0] None olabilir ve bu durumda AttributeError oluşabilir.",
+     "suggestion": "None kontrolü eklenebilir"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1529,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "_is_six fonksiyonuna geçilen argüman kontrolsüz",
+     "explanation": "Satır 1529'da _is_six(node.args[1], SIX_TYPE_CTX_ATTRS) çağrısı yapılıyor. node.args[1] None olabilir ve bu durumda _is_six fonksiyonuna None geçebilir.",
+     "suggestion": "node.args[1] kontrolü yapılmalı"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1537,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "_starargs fonksiyonuna geçilen argüman kontrolsüz",
+     "explanation": "Satır 1537'de _starargs(node) çağrısı yapılıyor. node None olabilir ve bu durumda _starargs fonksiyonuna None geçebilir.",
+     "suggestion": "node kontrolü yapılmalı"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "_is_star_sys_exc_info fonksiyonuna geçilen argüman kontrolsüz",
+     "explanation": "Satır 1561'de self._is_star_sys_exc_info(node) çağrısı yapılıyor. node None olabilir ve bu durumda _is_star_sys_exc_info fonksiyonuna None geçebilir.",
+     "suggestion": "node kontrolü yapılmalı"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 4400,
+    "output_tokens": 1435
+   }
+  },
+  "03_beets_ifdef": {
+   "seconds": 5.7,
+   "findings": [
+    {
+     "file": "beets/library.py",
+     "line": 1756,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Aynı alanı iki kez sorgulama",
+     "explanation": "Fonksiyon `self.item.formatted().get(field)` ifadesini iki kez çağırıyor. Eğer bu çağrı None döndürüyorsa, ikinci çağrıda `trueval` değeri yerine alanın değeri döndürülüyor. Bu durum, `trueval` parametresi boş string ise ve alan None döndürüyorsa, yanlış bir sonuç verir. Önceki kodlarda benzer fonksiyonlar (`tmpl_if`) bu tür durumları doğru şekilde ele almıştır.",
+     "suggestion": "Alanın değerini bir değişkene atayarak sadece bir kez sorgulama yapılmalı. Örneğin: `field_value = self.item.formatted().get(field)`"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1816,
+    "output_tokens": 307
+   }
+  },
+  "04_operator_secret": {
+   "seconds": 6.0,
+   "findings": [
+    {
+     "file": "ops/model.py",
+     "line": 1190,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None içerik durumu ve refresh parametresi ile hata riski",
+     "explanation": "Yeni eklenen `get_content` metodunda, eğer `refresh=True` ise ve backend çağrısı sırasında bir hata oluşursa `self._content` None kalabilir. Bu durumda sonraki çağrılar bu None değeri döndürebilir. Önceki kodlarda `secret_get` metodunda bu tür durumlar için özel hata yönetimi yapılmıştır.",
+     "suggestion": "Backend çağrısından sonra `_content` değerinin None olup olmadığını kontrol etmek ve gerekirse bir hata fırlatmak veya varsayılan bir değer atamak gerekebilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2442,
+    "output_tokens": 305
+   }
+  },
+  "05_sequentia_dtwi": {
+   "seconds": 6.1,
+   "findings": [
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 209,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış fonksiyon çağrısı: _dtw'ye yanlış parametre",
+     "explanation": "Yeni eklenen `_dtwi` metodunda, `self._dtw` fonksiyonuna `window` parametresi ile çağrı yapılıyor. Ancak `_dtw` metodu bir callable döndürüyor ve bu callable'ın imzası farklı (örneğin `_dtw1d` metodunda `window` parametresi doğrudan `dtaidistance.dtw.distance` fonksiyonuna geçiyor). Bu durum, `self._dtw` çağrısının yanlış çalışmasına neden olabilir.",
+     "suggestion": "Yeni eklenen `_dtwi` metodunda `self._dtw` fonksiyonunun çağrımını kontrol etmek ve gerekirse `window` parametresini doğrudan `dtaidistance.dtw.distance` fonksiyonuna geçirmek gerekiyor."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2258,
+    "output_tokens": 320
+   }
+  },
+  "06_pyquery_html": {
+   "seconds": 17.7,
+   "findings": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1109,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz HTML içeriği işleme",
+     "explanation": "Yeni eklenen `html` metodunda, kullanıcıdan gelen HTML içeriği doğrulamasız olarak `fromstring` fonksiyonuna iletiliyor. Bu, XSS gibi güvenlik açıklarına neden olabilir. `fromstring` fonksiyonu (öncelikle `lxml.html.fromstring`) kullanıcıdan gelen HTML'i doğrudan işler ve bu işlem güvenli olmayabilir.",
+     "suggestion": "HTML içeriği doğrulaması veya temizlenmesi gerekiyor. Önerilen yaklaşım, HTML içeriğini güvenli hale getiren bir kütüphane (örneğin `bleach`) kullanmak."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yetersiz encoding parametresi kullanımı",
+     "explanation": "`etree.tostring` çağrısında `encoding` parametresi varsayılan olarak `str` olarak ayarlanıyor. Bu, performansı olumsuz etkileyebilir çünkü `str` tipi, özellikle büyük içeriklerde daha fazla işlem gerektirebilir. Daha verimli bir encoding seçeneği kullanılmalı.",
+     "suggestion": "`encoding` parametresine `unicode` veya doğrudan `None` (varsayılan) ayarlanabilir. Varsayılan davranışın daha verimli olup olmadığını kontrol etmek iyi olur."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1085,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş PyQuery nesnesi için None döndürme",
+     "explanation": "`html` metodunda, boş bir PyQuery nesnesi için `None` dönülüyor. Ancak diğer benzer metodlarda (örneğin `text`) boş nesneler için `''` (boş string) dönülüyor. Bu tutarsızlık hata ayıklama ve kullanım açısından sorun yaratabilir.",
+     "suggestion": "Tutarlılık için boş PyQuery nesnesi için `''` döndürülmeli."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1107,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Çocuk elementlerin silinmesi sırasında potansiyel hata",
+     "explanation": "`html` metodunda, her bir `tag` için çocuk elementler siliniyor. Ancak `tag.getchildren()` çağrısı sırasında `None` dönebilir veya `tag.remove()` işlemi başarısız olabilir. Bu durumda hata yakalanmaz ve kod beklenmedik şekilde davranabilir.",
+     "suggestion": "`tag.getchildren()` sonucu kontrol edilip, `None` durumunda uygun işlem yapılmalı."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1097,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Tip dönüşümü eksikliği",
+     "explanation": "`html` metodunda, `value` parametresi `self.__class__` tipindeyse `str(value)` çağrılıyor. Ancak bu işlem, `__class__` tipindeki nesnelerin string'e dönüştürülmesi sırasında beklenmeyen sonuçlar doğurabilir. Özellikle özel `__str__` metotları varsa bu durum sorun yaratabilir.",
+     "suggestion": "`value` parametresinin tipine göre uygun dönüşüm yapılmalı (örneğin `str(value)` yerine `value.__html__()` çağrısı)."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 3131,
+    "output_tokens": 1023
+   }
+  },
+  "07_mobly_logcat": {
+   "seconds": 16.9,
+   "findings": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "security",
+     "severity": "high",
+     "title": "Komut enjeksiyonu riski",
+     "explanation": "Fonksiyon içinde doğrudan kullanıcıdan alınan `extra_params` değeri shell komutuna dahil ediliyor. Bu, komut enjeksiyonuna (Command Injection) neden olabilir. `adb_logcat_param` attribute'ü kullanıcı tarafından kontrol edilebiliyorsa, bu değer doğrudan shell komutunda kullanıldığında tehlikelidir.",
+     "suggestion": "Komut parametrelerini güvenli bir şekilde ayırarak veya escape etmek için `shlex.quote()` gibi fonksiyonlar kullanılmalı. Alternatif olarak, `extra_params`'ın sadece belirli izin verilen değerleri içerdiğinden emin olunmalı."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 830,
+     "category": "security",
+     "severity": "medium",
+     "title": "Güvensiz shell komutu kullanımı",
+     "explanation": "`logpersist.stop --clear` ve `logpersist.start` komutları doğrudan shell üzerinden çalıştırılıyor. Bu komutlar root yetkisi gerektiriyorsa, cihaz root edilmeden çalıştırılırsa hata verebilir veya güvenlik açıklarına neden olabilir.",
+     "suggestion": "Komutların çalıştırılabilir olduğundan emin olunmalı ve gerekirse izin kontrolü eklenebilir. Ayrıca bu komutların çalıştırılması sırasında hata durumunda uygun işlem yapılmalı."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 820,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None değer kontrolü eksikliği",
+     "explanation": "`self._adb_logcat_process` kontrol ediliyor ama bu değişkenin `None` olma durumu dikkate alınmamış. Eğer başka bir yerde bu değişken `None` olarak atanmışsa, fonksiyon tekrar çalıştırıldığında hata oluşabilir.",
+     "suggestion": "`self._adb_logcat_process` kontrolü sırasında `is None` kontrolü yapılmalı ve uygun hata mesajı verilmeli."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 833,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Klasör oluşturma kontrolü eksik",
+     "explanation": "`utils.create_dir(self.log_path)` çağrısı yapılmış ama `self.log_path`'in None olma durumu kontrol edilmemiş. Eğer `log_path` None ise, `create_dir` fonksiyonu hata verebilir.",
+     "suggestion": "`self.log_path`'in None olup olmadığını kontrol etmek ve gerekirse varsayılan bir değer atamak iyi olur."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 843,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Process başlatma sonrası hata yönetimi",
+     "explanation": "`utils.start_standing_subprocess` fonksiyonundan dönen process nesnesi doğrudan `self._adb_logcat_process`'e atanıyor. Eğer bu işlem sırasında hata oluşursa, `self._adb_logcat_process` None olabilir ve sonraki işlemlerde hata verebilir.",
+     "suggestion": "Process başlatma işleminden sonra dönen değerin geçerli olup olmadığını kontrol etmek ve gerekirse uygun hata yönetimi yapmak iyi olur."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 3071,
+    "output_tokens": 975
+   }
+  },
+  "08_resumable_media_range": {
+   "seconds": 33.0,
+   "findings": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 213,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değer kontrolü eksik",
+     "explanation": "Satır 213'te `_object_generation` None ise, `_get_generation_from_url` fonksiyonu çağrılıyor. Ancak bu fonksiyon `None` dönebiliyor ve bu durumda `self._object_generation = None` oluyor. Daha sonra satır 230'da kontrol ediliyor ama bu kontrol eksik. `_get_generation_from_url` fonksiyonu, URL'de generation parametresi yoksa `None` döndürüyor (google/resumable_media/_helpers.py:362-379).",
+     "suggestion": "Satır 213'teki atamadan sonra `_object_generation`'ın None olup olmadığını kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 231,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yinelenen URL parsing",
+     "explanation": "Satır 231'de `_get_generation_from_url(self.media_url)` fonksiyonu tekrar çağrılıyor. Bu, aynı işlemi iki kez yapmak anlamına geliyor ve performans kaybına neden oluyor. Aynı URL üzerindeki parsing işlemi daha önce satır 214'te yapılmıştı.",
+     "suggestion": "Satır 214'te elde edilen `_object_generation` değerini tekrar kullanmak yerine, `self._object_generation`'ı kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 236,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yarış durumu riski",
+     "explanation": "Satır 236'da `transport.request` çağrısı yapılıyor. Ancak satır 230-234'te URL'ye query parametresi ekleniyor. Eğer bu işlem sırasında başka bir thread veya süreç aynı URL üzerinde değişiklik yaparsa, yarış durumu oluşabilir. Özellikle `_object_generation` değeri farklı olabilir.",
+     "suggestion": "URL manipülasyonu sırasında thread güvenliği sağlanması gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 241,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None değer kontrolü eksik",
+     "explanation": "Satır 241'de `_parse_generation_header` fonksiyonuna `result` ve `self._get_headers` parametreleri geçiliyor. Ancak bu fonksiyonun içeriğinde `result` veya `self._get_headers`'ın None olma ihtimali kontrol edilmiyor. Eğer bu değerler None ise, hata oluşabilir.",
+     "suggestion": "Bu fonksiyon çağrısından önce parametrelerin None olup olmadığını kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 253,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Exception fırlatma",
+     "explanation": "Satır 253'te `self._stream.seek(0)` çağrısı sırasında bir exception oluşursa, `Exception` fırlatılıyor. Bu genel bir exception olduğu için daha spesifik bir hata türü fırlatılması önerilir.",
+     "suggestion": "Daha spesifik bir hata türü fırlatılmalı (örneğin `IOError` veya özel bir exception)."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 418,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değer kontrolü eksik",
+     "explanation": "Satır 418'de `_object_generation` None ise, `_get_generation_from_url` fonksiyonu çağrılıyor. Ancak bu fonksiyon `None` dönebiliyor ve bu durumda `self._object_generation = None` oluyor. Daha sonra satır 435'te kontrol ediliyor ama bu kontrol eksik.",
+     "suggestion": "Satır 418'deki atamadan sonra `_object_generation`'ın None olup olmadığını kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 436,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yinelenen URL parsing",
+     "explanation": "Satır 436'da `_get_generation_from_url(self.media_url)` fonksiyonu tekrar çağrılıyor. Bu, aynı işlemi iki kez yapmak anlamına geliyor ve performans kaybına neden oluyor. Aynı URL üzerindeki parsing işlemi daha önce satır 419'ta yapılmıştı.",
+     "suggestion": "Satır 419'da elde edilen `_object_generation` değerini tekrar kullanmak yerine, `self._object_generation`'ı kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 441,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yarış durumu riski",
+     "explanation": "Satır 441'de `transport.request` çağrısı yapılıyor. Ancak satır 434-439'ta URL'ye query parametresi ekleniyor. Eğer bu işlem sırasında başka bir thread veya süreç aynı URL üzerinde değişiklik yaparsa, yarış durumu oluşabilir.",
+     "suggestion": "URL manipülasyonu sırasında thread güvenliği sağlanması gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 446,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "None değer kontrolü eksik",
+     "explanation": "Satır 446'da `_parse_generation_header` fonksiyonuna `result` ve `self._get_headers` parametreleri geçiliyor. Ancak bu fonksiyonun içeriğinde `result` veya `self._get_headers`'ın None olma ihtimali kontrol edilmiyor.",
+     "suggestion": "Bu fonksiyon çağrısından önce parametrelerin None olup olmadığını kontrol etmek gerekir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 461,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Exception fırlatma",
+     "explanation": "Satır 461'de `Exception` fırlatılıyor. Bu genel bir exception olduğu için daha spesifik bir hata türü fırlatılması önerilir.",
+     "suggestion": "Daha spesifik bir hata türü fırlatılmalı (örneğin `IOError` veya özel bir exception)."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 5373,
+    "output_tokens": 1810
+   }
+  },
+  "09_tldextract_cache": {
+   "seconds": 27.2,
+   "findings": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 175,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değerli argümanlar için cache anahtarı oluşturulabilir",
+     "explanation": "Satır 175'te `key_args` dictionary'si oluşturuluyor. Eğer `kwargs` içindeki `hashed_argnames` listesindeki argümanlardan biri None ise, bu None değeri cache anahtarı olarak kullanılabilir. Bu durum, önbellekten yanlış veri döndürmesine veya çakışmalara neden olabilir. Benzer kod parçası `DiskCache.set` metodunda kontrol edilirken, burada kontrol eksik.",
+     "suggestion": "None değerleri filtreleyerek cache anahtarı oluşturulmalı veya None değerler için özel bir davranış belirlenmeli."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 176,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "_key_to_cachefile_path fonksiyonuna None argüman geçilebilir",
+     "explanation": "Satır 176'da `_key_to_cachefile_path` fonksiyonuna `key_args` dictionary'si iletiliyor. Eğer bu dictionary içinde None değer varsa, `_key_to_cachefile_path` metodunda dosya yolu oluşturulurken hata oluşabilir. Bu fonksiyonun parametresi `Union[str, Dict[str, Hashable]]` olarak tanımlanmış ama None geçilebilir.",
+     "suggestion": "_key_to_cachefile_path metoduna geçilen argümanların None olup olmadığını kontrol etmek veya bu durumda hata fırlatmak gerekir."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 197,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya oluşturma hatası durumunda fonksiyon çağrısı yapılmıyor",
+     "explanation": "Satır 197'de `_make_dir` fonksiyonu başarısız olursa, `func(**kwargs)` çağrısı yapılır. Ancak bu çağrı, `run_and_cache` metodunun içindeki `try-except` bloğu dışındadır ve bu durumda fonksiyonun çağrılması beklenen davranıştan sapabilir. Özellikle `cache_filepath` oluşturulamazsa, önbellekten okuma/veri yazma işlemi yapılmaz ama fonksiyon doğrudan çağrılır.",
+     "suggestion": "Hata durumunda fonksiyon çağrısı yapılmalı ve bu durumda önbellekleme işlemi atlanmalı."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 203,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "get metodunda KeyError fırlatma riski",
+     "explanation": "Satır 203'te `self.get(namespace=namespace, key=key_args)` çağrısı yapılır. Eğer `key_args` içinde None değer varsa veya dosya yolu geçersizse, `DiskCache.get` metodunda `KeyError` fırlatılabilir. Bu durumda `except KeyError:` bloğu çalışır ve fonksiyon çağrılır ama önbellekten okuma işlemi başarısız olur.",
+     "suggestion": "`get` metoduna geçilen `key_args` değerlerinin geçerliliğini kontrol etmek gerekir."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "set metodunda namespace yanlış atanmış",
+     "explanation": "Satır 206'da `self.set(namespace=\"urls\", key=key_args, value=result)` çağrısı yapılır. Ancak `run_and_cache` fonksiyonu çağrıldığında namespace parametresi iletiliyor ama burada sabit \"urls\" namespace'i kullanılıyor. Bu durum önbellek çakışmalarına veya yanlış veri okunmasına neden olabilir.",
+     "suggestion": "Fonksiyon çağrısında belirtilen namespace kullanılarak `set` çağrısı yapılmalı."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 201,
+     "category": "security",
+     "severity": "medium",
+     "title": "FileLock kullanımı potansiyel güvenlik riski",
+     "explanation": "Satır 201'de `FileLock` kullanılıyor. Ancak bu kilit dosyasının yolu `cache_filepath + \".lock\"` olarak belirleniyor. Eğer `cache_filepath` kullanıcı tarafından kontrol edilebiliyorsa, bu durum dosya sistemi üzerinde güvenlik açıklarına neden olabilir (örneğin symlink saldırıları).",
+     "suggestion": "Kilit dosyasının yolu güvenli bir şekilde oluşturulmalı ve kullanıcı girdilerine karşı korunmalı."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 179,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yetersiz hata yönetimi dosya oluşturma sırasında",
+     "explanation": "Satır 179'da `_make_dir` çağrısı yapılırken sadece `OSError` yakalanıyor. Ancak bu çağrı, dosya sistemindeki farklı türde hataları (örneğin izin hatası) da yakalayabilir. Bu durumda önbellekten okuma/veri yazma işlemi yapılmaz ama fonksiyon doğrudan çağrılır.",
+     "suggestion": "Daha kapsamlı hata yönetimi yapılmalı ve bu durumlarda önbellekleme işlemi atlanmalı."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 175,
+     "category": "readability",
+     "severity": "low",
+     "title": "Karmaşık argüman filtreleme mantığı",
+     "explanation": "Satır 175'te `key_args` dictionary'si oluşturuluyor. Bu işlem okunabilirliği azaltabilir çünkü argümanların filtrelenmesi ve kontrol edilmesi gerekiyor. Özellikle `hashed_argnames` listesi ile eşleşen argümanlar alınarak cache anahtarı oluşturuluyor.",
+     "suggestion": "Bu işlem daha açıklayıcı bir şekilde yazılmalı veya ayrı bir fonksiyonla yönetilmeli."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2845,
+    "output_tokens": 1638
+   }
+  },
+  "10_flask_minify_endpoint": {
+   "seconds": 5.7,
+   "findings": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 75,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "request.endpoint'e erişim sırasında None veya eksik request riski",
+     "explanation": "Yeni eklenen `endpoint` property'sinde, `getattr(request, 'endpoint', '')` ifadesi kullanılmış. Bu ifade, `request` nesnesi mevcut değilse veya `endpoint` özelliği eksikse boş string döndürür. Ancak bu durumda `request` nesnesinin gerçekten mevcut olduğundan emin olunmamıştır. Eğer `request` nesnesi `None` veya geçersizse, bu kod hata verebilir.",
+     "suggestion": "request nesnesinin mevcut olduğundan emin olunmalı ve gerekirse bir kontrol eklenmelidir. Örneğin: `if request is not None and hasattr(request, 'endpoint'):` gibi bir kontrol eklenebilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1164,
+    "output_tokens": 333
+   }
+  },
+  "11_precommit_sorter": {
+   "seconds": 19.5,
+   "findings": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Unique parametresi ile set dönüşümü",
+     "explanation": "Satır 36'da `lines = set(lines)` ifadesi, `lines` değişkeninin bir iterable olduğunu varsayar. Ancak `lines` değişkeni önce `list(lines)` ile kopyalanmış ve ardından `set()` ile dönüştürülmüş. Eğer `lines` bir `bytes` objesi ise, `set()` fonksiyonu bu objeyi karakter karakter ayırarak işlemeye çalışır. Bu durumda beklenmeyen davranışlar oluşabilir. Ayrıca `unique=True` durumunda `lines` değişkeni `set` türüne dönüşmüş olur ve `sorted()` fonksiyonuna geçerken sıralama sırasında hata oluşabilir.",
+     "suggestion": "Eğer `lines` bir `bytes` objesi ise, `set()` dönüşümünden önce `list(lines)` ile dönüştürülmesi gerekir. Ayrıca `unique=True` durumunda `sorted()` fonksiyonuna geçmeden önce `list()` dönüşümü yapılmalı."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 45,
+     "category": "security",
+     "severity": "high",
+     "title": "Dosya yazma işlemi için seek ve truncate kullanımı",
+     "explanation": "Satır 45'te `f.seek(0)` ve `f.truncate()` işlemleri ile dosyanın başına gidilip silinmesi sağlanıyor. Ancak bu işlemler, özellikle dosya boyutu büyükse veya aynı anda başka işlemler yapılıyorsa, veri kaybı veya dosya bozulmasına neden olabilir. Ayrıca `f.truncate()` işlemi, dosyanın başına gitmeden önce dosya konumunun doğru olduğundan emin olunmadığı için risklidir.",
+     "suggestion": "`f.seek(0)` ve `f.truncate()` işlemleri güvenli bir şekilde yapılmalı. Dosya konumu kontrol edilmeli ve gerekirse `f.seek(0, 2)` ile dosyanın sonuna gidilip tekrar başına dönülmeli."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 33,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş satırların filtrelenmesi",
+     "explanation": "Satır 33'te `line.strip()` ile boş satırlar filtreleniyor. Ancak bu işlem, `line` değişkeninin `bytes` türünde olduğu durumda `strip()` fonksiyonu çalışmaz ve hata oluşabilir. Ayrıca `line.strip()` fonksiyonu `bytes` objesi üzerinde çalışmadığı için `line` değişkeni `str` türünde olmalıdır.",
+     "suggestion": "`line.strip()` işlemi `bytes` objesi üzerinde değil, `str` objesi üzerinde yapılmalı. Eğer `line` `bytes` ise, önce `line.decode('utf-8')` ile decode edilmeli."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 30,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon parametresi türü",
+     "explanation": "Satır 30'da `sort_file_contents` fonksiyonunun `key` parametresi `Callable[[bytes], Any] | None` olarak tanımlanmış. Ancak bu fonksiyon içinde `sorted()` fonksiyonuna geçerken `lines` değişkeni `bytes` türünde olduğu için `key` fonksiyonu `bytes` objesi üzerinde çalışmayabilir. Bu durumda hata oluşabilir.",
+     "suggestion": "`key` parametresi `Callable[[str], Any] | None` olarak değiştirilmeli veya `lines` değişkeni `str` türüne dönüştürülerek `key` fonksiyonu çalıştırılmalı."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 31,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya okuma işlemi",
+     "explanation": "Satır 31'de `before = list(f)` ile dosya tamamen okunuyor. Ancak bu işlem, dosya çok büyükse bellek tüketimini artırabilir ve hata oluşmasına neden olabilir. Ayrıca `f` objesi `IO[bytes]` türünde olduğu için `list(f)` işlemi doğru çalışmayabilir.",
+     "suggestion": "`f.read()` ile dosya okunmalı ve daha sonra `splitlines()` ile satırlara ayrılmalı. Bu şekilde bellek kullanımı azaltılabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1709,
+    "output_tokens": 1225
+   }
+  },
+  "12_syrupy_location": {
+   "seconds": 8.7,
+   "findings": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 117,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz konum eşleşmesi",
+     "explanation": "Yeni eklenen `matches_snapshot_location` metodu, sadece `self.filename`'in `snapshot_location` içinde geçip geçmediğini kontrol ediyor. Bu yaklaşım, dosya yolu içeriğindeki herhangi bir alt dizeyle eşleşmesine neden olabilir ve güvenlik açıklarına yol açabilir. Örneğin, aynı isimdeki dosyalar farklı dizinlerde olabilir ve bu durumda yanlış eşleşme oluşabilir.",
+     "suggestion": "Dosya yolu eşleşmesi için daha güvenli bir yöntem kullanın. Örneğin, tam dosya yolu ile karşılaştırma yaparak veya pathlib kullanarak daha kesin bir kontrol sağlayın."
+    },
+    {
+     "file": "src/syrupy/location.py",
+     "line": 117,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış konum eşleşmesi mantığı",
+     "explanation": "Eğer `snapshot_location` bir alt dizin veya farklı bir dosya yolu içeriyorsa, sadece `filename`'in geçip geçmediğini kontrol etmek yanlış eşleşmelere neden olabilir. Bu durum, özellikle aynı isimdeki dosyaların farklı konumlarda olması durumunda ciddi hatalara yol açabilir.",
+     "suggestion": "Dosya yolu tam olarak eşleşmeli veya en azından daha güvenli bir yollar karşılaştırması yapılmalı. Örneğin, `pathlib.Path` ile dosya yollarının doğrudan karşılaştırılması önerilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1837,
+    "output_tokens": 506
+   }
+  },
+  "13_genrss_image": {
+   "seconds": 14.0,
+   "findings": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Değişken ismi çakışması ve None kontrolü eksikliği",
+     "explanation": "Satır 103'te `isinstance(image, Image)` kontrolü yapılıyor. Ancak `image` değişkeni tanımlanmamış, `channel_image` kullanılmakta. Bu durumda `NameError` hatasına neden olabilir. Ayrıca `channel_image` None olabilir ve bu durumda `to_element()` çağrısı hata verebilir.",
+     "suggestion": "Değişken ismini `channel_image` olarak tutun ve `channel_image` için None kontrolü ekleyin."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 97,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman dilimi ayarı eksik",
+     "explanation": "`lastBuildDate` için `datetime.utcnow()` kullanılıyor. Ancak RSS feed'lerde tarihler genellikle UTC zaman diliminde olmalı ve doğru biçimlendirilmeli. Bu durumda zaman dilimi bilgisi eksik olabilir.",
+     "suggestion": "`datetime.utcnow().replace(tzinfo=pytz.UTC)` şeklinde zaman dilimi ayarı yapın."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 100,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "image_url kontrolü eksik",
+     "explanation": "`self.image` None olabilir ve `self.image_url` kontrol edilmeden `Image()` sınıfına geçiriliyor. Bu durumda `None` değeri ile `Image()` sınıfı çağrılabilir.",
+     "suggestion": "`if self.image or self.image_url:` şeklinde kontrol ekleyin."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 122,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Item kontrolü eksik",
+     "explanation": "`isinstance(item, Item)` kontrolü yapılmış ama `item` None olabilir. Bu durumda `to_element()` çağrısı hata verebilir.",
+     "suggestion": "`if item and isinstance(item, Item):` şeklinde kontrol ekleyin."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 104,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "image değişkeni tanımsız",
+     "explanation": "`channel_image.to_element()` çağrısı yapılmakta ama `image` değişkeni tanımlanmamış. Bu satırda hata oluşabilir.",
+     "suggestion": "`channel_image.to_element()` çağrısını doğru değişkenle yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2870,
+    "output_tokens": 803
+   }
+  },
+  "14_datastore_id_or_name": {
+   "seconds": 5.3,
+   "findings": [
+    {
+     "file": "google/cloud/datastore/key.py",
+     "line": 444,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değerler için yanlış mantık",
+     "explanation": "Yeni eklenen `id_or_name` property'si, `self.id or self.name` ifadesini kullanıyor. Ancak `id` veya `name` property'leri None döndürebilir ve bu durumda `or` operatörü None değerini döndürebilir. Bu da `is_partial` property'sinin doğru çalışmasını engelleyebilir çünkü `is_partial` property'si `id_or_name is None` kontrolünü yapıyor.",
+     "suggestion": "None kontrolü ekleyerek doğru mantığı sağlayın: `return self.id if self.id is not None else self.name`"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1871,
+    "output_tokens": 278
+   }
+  },
+  "15_slack_events_headers": {
+   "seconds": 15.2,
+   "findings": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası kontrolünde None değeri riski",
+     "explanation": "req_timestamp değişkeni request.headers.get('X-Slack-Request-Timestamp') ile alınıyor. Eğer bu header eksikse None dönebilir ve int(None) çağrısı TypeError oluşturur. Bu durum, SlackEventAdapterException fırlatılmadan önce meydana gelir.",
+     "suggestion": "req_timestamp değişkeni kontrol edilip None durumu ele alınmalı. Örneğin: if req_timestamp is None or not req_timestamp.isdigit(): return make_response('', 403)"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 100,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İmza doğrulama sırasında None değer riski",
+     "explanation": "req_signature değişkeni request.headers.get('X-Slack-Signature') ile alınır. Eğer bu header eksikse None döner ve verify_signature fonksiyonuna None parametresi gönderilir. verify_signature fonksiyonunda bu durum kontrol edilmediği için hata oluşabilir.",
+     "suggestion": "req_signature kontrol edilmeli ve None ise 403 hatası döndürülmeli: if not req_signature: return make_response('', 403)"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "JSON ayrıştırma sırasında hata riski",
+     "explanation": "json.loads(request.data.decode('utf-8')) çağrısı, request.data None veya geçersiz bir veri içeriyorsa JSONDecodeError fırlatabilir. Bu durum yakalanmadığı için uygulama çökme riski vardır.",
+     "suggestion": "json.loads çağrısını try-except bloğu içine almalı ve hata durumunda uygun HTTP 400 yanıtı döndürmeli"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 111,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Challenge yanıtı içerik tipi eksik",
+     "explanation": "challenge yanıtı verilirken content_type header'ı doğru ayarlanmamış. JSON formatında bir veri döndürülmeli ve Content-Type: application/json header'ı eklenmeli.",
+     "suggestion": "make_response(event_data.get('challenge'), 200, {'content_type': 'application/json'}) yerine make_response(json.dumps(event_data.get('challenge')), 200, {'Content-Type': 'application/json'}) kullanılmalı"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Event tipi kontrolü eksik",
+     "explanation": "event_data['event']['type'] doğrudan alınıyor. Eğer event veya type anahtarları yoksa KeyError oluşur. Bu durum yakalanmadığı için hata oluşabilir.",
+     "suggestion": "event_type = event_data.get('event', {}).get('type') kontrolü yapılmalı ve None durumunda uygun işlem yapılmalı"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2320,
+    "output_tokens": 909
+   }
+  }
+ }
+}

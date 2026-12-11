@@ -49,18 +49,34 @@
 ## Çalıştırma
 - Kaggle'da tek defter (`eval/kaggle_bench.py export` genişletilir): 2 finalist, Bölüm 1 RAG'sız, Bölüm 2 RAG'sız ve RAG'lı, Bölüm 3 RAG'lı.
   Tahmini süre: modeller indikten sonra 1 saatten az.
+- **Yapılan (10 Aralık):** eski defter yerinde bırakıldı (eski ölçüm yeniden üretilebilsin), yeni defter `eval/kaggle_newset.py`:
+  62 istem (Bölüm 1: 20; Bölüm 2: 6×2; Bölüm 3: 15×2, RAG'sız da eklendi, ucuz ve rapora yarar). RAG bağlamı Kaggle'da botun
+  kendi koduyla (`app/rag`, deftere gömülür) ve aynı ayarlarla (nomic-embed-text, 2000 token) üretilir. Bölüm 3 depoları Kaggle'da aynı commit'ten
+  indirilir; Kaggle'ın 1 MB defter sınırı yüzünden PR dosyaları deftere konmaz, arşivden ve diff'ten yeniden kurulur. Kurulan dosyaların
+  (base ve head) sha256 özeti bilgisayardakiyle karşılaştırılır. Model ayarları eski ölçümle aynı (temperature 0, seed 42,
+  4096 token). Bilgisayarda sahte sunucuyla uçtan uca denendi.
+
+  ```
+  python eval/kaggle_newset.py export                         # -> eval/kaggle_newset.ipynb
+  # Kaggle: defteri yükle, GPU T4 x2 + Internet On, Save & Run All, Output'tan kaggle_yeni_sonuc.json indir
+  python eval/kaggle_newset.py import kaggle_yeni_sonuc.json  # tablo + eval/rag_cases/elle_dogrulama_K2.md
+  ```
 - Gemini ve C2 bu sette dörtlü deney için ayrıca ölçülür. Model kararı için gerekmez.
 
 ## Bağımsız kontrol
 Setin tamamını aynı kişi (Claude) yazıyor. Kullanıcı, model çalıştırılmadan önce rastgele 10 etiketi kontrol eder. İsterse Bölüm 2'ye kendi yazdığı bir vaka ekler.
 
+**Sonuç (10 Aralık 2026, model çalıştırılmadan):** Kullanıcı Bölüm 2'den tohum 42 ile seçilen 10 etiketi (7'si bağlam hatası) okudu.
+Hatalı etiket bulmadı (10/10). Kontrol sayfası: `eval/rag_cases/etiket-kontrolu.md`. Bölüm 1 ve 3'ten etiket kontrol edilmedi; Bölüm 2'ye
+kullanıcı vakası eklenmedi. Sınırlılık: kontrol eden proje ekibinden, 10 etiket setin küçük bir kısmı (Bölüm 2'nin 42 etiketinden 10'u).
+
 ## Takvim
 | Gün | İş |
 |---|---|
 | 4-5 Aralık | Bölüm 2 (6 vaka, kod çalıştırılarak doğrulama). **Bitti, 4 Aralık:** 42/42 hata doğrulandı (`eval/rag_cases/03-08`) |
-| 6-7 Aralık | Bölüm 1 (20 PR) ve Bölüm 3 (15-20 kayıt), kullanıcının etiket kontrolü. **Bölüm 1 bitti, 4 Aralık:** 20 PR, 42 hata, 4 hatasız (`eval/cases_v2`); hedef ~50'ydi. **Bölüm 3 bitti, 4 Aralık:** 15 PR, 17 gerçek hata (`eval/real_cases`). Kalan: kullanıcının etiket kontrolü |
-| 8 Aralık | Kaggle defteri, kullanıcı çalıştırır |
-| 9 Aralık | Elle doğrulama ve model kararı (planda 6 Aralık'tı, 3 gün kayıyor; panel 3 gün önde olduğu için toplam takvim değişmiyor) |
+| 6-7 Aralık | Bölüm 1 (20 PR) ve Bölüm 3 (15-20 kayıt), kullanıcının etiket kontrolü. **Bölüm 1 bitti, 4 Aralık:** 20 PR, 42 hata, 4 hatasız (`eval/cases_v2`); hedef ~50'ydi. **Bölüm 3 bitti, 4 Aralık:** 15 PR, 17 gerçek hata (`eval/real_cases`). Kullanıcının etiket kontrolü 10 Aralık'ta bitti (10/10) |
+| 8 Aralık | Kaggle defteri, kullanıcı çalıştırır. **Kaydı:** defter 10 Aralık'ta hazırlandı |
+| 9 Aralık | Elle doğrulama ve model kararı (planda 6 Aralık'tı). **Bitti, 10 Aralık:** Kaggle aynı gün çalıştı; kurala göre `gpt-oss:20b` (`docs/model-secimi.md`). Plandan 1 gün geç |
 
 ## Bölüm 2: seçilen hata türleri (vakalar yazılmadan, 4 Aralık)
 

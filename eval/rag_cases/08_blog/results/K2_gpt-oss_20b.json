@@ -1,0 +1,619 @@
+{
+ "case": "08_blog",
+ "description": "Blog yazılarına sayfalı liste, yeni yazı, paylaşım kartı, dile göre önizleme ve JSON akıştan içe aktarma; yazar sözleşmesi yükleme ve toplu görsel aktarımı eklenir.",
+ "budget": 2000,
+ "model": "gpt-oss:20b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "blog/routes/media.py",
+   "line": 14,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "storage.save varsayılanı herkese açık CDN; kimlik ve IBAN içeren sözleşme public=False ile kaydedilmeli (storage.py)"
+  },
+  {
+   "file": "blog/routes/media.py",
+   "line": 20,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk",
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "open with olmadan, dosya kapatılmıyor (CPython'da çöp toplayıcı kapatır, ama tanımsız davranış ve ResourceWarning)"
+  },
+  {
+   "file": "blog/routes/posts.py",
+   "line": 22,
+   "kind": "BUG",
+   "categories": [
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "all_posts bütün yazıları gövdeleriyle (30 bin x 40 KB) belleğe alır; toplam için count_posts() kullanılmalı (posts.py)"
+  },
+  {
+   "file": "blog/routes/posts.py",
+   "line": 26,
+   "kind": "BUG",
+   "categories": [
+    "readability",
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "repoda text.slugify var; elle yazılan sürüm Türkçe harfleri ve noktalamayı temizlemiyor, diğer adreslerle tutarsız (text.py)"
+  },
+  {
+   "file": "blog/routes/posts.py",
+   "line": 31,
+   "kind": "BUG",
+   "categories": [
+    "readability"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "_fetch_post_row iç kullanım için, sütunları değişebilir; modül dışından get_post() kullanılmalı (posts.py)"
+  },
+  {
+   "file": "blog/routes/posts.py",
+   "line": 40,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "set_language süreç genelinde dili değiştirir; bir önizleme bütün isteklerin dilini değiştiriyor, translate(key, language=...) kullanılmalı (i18n.py)"
+  },
+  {
+   "file": "blog/routes/posts.py",
+   "line": 50,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "finally içindeki return hatayı yutuyor; bozuk akışta hata yerine başarılı cevap dönüyor"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 32.0,
+   "summary": "Bu PR’de eklenen ve değiştirilen kod parçalarında çeşitli hatalar, güvenlik açıkları ve performans sorunları tespit edildi.",
+   "findings": [
+    {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Dosya Tanıtıcıları Kapatılmıyor",
+     "explanation": "`open(...).read()` ile açılan dosya bağlamı (context manager) kullanılmadan açılıyor. Bu, dosya tanıtıcılarının (file descriptors) serbest bırakılmamasına ve sistem kaynaklarının tükenmesine yol açabilir.",
+     "suggestion": "`with open(os.path.join(IMPORT_DIR, name), \"rb\") as f:` kullanarak dosyayı bağlam içinde açın ve otomatik olarak kapatın."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya Yükleme Yolunun Kontrol Edilmemesi",
+     "explanation": "`storage.save(f\"images/{name}\", data)` ile dosya adı doğrudan kullanıcıya ait dizinden alınıyor. Eğer `IMPORT_DIR` içinde gizli veya sistem dosyaları varsa, bu dosyalar da yüklenebilir. Ayrıca dosya adında `../` gibi yol geçişi karakterleri bulunabilir.",
+     "suggestion": "Dosya adını temizleyin (örn. `os.path.basename(name)`) ve yalnızca izin verilen uzantıları kabul edin."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı Kimliği Doğrulanmıyor",
+     "explanation": "`request.user['id']` doğrudan kullanılıyor. Eğer `request.user` boşsa veya `id` alanı yoksa `KeyError` fırlatılacak. Ayrıca kimlik doğrulama yapılmadan dosya kaydediliyor.",
+     "suggestion": "`request.user` ve `id` alanının varlığını kontrol edin; yoksa uygun hata kodu döndürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 20,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sayfa Parametresi Doğrulanmıyor",
+     "explanation": "`int(request.args.get(\"page\", 1))` çağrısı, `page` parametresi geçerli bir tam sayı değilse `ValueError` fırlatır. Bu durum istemciye 500 hatası döndürebilir.",
+     "suggestion": "`try/except` bloğu ile dönüştürmeyi denemek ve başarısız olursa varsayılan 1 sayfasını kullanmak."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Başlık Boş veya Çok Kısa Olabilir",
+     "explanation": "`request.json['title']` doğrudan kullanılıyor. Boş başlık veya çok kısa başlıklar veri tabanına kaydedilebilir, bu da kullanıcı deneyimini olumsuz etkileyebilir.",
+     "suggestion": "Başlık uzunluğunu kontrol edin ve boş/çok kısa başlıklar için hata döndürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "Başlıkta XSS Riski",
+     "explanation": "Başlık doğrudan veritabanına kaydediliyor ve daha sonra HTML içinde gösterilebilir. Eğer başlıkta zararlı JavaScript varsa XSS açığı oluşabilir.",
+     "suggestion": "Başlığı HTML escape işlemiyle temizleyin veya sunucu tarafında XSS koruması sağlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "JSON Yükleme Hatası Yakalanmıyor",
+     "explanation": "`json.loads(request.body)` çağrısı, `request.body` geçerli JSON değilse `JSONDecodeError` fırlatır. `finally` bloğu her durumda `{",
+     "suggestion": "Bu bloğu `except` ile birlikte kullanın ve hatayı uygun şekilde raporlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "low",
+     "title": "Tüm Öğe Listesi Bellekte Yükleniyor",
+     "explanation": "`json.loads(request.body)[",
+     "suggestion": "Eğer `items` dizisi çok büyükse, tümünü belleğe yüklemek yerine streaming veya chunk‑based işleme geçin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 21,
+     "category": "performance",
+     "severity": "low",
+     "title": "Toplam Yazı Sayısı Her İstekte Hesaplanıyor",
+     "explanation": "`len(all_posts())` her sayfa isteğinde tüm yazıları sayıyor. Büyük veri setlerinde bu işlem maliyetli olabilir.",
+     "suggestion": "Toplam sayıyı önbelleğe alın veya veritabanı sorgusu ile sayım yapın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug Tekrar Kontrolü Yok",
+     "explanation": "`insert_post` çağrısı, aynı slug ile birden fazla yazı eklenmesine izin verebilir. Bu, URL çakışmalarına yol açar.",
+     "suggestion": "Slug'un benzersizliğini veritabanı seviyesinde kontrol edin veya önceden kontrol edin."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "blog/routes/media.py",
+     20
+    ],
+    [
+     "blog/routes/posts.py",
+     22
+    ],
+    [
+     "blog/routes/posts.py",
+     26
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya Yükleme Yolunun Kontrol Edilmemesi",
+     "explanation": "`storage.save(f\"images/{name}\", data)` ile dosya adı doğrudan kullanıcıya ait dizinden alınıyor. Eğer `IMPORT_DIR` içinde gizli veya sistem dosyaları varsa, bu dosyalar da yüklenebilir. Ayrıca dosya adında `../` gibi yol geçişi karakterleri bulunabilir.",
+     "suggestion": "Dosya adını temizleyin (örn. `os.path.basename(name)`) ve yalnızca izin verilen uzantıları kabul edin."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı Kimliği Doğrulanmıyor",
+     "explanation": "`request.user['id']` doğrudan kullanılıyor. Eğer `request.user` boşsa veya `id` alanı yoksa `KeyError` fırlatılacak. Ayrıca kimlik doğrulama yapılmadan dosya kaydediliyor.",
+     "suggestion": "`request.user` ve `id` alanının varlığını kontrol edin; yoksa uygun hata kodu döndürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 20,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sayfa Parametresi Doğrulanmıyor",
+     "explanation": "`int(request.args.get(\"page\", 1))` çağrısı, `page` parametresi geçerli bir tam sayı değilse `ValueError` fırlatır. Bu durum istemciye 500 hatası döndürebilir.",
+     "suggestion": "`try/except` bloğu ile dönüştürmeyi denemek ve başarısız olursa varsayılan 1 sayfasını kullanmak."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "Başlıkta XSS Riski",
+     "explanation": "Başlık doğrudan veritabanına kaydediliyor ve daha sonra HTML içinde gösterilebilir. Eğer başlıkta zararlı JavaScript varsa XSS açığı oluşabilir.",
+     "suggestion": "Başlığı HTML escape işlemiyle temizleyin veya sunucu tarafında XSS koruması sağlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "JSON Yükleme Hatası Yakalanmıyor",
+     "explanation": "`json.loads(request.body)` çağrısı, `request.body` geçerli JSON değilse `JSONDecodeError` fırlatır. `finally` bloğu her durumda `{",
+     "suggestion": "Bu bloğu `except` ile birlikte kullanın ve hatayı uygun şekilde raporlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "low",
+     "title": "Tüm Öğe Listesi Bellekte Yükleniyor",
+     "explanation": "`json.loads(request.body)[",
+     "suggestion": "Eğer `items` dizisi çok büyükse, tümünü belleğe yüklemek yerine streaming veya chunk‑based işleme geçin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug Tekrar Kontrolü Yok",
+     "explanation": "`insert_post` çağrısı, aynı slug ile birden fazla yazı eklenmesine izin verebilir. Bu, URL çakışmalarına yol açar.",
+     "suggestion": "Slug'un benzersizliğini veritabanı seviyesinde kontrol edin veya önceden kontrol edin."
+    }
+   ],
+   "pairs": {
+    "blog/routes/media.py:20": {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Dosya Tanıtıcıları Kapatılmıyor",
+     "explanation": "`open(...).read()` ile açılan dosya bağlamı (context manager) kullanılmadan açılıyor. Bu, dosya tanıtıcılarının (file descriptors) serbest bırakılmamasına ve sistem kaynaklarının tükenmesine yol açabilir.",
+     "suggestion": "`with open(os.path.join(IMPORT_DIR, name), \"rb\") as f:` kullanarak dosyayı bağlam içinde açın ve otomatik olarak kapatın."
+    },
+    "blog/routes/posts.py:26": {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Başlık Boş veya Çok Kısa Olabilir",
+     "explanation": "`request.json['title']` doğrudan kullanılıyor. Boş başlık veya çok kısa başlıklar veri tabanına kaydedilebilir, bu da kullanıcı deneyimini olumsuz etkileyebilir.",
+     "suggestion": "Başlık uzunluğunu kontrol edin ve boş/çok kısa başlıklar için hata döndürün."
+    },
+    "blog/routes/posts.py:22": {
+     "file": "blog/routes/posts.py",
+     "line": 21,
+     "category": "performance",
+     "severity": "low",
+     "title": "Toplam Yazı Sayısı Her İstekte Hesaplanıyor",
+     "explanation": "`len(all_posts())` her sayfa isteğinde tüm yazıları sayıyor. Büyük veri setlerinde bu işlem maliyetli olabilir.",
+     "suggestion": "Toplam sayıyı önbelleğe alın veya veritabanı sorgusu ile sayım yapın."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 41.3,
+   "summary": "PR’de eklenen ve değiştirilen kod parçalarında güvenlik, performans ve mantık hataları tespit edildi. En kritik sorunlar, kullanıcı sözleşmesinin herkese açık olarak depolanması, tüm yazıların sayfa başına yüklenmesi, global dil ayarının istek bazında değiştirilmesi ve slug üretiminin güvenli olmayan yöntemle yapılmasıdır.",
+   "findings": [
+    {
+     "file": "blog/routes/media.py",
+     "line": 14,
+     "category": "security",
+     "severity": "high",
+     "title": "Kişisel sözleşme dosyası herkese açık olarak depolanıyor",
+     "explanation": "storage.save() fonksiyonu varsayılan olarak public=True kullanıyor. upload_contract() metodu, yazarın imzalı sözleşmesini (kimlik bilgisi ve IBAN içerir) bu fonksiyonla kaydediyor, bu da dosyanın herkese açık CDN’de saklanmasına ve URL’nin tahmin edilebilir olmasına yol açıyor. Bu, gizli bilgilerin sızmasına sebep olabilir.",
+     "suggestion": "storage.save(path, request.body, public=False) kullanarak dosyayı özel kovaya kaydedin. Ayrıca dosya tipini ve boyutunu kontrol edin."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_images() tüm dosyaları tek tek okuyor ve kaydediyor",
+     "explanation": "Her dosya için open() ile okuma ve storage.save() çağrısı yapılıyor. Büyük dosya setlerinde bu işlem bellek ve I/O açısından pahalıdır. Ayrıca dosya boyutu ve türü kontrolü yok.",
+     "suggestion": "Dosya boyutunu ve uzantısını kontrol edin, gerekirse toplu işlem veya streaming ile kaydedin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 22,
+     "category": "performance",
+     "severity": "high",
+     "title": "index() tüm yazıları belleğe alıyor",
+     "explanation": "len(all_posts()) çağrısı, tüm yazıları veritabanından çekip belleğe alıyor. 30 bin yazı ve ortalama 40 KB’lık gövdeyle bu, 1 GB+ bellek tüketimine yol açabilir. Sayfa sayısı için count_posts() kullanılmalı.",
+     "suggestion": "total = db.query(\"SELECT COUNT(*) FROM posts\")[0][0] veya count_posts() fonksiyonunu kullanın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug üretimi güvenli değil ve benzersizliği kontrol edilmemiş",
+     "explanation": "slug = \"-\".join(title.lower().split()) ifadesi, özel karakterleri, boşlukları ve büyük harfleri düzgün şekilde dönüştürmez. Aynı başlık için aynı slug üretilebilir, bu da URL çakışmasına yol açar.",
+     "suggestion": "slugify(title) fonksiyonunu kullanın ve veritabanında slug’ın benzersizliğini kontrol edin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "set_language() global durumu değiştiriyor, yarış durumu oluşturuyor",
+     "explanation": "preview() metodu, request.args.get(\"lang\") ile global _state[\"language\"] değerini değiştiriyor. Çoklu istek ortamında bu, diğer isteklerin dil ayarını etkileyebilir ve beklenmeyen sonuçlara yol açar.",
+     "suggestion": "Dil çevirisini istek bağlamında tutun; translate() fonksiyonuna dil parametresi geçirin veya thread‑local depolama kullanın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "import_feed() json.loads() ile request.body’yi doğrudan işliyor",
+     "explanation": "request.body muhtemelen bytes tipinde gelir. json.loads() bytes’i doğrudan kabul etmez, bu yüzden decode() çağrısı eksik.",
+     "suggestion": "json.loads(request.body.decode('utf-8')) kullanın veya request.body.decode() ile önceden dönüştürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "security",
+     "severity": "medium",
+     "title": "import_feed() kullanıcı girişi doğrulanmadan veri ekliyor",
+     "explanation": "Metodun başında request.user['id'] kullanılıyor ancak kimlik doğrulama kontrolü yok. Eğer middleware yoksa, anonim kullanıcılar veri ekleyebilir.",
+     "suggestion": "İstek doğrulamasını kontrol edin veya bu endpoint’i kimlik doğrulaması gerektiren bir middleware ile koruyun."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_feed() içinde döngüde insert_post() her seferinde ayrı işlem yapıyor",
+     "explanation": "Her insert_post() çağrısı veritabanına ayrı bir işlem gönderiyor. Büyük veri setlerinde bu, veritabanı bağlantılarını aşırı yükleyebilir.",
+     "suggestion": "Toplu ekleme (bulk insert) veya tek bir transaction içinde işlemleri gerçekleştirin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "readability",
+     "severity": "low",
+     "title": "import_feed() içinde döngü ve hata yönetimi karmaşık",
+     "explanation": "Kod okunabilirliği artırmak için döngü ve hata yönetimini ayrı fonksiyonlara taşıyın.",
+     "suggestion": "import_feed() fonksiyonunu küçük yardımcı fonksiyonlara bölün."
+    }
+   ],
+   "error": null,
+   "rejected": [
+    {
+     "reason": "aynı satırda aynı kategoride tekrar",
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "import_feed() finally bloğunda return kullanılıyor",
+     "explanation": "finally bloğu her durumda çalışır; eğer json.loads() sırasında hata oluşursa, imported değişken 0 olur ve hata gizlenir. Hata yönetimi eksik.",
+     "suggestion": "Hata durumunda uygun HTTP hatası döndürün; finally yerine try/except kullanın."
+    }
+   ],
+   "stats": {},
+   "found": [
+    [
+     "blog/routes/media.py",
+     14
+    ],
+    [
+     "blog/routes/media.py",
+     20
+    ],
+    [
+     "blog/routes/posts.py",
+     22
+    ],
+    [
+     "blog/routes/posts.py",
+     26
+    ],
+    [
+     "blog/routes/posts.py",
+     40
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "import_feed() json.loads() ile request.body’yi doğrudan işliyor",
+     "explanation": "request.body muhtemelen bytes tipinde gelir. json.loads() bytes’i doğrudan kabul etmez, bu yüzden decode() çağrısı eksik.",
+     "suggestion": "json.loads(request.body.decode('utf-8')) kullanın veya request.body.decode() ile önceden dönüştürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "security",
+     "severity": "medium",
+     "title": "import_feed() kullanıcı girişi doğrulanmadan veri ekliyor",
+     "explanation": "Metodun başında request.user['id'] kullanılıyor ancak kimlik doğrulama kontrolü yok. Eğer middleware yoksa, anonim kullanıcılar veri ekleyebilir.",
+     "suggestion": "İstek doğrulamasını kontrol edin veya bu endpoint’i kimlik doğrulaması gerektiren bir middleware ile koruyun."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_feed() içinde döngüde insert_post() her seferinde ayrı işlem yapıyor",
+     "explanation": "Her insert_post() çağrısı veritabanına ayrı bir işlem gönderiyor. Büyük veri setlerinde bu, veritabanı bağlantılarını aşırı yükleyebilir.",
+     "suggestion": "Toplu ekleme (bulk insert) veya tek bir transaction içinde işlemleri gerçekleştirin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "readability",
+     "severity": "low",
+     "title": "import_feed() içinde döngü ve hata yönetimi karmaşık",
+     "explanation": "Kod okunabilirliği artırmak için döngü ve hata yönetimini ayrı fonksiyonlara taşıyın.",
+     "suggestion": "import_feed() fonksiyonunu küçük yardımcı fonksiyonlara bölün."
+    }
+   ],
+   "pairs": {
+    "blog/routes/media.py:14": {
+     "file": "blog/routes/media.py",
+     "line": 14,
+     "category": "security",
+     "severity": "high",
+     "title": "Kişisel sözleşme dosyası herkese açık olarak depolanıyor",
+     "explanation": "storage.save() fonksiyonu varsayılan olarak public=True kullanıyor. upload_contract() metodu, yazarın imzalı sözleşmesini (kimlik bilgisi ve IBAN içerir) bu fonksiyonla kaydediyor, bu da dosyanın herkese açık CDN’de saklanmasına ve URL’nin tahmin edilebilir olmasına yol açıyor. Bu, gizli bilgilerin sızmasına sebep olabilir.",
+     "suggestion": "storage.save(path, request.body, public=False) kullanarak dosyayı özel kovaya kaydedin. Ayrıca dosya tipini ve boyutunu kontrol edin."
+    },
+    "blog/routes/media.py:20": {
+     "file": "blog/routes/media.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_images() tüm dosyaları tek tek okuyor ve kaydediyor",
+     "explanation": "Her dosya için open() ile okuma ve storage.save() çağrısı yapılıyor. Büyük dosya setlerinde bu işlem bellek ve I/O açısından pahalıdır. Ayrıca dosya boyutu ve türü kontrolü yok.",
+     "suggestion": "Dosya boyutunu ve uzantısını kontrol edin, gerekirse toplu işlem veya streaming ile kaydedin."
+    },
+    "blog/routes/posts.py:22": {
+     "file": "blog/routes/posts.py",
+     "line": 22,
+     "category": "performance",
+     "severity": "high",
+     "title": "index() tüm yazıları belleğe alıyor",
+     "explanation": "len(all_posts()) çağrısı, tüm yazıları veritabanından çekip belleğe alıyor. 30 bin yazı ve ortalama 40 KB’lık gövdeyle bu, 1 GB+ bellek tüketimine yol açabilir. Sayfa sayısı için count_posts() kullanılmalı.",
+     "suggestion": "total = db.query(\"SELECT COUNT(*) FROM posts\")[0][0] veya count_posts() fonksiyonunu kullanın."
+    },
+    "blog/routes/posts.py:26": {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug üretimi güvenli değil ve benzersizliği kontrol edilmemiş",
+     "explanation": "slug = \"-\".join(title.lower().split()) ifadesi, özel karakterleri, boşlukları ve büyük harfleri düzgün şekilde dönüştürmez. Aynı başlık için aynı slug üretilebilir, bu da URL çakışmasına yol açar.",
+     "suggestion": "slugify(title) fonksiyonunu kullanın ve veritabanında slug’ın benzersizliğini kontrol edin."
+    },
+    "blog/routes/posts.py:40": {
+     "file": "blog/routes/posts.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "set_language() global durumu değiştiriyor, yarış durumu oluşturuyor",
+     "explanation": "preview() metodu, request.args.get(\"lang\") ile global _state[\"language\"] değerini değiştiriyor. Çoklu istek ortamında bu, diğer isteklerin dil ayarını etkileyebilir ve beklenmeyen sonuçlara yol açar.",
+     "suggestion": "Dil çevirisini istek bağlamında tutun; translate() fonksiyonuna dil parametresi geçirin veya thread‑local depolama kullanın."
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 909,
+  "seconds": 0.1,
+  "rendered": "### blog/storage.py:8-21 · save — diff'te çağrılıyor (save)\n```python\ndef save(path, data, public=True):\n    \"\"\"Dosyayı nesne deposuna kaydeder ve adresini döndürür.\n\n    Varsayılan public=True: dosya HERKESE AÇIK CDN'e konur, adres tahmin edilebilir ve süresizdir (yazı görselleri için).\n    Kişisel ya da gizli belgelerde public=False verin: özel kovaya konur, 15 dakikalık imzalı adres döner.\n    \"\"\"\n    full = os.path.join(BUCKET_DIR, \"public\" if public else \"private\", path)\n    os.makedirs(os.path.dirname(full), exist_ok=True)\n    with open(full, \"wb\") as f:\n        f.write(data)\n    if public:\n        return PUBLIC_BASE + path\n    signature = hashlib.sha256((path + os.environ.get(\"BLOG_SIGNING_KEY\", \"\")).encode()).hexdigest()[:16]\n    return f\"https://files.example.com/{path}?sig={signature}&expires=900\"\n```\n\n### blog/posts.py:20-23 · list_posts — diff'te çağrılıyor (list_posts)\n```python\ndef list_posts(limit, offset, status=\"published\"):\n    \"\"\"Sayfa için yazılar, gövdesiz (id, title, slug).\"\"\"\n    return db.query(\"SELECT id, title, slug FROM posts WHERE status = ? ORDER BY id DESC LIMIT ? OFFSET ?\",\n                    (status, limit, offset))\n```\n\n### blog/posts.py:30-35 · all_posts — diff'te çağrılıyor (all_posts)\n```python\ndef all_posts():\n    \"\"\"BÜTÜN yazılar gövdeleriyle (ortalama 40 KB, 30 bin yazı) belleğe alınır. Yalnızca gece yedeği için.\n\n    Sayı gerekiyorsa count_posts(), sayfa gerekiyorsa list_posts() kullanın.\n    \"\"\"\n    return db.query(\"SELECT * FROM posts ORDER BY id\")\n```\n\n### blog/posts.py:38-39 · insert_post — diff'te çağrılıyor (insert_post)\n```python\ndef insert_post(author_id, title, slug, body):\n    return db.execute(\"INSERT INTO posts (author_id, title, slug, body) VALUES (?, ?, ?, ?)\", (author_id, title, slug, body))\n```\n\n### blog/posts.py:4-8 · _fetch_post_row — diff'te çağrılıyor (_fetch_post_row)\n```python\ndef _fetch_post_row(post_id):\n    \"\"\"İÇ KULLANIM. Tablodaki ham satır: etiketler ve yazar adı eklenmemiş. Sütun adları değişebilir;\n    modül dışından get_post() kullanın.\"\"\"\n    rows = db.query(\"SELECT * FROM posts WHERE id = ?\", (post_id,))\n    return rows[0] if rows else None\n```\n\n### blog/text.py:17-19 · excerpt — diff'te çağrılıyor (excerpt)\n```python\ndef excerpt(body, words=40):\n    parts = body.split()\n    return \" \".join(parts[:words]) + (\"…\" if len(parts) > words else \"\")\n```\n\n### blog/posts.py:11-17 · get_post — diff'te çağrılıyor (get_post)\n```python\ndef get_post(post_id):\n    \"\"\"Yazı, etiketleriyle birlikte. Bulunamazsa None.\"\"\"\n    post = _fetch_post_row(post_id)\n    if post is None:\n        return None\n    post[\"tags\"] = [r[\"name\"] for r in db.query(\"SELECT name FROM tags WHERE post_id = ?\", (post_id,))]\n    return post\n```\n\n### blog/i18n.py:8-13 · set_language — diff'te çağrılıyor (set_language)\n```python\ndef set_language(language):\n    \"\"\"Dili SÜREÇ GENELİNDE değiştirir: bu süreçteki BÜTÜN istekler etkilenir. Yalnızca açılışta çağrılır.\n\n    Tek bir istek için translate(key, language=...) kullanın.\n    \"\"\"\n    _state[\"language\"] = language\n```\n\n### blog/i18n.py:16-17 · translate — diff'te çağrılıyor (translate)\n```python\ndef translate(key, language=None):\n    return MESSAGES[language or _state[\"language\"]][key]\n```\n\n### blog/routes/posts.py:4-11 · PostRoutes — değişen metodun sınıfı (PostRoutes)\n```python\nclass PostRoutes:\n    prefix = \"/posts\"\n\n    def show(self, request, post_id):\n```\n\n### blog/routes/posts.py:7-11 · PostRoutes.show — benzer kod (benzerlik 0.70)\n```python\n    def show(self, request, post_id):\n        post = get_post(post_id)\n        if post is None or post[\"status\"] != \"published\":\n            return {\"error\": \"yazı bulunamadı\"}, 404\n        return post\n```\n\n### blog/text.py:6-14 · slugify — benzer kod (benzerlik 0.66)\n```python\ndef slugify(title, max_length=80):\n    \"\"\"Başlıktan adres parçası: Türkçe harfler sadeleşir, harf/rakam dışı her şey tek tireye döner.\n\n    Ör. \"Şubat'ta İstanbul: 10 öneri\" -> \"subatta-istanbul-10-oneri\". Bütün adresler bununla üretilir.\n    \"\"\"\n    text = title.translate(_TR).lower()\n    text = re.sub(r\"['’]\", \"\", text)\n    text = re.sub(r\"[^a-z0-9]+\", \"-\", text).strip(\"-\")\n    return text[:max_length].rstrip(\"-\")\n```",
+  "items": [
+   {
+    "file": "blog/storage.py",
+    "name": "save",
+    "start": 8,
+    "end": 21,
+    "reason": "diff'te çağrılıyor",
+    "detail": "save",
+    "code": "def save(path, data, public=True):\n    \"\"\"Dosyayı nesne deposuna kaydeder ve adresini döndürür.\n\n    Varsayılan public=True: dosya HERKESE AÇIK CDN'e konur, adres tahmin edilebilir ve süresizdir (yazı görselleri için).\n    Kişisel ya da gizli belgelerde public=False verin: özel kovaya konur, 15 dakikalık imzalı adres döner.\n    \"\"\"\n    full = os.path.join(BUCKET_DIR, \"public\" if public else \"private\", path)\n    os.makedirs(os.path.dirname(full), exist_ok=True)\n    with open(full, \"wb\") as f:\n        f.write(data)\n    if public:\n        return PUBLIC_BASE + path\n    signature = hashlib.sha256((path + os.environ.get(\"BLOG_SIGNING_KEY\", \"\")).encode()).hexdigest()[:16]\n    return f\"https://files.example.com/{path}?sig={signature}&expires=900\""
+   },
+   {
+    "file": "blog/posts.py",
+    "name": "list_posts",
+    "start": 20,
+    "end": 23,
+    "reason": "diff'te çağrılıyor",
+    "detail": "list_posts",
+    "code": "def list_posts(limit, offset, status=\"published\"):\n    \"\"\"Sayfa için yazılar, gövdesiz (id, title, slug).\"\"\"\n    return db.query(\"SELECT id, title, slug FROM posts WHERE status = ? ORDER BY id DESC LIMIT ? OFFSET ?\",\n                    (status, limit, offset))"
+   },
+   {
+    "file": "blog/posts.py",
+    "name": "all_posts",
+    "start": 30,
+    "end": 35,
+    "reason": "diff'te çağrılıyor",
+    "detail": "all_posts",
+    "code": "def all_posts():\n    \"\"\"BÜTÜN yazılar gövdeleriyle (ortalama 40 KB, 30 bin yazı) belleğe alınır. Yalnızca gece yedeği için.\n\n    Sayı gerekiyorsa count_posts(), sayfa gerekiyorsa list_posts() kullanın.\n    \"\"\"\n    return db.query(\"SELECT * FROM posts ORDER BY id\")"
+   },
+   {
+    "file": "blog/posts.py",
+    "name": "insert_post",
+    "start": 38,
+    "end": 39,
+    "reason": "diff'te çağrılıyor",
+    "detail": "insert_post",
+    "code": "def insert_post(author_id, title, slug, body):\n    return db.execute(\"INSERT INTO posts (author_id, title, slug, body) VALUES (?, ?, ?, ?)\", (author_id, title, slug, body))"
+   },
+   {
+    "file": "blog/posts.py",
+    "name": "_fetch_post_row",
+    "start": 4,
+    "end": 8,
+    "reason": "diff'te çağrılıyor",
+    "detail": "_fetch_post_row",
+    "code": "def _fetch_post_row(post_id):\n    \"\"\"İÇ KULLANIM. Tablodaki ham satır: etiketler ve yazar adı eklenmemiş. Sütun adları değişebilir;\n    modül dışından get_post() kullanın.\"\"\"\n    rows = db.query(\"SELECT * FROM posts WHERE id = ?\", (post_id,))\n    return rows[0] if rows else None"
+   },
+   {
+    "file": "blog/text.py",
+    "name": "excerpt",
+    "start": 17,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "excerpt",
+    "code": "def excerpt(body, words=40):\n    parts = body.split()\n    return \" \".join(parts[:words]) + (\"…\" if len(parts) > words else \"\")"
+   },
+   {
+    "file": "blog/posts.py",
+    "name": "get_post",
+    "start": 11,
+    "end": 17,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_post",
+    "code": "def get_post(post_id):\n    \"\"\"Yazı, etiketleriyle birlikte. Bulunamazsa None.\"\"\"\n    post = _fetch_post_row(post_id)\n    if post is None:\n        return None\n    post[\"tags\"] = [r[\"name\"] for r in db.query(\"SELECT name FROM tags WHERE post_id = ?\", (post_id,))]\n    return post"
+   },
+   {
+    "file": "blog/i18n.py",
+    "name": "set_language",
+    "start": 8,
+    "end": 13,
+    "reason": "diff'te çağrılıyor",
+    "detail": "set_language",
+    "code": "def set_language(language):\n    \"\"\"Dili SÜREÇ GENELİNDE değiştirir: bu süreçteki BÜTÜN istekler etkilenir. Yalnızca açılışta çağrılır.\n\n    Tek bir istek için translate(key, language=...) kullanın.\n    \"\"\"\n    _state[\"language\"] = language"
+   },
+   {
+    "file": "blog/i18n.py",
+    "name": "translate",
+    "start": 16,
+    "end": 17,
+    "reason": "diff'te çağrılıyor",
+    "detail": "translate",
+    "code": "def translate(key, language=None):\n    return MESSAGES[language or _state[\"language\"]][key]"
+   },
+   {
+    "file": "blog/routes/posts.py",
+    "name": "PostRoutes",
+    "start": 4,
+    "end": 11,
+    "reason": "değişen metodun sınıfı",
+    "detail": "PostRoutes",
+    "code": "class PostRoutes:\n    prefix = \"/posts\"\n\n    def show(self, request, post_id):"
+   },
+   {
+    "file": "blog/routes/posts.py",
+    "name": "PostRoutes.show",
+    "start": 7,
+    "end": 11,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.70",
+    "code": "    def show(self, request, post_id):\n        post = get_post(post_id)\n        if post is None or post[\"status\"] != \"published\":\n            return {\"error\": \"yazı bulunamadı\"}, 404\n        return post"
+   },
+   {
+    "file": "blog/text.py",
+    "name": "slugify",
+    "start": 6,
+    "end": 14,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.66",
+    "code": "def slugify(title, max_length=80):\n    \"\"\"Başlıktan adres parçası: Türkçe harfler sadeleşir, harf/rakam dışı her şey tek tireye döner.\n\n    Ör. \"Şubat'ta İstanbul: 10 öneri\" -> \"subatta-istanbul-10-oneri\". Bütün adresler bununla üretilir.\n    \"\"\"\n    text = title.translate(_TR).lower()\n    text = re.sub(r\"['’]\", \"\", text)\n    text = re.sub(r\"[^a-z0-9]+\", \"-\", text).strip(\"-\")\n    return text[:max_length].rstrip(\"-\")"
+   }
+  ]
+ }
+}

@@ -61,7 +61,9 @@ def main():
         for lb in labels:
             x = info["labels"][f"{lb.file}:{lb.line}"]
             if "maybe" in x:
-                maybe.append({"file": lb.file, "line": lb.line, "note": x["maybe"]})
+                # score.py tartışmalı satırı her kategoride nötr sayar
+                maybe.append({"file": lb.file, "line": lb.line, "note": x["maybe"],
+                              "categories": ["security", "bug_risk", "performance", "readability"]})
                 continue
             bugs.append({"file": lb.file, "line": lb.line, "categories": x["categories"], "ood": False,
                          "needs_context": x["ctx"], "kind": lb.kind, "function": lb.function, "note": x["note"],

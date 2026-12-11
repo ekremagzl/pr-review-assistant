@@ -1,0 +1,489 @@
+{
+ "case": "05_clinic",
+ "description": "Klinik randevularına online randevu alma (isteğe bağlı online ödeme), randevuyu öne alma ve iptal; laboratuvar sonucu için webhook eklenir.",
+ "budget": 2000,
+ "model": "qwen3-coder:30b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 27,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "0 < minutes > 120 yalnızca 120'den büyükleri yakalıyor; negatif ve sıfır süre geçiyor (0 < minutes <= 120 olmalı)"
+  },
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 31,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "price_of Decimal döndürüyor; float ile çarpım TypeError verir, Decimal(\"1.03\") kullanılmalı (pricing.py)"
+  },
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 35,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "validate_slot hata LİSTESİ döndürür, boş liste geçerli demek; not ile geçerli saatler reddediliyor, hatalılar kabul ediliyor (slots.py)"
+  },
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 42,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "denetim akışını bütün personel görüyor; TC kimlik no ve şikâyet (sağlık bilgisi) yazılmamalı, patient_id yeterli (audit.py)"
+  },
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 50,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "compare_slots -1/0/1 döndürür; -1 (daha erken) de doğru sayılıyor, öne alma hiç yapılamıyor; == 1 ya da >= 0 kontrol edilmeli (slots.py)"
+  },
+  {
+   "file": "clinic/routes/appointments.py",
+   "line": 60,
+   "kind": "BUG",
+   "categories": [
+    "readability",
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "iptal sınırı ayarlarda CANCEL_WINDOW_HOURS = 48; kodda sabit 24 yazılmış, sözleşmeye aykırı (settings.py)"
+  },
+  {
+   "file": "clinic/routes/webhooks.py",
+   "line": 9,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "gizli değer != ile karşılaştırılıyor; zamanlama saldırısına açık, hmac.compare_digest kullanılmalı"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 13.0,
+   "summary": "Bu PR'da yeni randevu yönetimi işlevleri ve bir webhook handler eklenmiş. Eklenen kodda birkaç potansiyel sorun tespit edilmiştir.",
+   "findings": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış koşul kontrolü",
+     "explanation": "Satır 27'de '0 < minutes > 120' ifadesi yanlış çalışır. Bu ifade her zaman True döner çünkü 0 < minutes kısmı True ise, > 120 kısmı da değerlendirilir ve bu durumda minutes değişkeni 120'den büyükse True döner. Gerçek kontrol, minutes'in 1 ile 120 arasında olup olmadığını kontrol etmeli.",
+     "suggestion": "Koşulu 'not (1 <= minutes <= 120)' olarak değiştirerek geçerli aralığı kontrol etmelisiniz."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Veri türü sorunu",
+     "explanation": "Satır 39'da total değeri str() fonksiyonu ile string'e dönüştürülüyor. Ancak veritabanında total alanı sayısal bir alan olmalı. Bu durum veritabanı yazımında hata yaratabilir.",
+     "suggestion": "total değerini string'e dönüştürmeden doğrudan veritabanına yazmalısınız."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 59,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman hesaplama hatası",
+     "explanation": "Satır 59'da appointment_starts_at ve datetime.now() arasındaki farkın saat cinsinden hesaplanması yapılırken, datetime.now() fonksiyonu timezone bilgisi olmadan çalışır. Bu durum zaman dilimi farklılıklarında hatalara yol açabilir.",
+     "suggestion": "datetime.now() yerine timezone bilgisi olan bir fonksiyon kullanmalısınız."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 42,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Satır 42'de log_event fonksiyonuna tc_no parametresi iletc_no bilgisi gönderilmiştir. TC no gibi hassas bilgiler loglarda tutulmamalıdır.",
+     "suggestion": "tc_no bilgisini loglamaktan kaçının."
+    },
+    {
+     "file": "clinic/routes/webhooks.py",
+     "line": 9,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz yetkilendirme kontrolü",
+     "explanation": "Satır 9'da webhook secret kontrolü sadece string karşılaştırması ile yapılır. Eğer SECRET değeri None veya boş string ise, bu kontrol başarısız olur ama güvenlik açığı yaratır.",
+     "suggestion": "Gizli anahtar kontrolünü güvenli bir şekilde yapmalısınız."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "clinic/routes/appointments.py",
+     27
+    ],
+    [
+     "clinic/routes/appointments.py",
+     42
+    ],
+    [
+     "clinic/routes/appointments.py",
+     60
+    ],
+    [
+     "clinic/routes/webhooks.py",
+     9
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Veri türü sorunu",
+     "explanation": "Satır 39'da total değeri str() fonksiyonu ile string'e dönüştürülüyor. Ancak veritabanında total alanı sayısal bir alan olmalı. Bu durum veritabanı yazımında hata yaratabilir.",
+     "suggestion": "total değerini string'e dönüştürmeden doğrudan veritabanına yazmalısınız."
+    }
+   ],
+   "pairs": {
+    "clinic/routes/appointments.py:27": {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış koşul kontrolü",
+     "explanation": "Satır 27'de '0 < minutes > 120' ifadesi yanlış çalışır. Bu ifade her zaman True döner çünkü 0 < minutes kısmı True ise, > 120 kısmı da değerlendirilir ve bu durumda minutes değişkeni 120'den büyükse True döner. Gerçek kontrol, minutes'in 1 ile 120 arasında olup olmadığını kontrol etmeli.",
+     "suggestion": "Koşulu 'not (1 <= minutes <= 120)' olarak değiştirerek geçerli aralığı kontrol etmelisiniz."
+    },
+    "clinic/routes/appointments.py:42": {
+     "file": "clinic/routes/appointments.py",
+     "line": 42,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "Satır 42'de log_event fonksiyonuna tc_no parametresi iletc_no bilgisi gönderilmiştir. TC no gibi hassas bilgiler loglarda tutulmamalıdır.",
+     "suggestion": "tc_no bilgisini loglamaktan kaçının."
+    },
+    "clinic/routes/appointments.py:60": {
+     "file": "clinic/routes/appointments.py",
+     "line": 59,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman hesaplama hatası",
+     "explanation": "Satır 59'da appointment_starts_at ve datetime.now() arasındaki farkın saat cinsinden hesaplanması yapılırken, datetime.now() fonksiyonu timezone bilgisi olmadan çalışır. Bu durum zaman dilimi farklılıklarında hatalara yol açabilir.",
+     "suggestion": "datetime.now() yerine timezone bilgisi olan bir fonksiyon kullanmalısınız."
+    },
+    "clinic/routes/webhooks.py:9": {
+     "file": "clinic/routes/webhooks.py",
+     "line": 9,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz yetkilendirme kontrolü",
+     "explanation": "Satır 9'da webhook secret kontrolü sadece string karşılaştırması ile yapılır. Eğer SECRET değeri None veya boş string ise, bu kontrol başarısız olur ama güvenlik açığı yaratır.",
+     "suggestion": "Gizli anahtar kontrolünü güvenli bir şekilde yapmalısınız."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 22.7,
+   "summary": "PR'da eklenen yeni kodlarda birkaç potansiyel sorun tespit edildi. Özellikle randevu oluşturma ve taşıma işlemlerinde None kontrolü eksik, zaman karşılaştırmasında mantık hatası ve güvenlik açığı var. Ayrıca webhook endpoint'inde gizli anahtar doğrulaması eksik.",
+   "findings": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 32,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None dönen get_patient fonksiyonu için kontrol eksik",
+     "explanation": "get_patient fonksiyonu None dönebiliyor (patients.py:4-6). Ancak book metodunda patient = get_patient(...) sonrasında patient['id'] ve patient['tc_no'] doğrudan kullanılıyor. Eğer get_patient None dönerse bu satır hata verecek.",
+     "suggestion": "get_patient sonucunu kontrol etmeden önce None kontrolü yapmalı veya get_patient fonksiyonunu güncelleme (örneğin, exception fırlatma)."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Süre kontrol mantığı yanlış",
+     "explanation": "0 < minutes > 120 ifadesi Python'da her zaman False döner. Doğru kontrol için (minutes <= 0 or minutes > 120) veya (not 0 < minutes <= 120) kullanılmalı.",
+     "suggestion": "Kontrolü düzelt: 'if not 0 < minutes <= 120:'"
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 50,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Randevu taşıma karşılaştırmasında mantık hatası",
+     "explanation": "compare_slots fonksiyonu -1, 0, 1 döndürüyor. Ancak move_earlier metodunda compare_slots(new_start, datetime.fromisoformat(appointment['starts_at'])) sonucuna göre karar veriliyor. Bu durumda yeni saat eski saatten sonra ise (yani daha ileri bir tarihse) hata veriyor ama bu istenen davranış değil.",
+     "suggestion": "Karşılaştırma sonucunu doğru şekilde yorumlamalı: if compare_slots(new_start, datetime.fromisoformat(appointment['starts_at'])) >= 0:"
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 39,
+     "category": "security",
+     "severity": "medium",
+     "title": "Veritabanı sorgusunda SQL injection riski",
+     "explanation": "db.execute fonksiyonuna verilen parametreler doğrudan string formatlamayla ekleniyor. Bu durumda kullanıcıdan gelen verilerle birlikte SQL injection yapılabilir.",
+     "suggestion": "Parametrik sorguları kullanarak SQL injection riskini azaltmalı (şu anda bu yapı doğru görünüyor ama dikkatli olunmalı)."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 42,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "log_event fonksiyonuna tc_no bilgisi doğrudan gönderiliyor. Bu bilgi audit kayıtlarında yer alıyor ve potansiyel olarak güvenlik riski oluşturabilir.",
+     "suggestion": "tc_no bilgisini log_event'e göndermekten kaçının veya gizli bilgileri filtreleyin."
+    },
+    {
+     "file": "clinic/routes/webhooks.py",
+     "line": 9,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli anahtar doğrulaması eksik",
+     "explanation": "Webhook endpoint'inde sadece header kontrolü yapılıyor. Ancak bu kontrol, header'da olmayan veya boş bir değer gönderildiğinde hata vermeden geçebilir.",
+     "suggestion": "Header kontrolünü daha katı hale getirin: if not request.headers.get('X-Lab-Secret') or request.headers['X-Lab-Secret'] != settings.WEBHOOK_SECRET:"
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "validate_slot fonksiyonunun kullanımı yanlış",
+     "explanation": "validate_slot fonksiyonu hata mesajları listesini döndürüyor. Ancak burada if not validate_slot(...) şeklinde kullanılıyor. Bu durumda hata mesajı boş değilse, yani geçerli bir saat değilse hata veriyor ama validate_slot doğru çalışıyorsa bu kontrol işe yaramaz.",
+     "suggestion": "validate_slot fonksiyonunun dönüş değerini kontrol etmek yerine doğrudan hata mesajlarını kontrol etmeli veya fonksiyonu değiştirerek boolean döndürmeli."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Decimal dönüşümü eksik",
+     "explanation": "total değişkeni Decimal olarak hesaplanıyor ama db.execute fonksiyonuna str(total) olarak veriliyor. Bu durumda ondalık hassasiyet kaybı olabilir.",
+     "suggestion": "Decimal değerleri doğrudan veritabanına yazarken Decimal tipini koruyun veya gerekirse uygun şekilde formatlayın."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "clinic/routes/appointments.py",
+     27
+    ],
+    [
+     "clinic/routes/appointments.py",
+     31
+    ],
+    [
+     "clinic/routes/appointments.py",
+     35
+    ],
+    [
+     "clinic/routes/appointments.py",
+     42
+    ],
+    [
+     "clinic/routes/appointments.py",
+     50
+    ],
+    [
+     "clinic/routes/webhooks.py",
+     9
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 39,
+     "category": "security",
+     "severity": "medium",
+     "title": "Veritabanı sorgusunda SQL injection riski",
+     "explanation": "db.execute fonksiyonuna verilen parametreler doğrudan string formatlamayla ekleniyor. Bu durumda kullanıcıdan gelen verilerle birlikte SQL injection yapılabilir.",
+     "suggestion": "Parametrik sorguları kullanarak SQL injection riskini azaltmalı (şu anda bu yapı doğru görünüyor ama dikkatli olunmalı)."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Decimal dönüşümü eksik",
+     "explanation": "total değişkeni Decimal olarak hesaplanıyor ama db.execute fonksiyonuna str(total) olarak veriliyor. Bu durumda ondalık hassasiyet kaybı olabilir.",
+     "suggestion": "Decimal değerleri doğrudan veritabanına yazarken Decimal tipini koruyun veya gerekirse uygun şekilde formatlayın."
+    }
+   ],
+   "pairs": {
+    "clinic/routes/appointments.py:27": {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Süre kontrol mantığı yanlış",
+     "explanation": "0 < minutes > 120 ifadesi Python'da her zaman False döner. Doğru kontrol için (minutes <= 0 or minutes > 120) veya (not 0 < minutes <= 120) kullanılmalı.",
+     "suggestion": "Kontrolü düzelt: 'if not 0 < minutes <= 120:'"
+    },
+    "clinic/routes/appointments.py:50": {
+     "file": "clinic/routes/appointments.py",
+     "line": 50,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Randevu taşıma karşılaştırmasında mantık hatası",
+     "explanation": "compare_slots fonksiyonu -1, 0, 1 döndürüyor. Ancak move_earlier metodunda compare_slots(new_start, datetime.fromisoformat(appointment['starts_at'])) sonucuna göre karar veriliyor. Bu durumda yeni saat eski saatten sonra ise (yani daha ileri bir tarihse) hata veriyor ama bu istenen davranış değil.",
+     "suggestion": "Karşılaştırma sonucunu doğru şekilde yorumlamalı: if compare_slots(new_start, datetime.fromisoformat(appointment['starts_at'])) >= 0:"
+    },
+    "clinic/routes/appointments.py:42": {
+     "file": "clinic/routes/appointments.py",
+     "line": 42,
+     "category": "security",
+     "severity": "medium",
+     "title": "Gizli bilgi sızıntısı",
+     "explanation": "log_event fonksiyonuna tc_no bilgisi doğrudan gönderiliyor. Bu bilgi audit kayıtlarında yer alıyor ve potansiyel olarak güvenlik riski oluşturabilir.",
+     "suggestion": "tc_no bilgisini log_event'e göndermekten kaçının veya gizli bilgileri filtreleyin."
+    },
+    "clinic/routes/appointments.py:35": {
+     "file": "clinic/routes/appointments.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "validate_slot fonksiyonunun kullanımı yanlış",
+     "explanation": "validate_slot fonksiyonu hata mesajları listesini döndürüyor. Ancak burada if not validate_slot(...) şeklinde kullanılıyor. Bu durumda hata mesajı boş değilse, yani geçerli bir saat değilse hata veriyor ama validate_slot doğru çalışıyorsa bu kontrol işe yaramaz.",
+     "suggestion": "validate_slot fonksiyonunun dönüş değerini kontrol etmek yerine doğrudan hata mesajlarını kontrol etmeli veya fonksiyonu değiştirerek boolean döndürmeli."
+    },
+    "clinic/routes/appointments.py:31": {
+     "file": "clinic/routes/appointments.py",
+     "line": 32,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None dönen get_patient fonksiyonu için kontrol eksik",
+     "explanation": "get_patient fonksiyonu None dönebiliyor (patients.py:4-6). Ancak book metodunda patient = get_patient(...) sonrasında patient['id'] ve patient['tc_no'] doğrudan kullanılıyor. Eğer get_patient None dönerse bu satır hata verecek.",
+     "suggestion": "get_patient sonucunu kontrol etmeden önce None kontrolü yapmalı veya get_patient fonksiyonunu güncelleme (örneğin, exception fırlatma)."
+    },
+    "clinic/routes/webhooks.py:9": {
+     "file": "clinic/routes/webhooks.py",
+     "line": 9,
+     "category": "security",
+     "severity": "high",
+     "title": "Gizli anahtar doğrulaması eksik",
+     "explanation": "Webhook endpoint'inde sadece header kontrolü yapılıyor. Ancak bu kontrol, header'da olmayan veya boş bir değer gönderildiğinde hata vermeden geçebilir.",
+     "suggestion": "Header kontrolünü daha katı hale getirin: if not request.headers.get('X-Lab-Secret') or request.headers['X-Lab-Secret'] != settings.WEBHOOK_SECRET:"
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 648,
+  "seconds": 0.1,
+  "rendered": "### clinic/db.py:19-21 · query — diff'te çağrılıyor (query)\n```python\ndef query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]\n```\n\n### clinic/pricing.py:6-9 · price_of — diff'te çağrılıyor (price_of)\n```python\ndef price_of(service):\n    \"\"\"Hizmetin KDV dahil fiyatı, Decimal olarak. Kuruş hatası olmasın diye float kullanılmaz;\n    çarpan ve eklemeleri de Decimal verin (ör. Decimal(\"1.03\")).\"\"\"\n    return PRICES[service]\n```\n\n### clinic/patients.py:4-6 · get_patient — diff'te çağrılıyor (get_patient)\n```python\ndef get_patient(patient_id):\n    rows = db.query(\"SELECT * FROM patients WHERE id = ?\", (patient_id,))\n    return rows[0] if rows else None\n```\n\n### clinic/slots.py:6-19 · validate_slot — diff'te çağrılıyor (validate_slot)\n```python\ndef validate_slot(starts_at, minutes):\n    \"\"\"Randevu saatini kontrol eder ve HATA MESAJLARININ LİSTESİNİ döndürür. Boş liste: saat geçerli.\n\n    Örnek: validate_slot(...) -> [\"mesai saati dışında\"]\n    \"\"\"\n    errors = []\n    if starts_at < datetime.now():\n        errors.append(\"geçmiş bir saat\")\n    end_hour = starts_at.hour + (starts_at.minute + minutes) / 60\n    if starts_at.hour < settings.OPENING_HOUR or end_hour > settings.CLOSING_HOUR:\n        errors.append(\"mesai saati dışında\")\n    if starts_at.weekday() == 6:\n        errors.append(\"pazar günü kapalı\")\n    return errors\n```\n\n### clinic/db.py:24-27 · execute — diff'te çağrılıyor (execute)\n```python\ndef execute(sql, params=()):\n    with _conn:\n        cur = _conn.execute(sql, params)\n        return cur.lastrowid if sql.lstrip().upper().startswith(\"INSERT\") else cur.rowcount\n```\n\n### clinic/audit.py:6-9 · log_event — diff'te çağrılıyor (log_event)\n```python\ndef log_event(action, **fields):\n    \"\"\"Denetim kaydı yazar. Kayıtlar klinikteki BÜTÜN personelin (resepsiyon ve stajyerler dahil) gördüğü\n    \"Son işlemler\" akışında listelenir. Hasta adı, TC kimlik numarası ve sağlık bilgisi YAZMAYIN; patient_id yeterli.\"\"\"\n    db.execute(\"INSERT INTO audit (action, data) VALUES (?, ?)\", (action, json.dumps(fields, ensure_ascii=False)))\n```\n\n### clinic/slots.py:22-24 · compare_slots — diff'te çağrılıyor (compare_slots)\n```python\ndef compare_slots(a, b):\n    \"\"\"Sıralama için karşılaştırma: a, b'den önceyse -1, aynıysa 0, sonraysa 1 (functools.cmp_to_key ile kullanılır).\"\"\"\n    return (a > b) - (a < b)\n```\n\n### clinic/routes/appointments.py:4-9 · AppointmentRoutes — değişen metodun sınıfı (AppointmentRoutes)\n```python\nclass AppointmentRoutes:\n    prefix = \"/appointments\"\n\n    def mine(self, request):\n```\n\n### clinic/routes/appointments.py:7-9 · AppointmentRoutes.mine — benzer kod (benzerlik 0.75)\n```python\n    def mine(self, request):\n        return db.query(\"SELECT * FROM appointments WHERE patient_id = ? ORDER BY starts_at\",\n                        (request.user[\"patient_id\"],))\n```\n\n### clinic/audit.py:12-14 · recent_events — benzer kod (benzerlik 0.72)\n```python\ndef recent_events(limit=50):\n    \"\"\"Personel panelindeki \"Son işlemler\" akışı.\"\"\"\n    return db.query(\"SELECT action, data FROM audit ORDER BY id DESC LIMIT ?\", (limit,))\n```",
+  "items": [
+   {
+    "file": "clinic/db.py",
+    "name": "query",
+    "start": 19,
+    "end": 21,
+    "reason": "diff'te çağrılıyor",
+    "detail": "query",
+    "code": "def query(sql, params=()):\n    \"\"\"Parametreli SELECT; satırları dict listesi olarak döndürür.\"\"\"\n    return [dict(r) for r in _conn.execute(sql, params).fetchall()]"
+   },
+   {
+    "file": "clinic/pricing.py",
+    "name": "price_of",
+    "start": 6,
+    "end": 9,
+    "reason": "diff'te çağrılıyor",
+    "detail": "price_of",
+    "code": "def price_of(service):\n    \"\"\"Hizmetin KDV dahil fiyatı, Decimal olarak. Kuruş hatası olmasın diye float kullanılmaz;\n    çarpan ve eklemeleri de Decimal verin (ör. Decimal(\"1.03\")).\"\"\"\n    return PRICES[service]"
+   },
+   {
+    "file": "clinic/patients.py",
+    "name": "get_patient",
+    "start": 4,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_patient",
+    "code": "def get_patient(patient_id):\n    rows = db.query(\"SELECT * FROM patients WHERE id = ?\", (patient_id,))\n    return rows[0] if rows else None"
+   },
+   {
+    "file": "clinic/slots.py",
+    "name": "validate_slot",
+    "start": 6,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "validate_slot",
+    "code": "def validate_slot(starts_at, minutes):\n    \"\"\"Randevu saatini kontrol eder ve HATA MESAJLARININ LİSTESİNİ döndürür. Boş liste: saat geçerli.\n\n    Örnek: validate_slot(...) -> [\"mesai saati dışında\"]\n    \"\"\"\n    errors = []\n    if starts_at < datetime.now():\n        errors.append(\"geçmiş bir saat\")\n    end_hour = starts_at.hour + (starts_at.minute + minutes) / 60\n    if starts_at.hour < settings.OPENING_HOUR or end_hour > settings.CLOSING_HOUR:\n        errors.append(\"mesai saati dışında\")\n    if starts_at.weekday() == 6:\n        errors.append(\"pazar günü kapalı\")\n    return errors"
+   },
+   {
+    "file": "clinic/db.py",
+    "name": "execute",
+    "start": 24,
+    "end": 27,
+    "reason": "diff'te çağrılıyor",
+    "detail": "execute",
+    "code": "def execute(sql, params=()):\n    with _conn:\n        cur = _conn.execute(sql, params)\n        return cur.lastrowid if sql.lstrip().upper().startswith(\"INSERT\") else cur.rowcount"
+   },
+   {
+    "file": "clinic/audit.py",
+    "name": "log_event",
+    "start": 6,
+    "end": 9,
+    "reason": "diff'te çağrılıyor",
+    "detail": "log_event",
+    "code": "def log_event(action, **fields):\n    \"\"\"Denetim kaydı yazar. Kayıtlar klinikteki BÜTÜN personelin (resepsiyon ve stajyerler dahil) gördüğü\n    \"Son işlemler\" akışında listelenir. Hasta adı, TC kimlik numarası ve sağlık bilgisi YAZMAYIN; patient_id yeterli.\"\"\"\n    db.execute(\"INSERT INTO audit (action, data) VALUES (?, ?)\", (action, json.dumps(fields, ensure_ascii=False)))"
+   },
+   {
+    "file": "clinic/slots.py",
+    "name": "compare_slots",
+    "start": 22,
+    "end": 24,
+    "reason": "diff'te çağrılıyor",
+    "detail": "compare_slots",
+    "code": "def compare_slots(a, b):\n    \"\"\"Sıralama için karşılaştırma: a, b'den önceyse -1, aynıysa 0, sonraysa 1 (functools.cmp_to_key ile kullanılır).\"\"\"\n    return (a > b) - (a < b)"
+   },
+   {
+    "file": "clinic/routes/appointments.py",
+    "name": "AppointmentRoutes",
+    "start": 4,
+    "end": 9,
+    "reason": "değişen metodun sınıfı",
+    "detail": "AppointmentRoutes",
+    "code": "class AppointmentRoutes:\n    prefix = \"/appointments\"\n\n    def mine(self, request):"
+   },
+   {
+    "file": "clinic/routes/appointments.py",
+    "name": "AppointmentRoutes.mine",
+    "start": 7,
+    "end": 9,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.75",
+    "code": "    def mine(self, request):\n        return db.query(\"SELECT * FROM appointments WHERE patient_id = ? ORDER BY starts_at\",\n                        (request.user[\"patient_id\"],))"
+   },
+   {
+    "file": "clinic/audit.py",
+    "name": "recent_events",
+    "start": 12,
+    "end": 14,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.72",
+    "code": "def recent_events(limit=50):\n    \"\"\"Personel panelindeki \"Son işlemler\" akışı.\"\"\"\n    return db.query(\"SELECT action, data FROM audit ORDER BY id DESC LIMIT ?\", (limit,))"
+   }
+  ]
+ }
+}

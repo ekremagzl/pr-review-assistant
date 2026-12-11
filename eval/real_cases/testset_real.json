@@ -297,7 +297,13 @@
     {
      "file": "tldextract/cache.py",
      "line": 169,
-     "note": "Düzeltme tip ipucunu List'ten Iterable'a çeviriyor; davranış hatası değil, ne doğru ne yanlış alarm sayılır."
+     "note": "Düzeltme tip ipucunu List'ten Iterable'a çeviriyor; davranış hatası değil, ne doğru ne yanlış alarm sayılır.",
+     "categories": [
+      "security",
+      "bug_risk",
+      "performance",
+      "readability"
+     ]
     }
    ],
    "repo": "john-kurkowski/tldextract",

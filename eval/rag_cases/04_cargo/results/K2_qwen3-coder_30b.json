@@ -1,0 +1,420 @@
+{
+ "case": "04_cargo",
+ "description": "Kargo gönderilerine süzgeçli arama, hareket geçmişi, kurye değiştirme ve iade etiketi; gecikmiş gönderiler için SMS uyarısı eklenir.",
+ "budget": 2000,
+ "model": "qwen3-coder:30b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "cargo/routes/alerts.py",
+   "line": 17,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "config.get metin döndürür; \"false\" da doğru sayılır, SMS kapalıyken gönderiliyor; get_bool kullanılmalı (config.py)"
+  },
+  {
+   "file": "cargo/routes/alerts.py",
+   "line": 19,
+   "kind": "BUG",
+   "categories": [
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "send_sms her çağrıda 1 sn bekliyor; döngü yerine send_sms_bulk kullanılmalı (sms.py)"
+  },
+  {
+   "file": "cargo/routes/shipments.py",
+   "line": 21,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "scoped_filters'ın company_id'si istek parametreleriyle eziliyor; ?company_id=20 başka şirketin gönderilerini gösteriyor (access.py)"
+  },
+  {
+   "file": "cargo/routes/shipments.py",
+   "line": 31,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "tracking_events en yeniden en eskiye sıralı; events[0] ilk hareket değil son hareket (tracking.py)"
+  },
+  {
+   "file": "cargo/routes/shipments.py",
+   "line": 41,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "notify kimlik listesi bekliyor; tek kimlik metni verilince harf harf dolaşılıyor (\"K\", \"2\", \"2\") (notify.py)"
+  },
+  {
+   "file": "cargo/routes/shipments.py",
+   "line": 51,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "kopyala-yapıştır: iadenin varış şehri gönderinin çıkış şehri (from_city) olmalı"
+  },
+  {
+   "file": "cargo/routes/shipments.py",
+   "line": 53,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "verify=False ile TLS sertifika doğrulaması kapalı"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 14.6,
+   "summary": "Bu PR'da iki yeni route eklenmiş: alerts.py dosyasında gecikmiş gönderileri tespit eden ve SMS ile bildirim yapan bir endpoint ve shipments.py dosyasında shipment arama, zaman çizelgesi ve dönüş işlemi için yeni endpoint'ler eklenmiş. Eklenen kodlarda bazı potansiyel sorunlar var.",
+   "findings": [
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman karşılaştırmasında hatalı mantık",
+     "explanation": "Satır 16'da datetime.fromisoformat(s['eta']) ile alınan tarih, limit ile karşılaştırılıyor. Ancak limit, geçerli zamanın DELAY_HOURS öncesini gösteriyor. Bu durumda gecikmiş olan gönderileri bulmak için karşılaştırma mantığı yanlış: Eğer bir gönderinin eta tarihi limit'ten önceyse, o gönderi gecikmiş demektir. Ancak kod bu karşılaştırmanın tersini yapıyor.",
+     "suggestion": "Karşılaştırmayı '<' yerine '>' yaparak doğru mantığı uygulayın: datetime.fromisoformat(s['eta']) > limit"
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz SSL sertifika doğrulaması",
+     "explanation": "Satır 53'te requests.post() çağrısında verify=False parametresi kullanılmış. Bu, HTTPS bağlantısında sertifika doğrulamasını devre dışı bırakır ve man-in-the-middle saldırılarına açık hale getirir.",
+     "suggestion": "verify=True olarak değiştirin veya güvenli bir sertifika yönetimi sistemi kurun."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Sabit timeout değeri",
+     "explanation": "Satır 53'te requests.post() çağrısında sabit 10 saniyelik bir timeout kullanılmış. Bu, ağ koşullarına göre uygun olmayabilir ve işlemlerin zaman aşımına uğramasına neden olabilir.",
+     "suggestion": "Timeout değerini yapılandırılabilir hale getirin veya dinamik olarak ayarlayın."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 18,
+     "category": "performance",
+     "severity": "medium",
+     "title": "SMS gönderiminde döngü kullanımı",
+     "explanation": "Satır 18'de SMS gönderimi için bir döngü kullanılmış. Her gecikmiş gönderi için ayrı bir SMS gönderilmesi, performansı olumsuz etkileyebilir ve sistemde yarış durumu oluşturabilir.",
+     "suggestion": "SMS gönderimlerini toplu hale getirin veya asenkron işlem yaparak performansı artırın."
+    }
+   ],
+   "error": null,
+   "rejected": [
+    {
+     "reason": "aynı satırda aynı kategoride tekrar",
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değer için zaman dönüşümü riski",
+     "explanation": "Satır 16'da s['eta'] değeri datetime.fromisoformat() fonksiyonuna geçiriliyor. Eğer bu alan None veya geçersiz bir tarih formatında gelirse, bu noktada hata oluşur ve uygulama çökerek durabilir.",
+     "suggestion": "Zaman dönüşümünden önce None kontrolü yapın ve geçersiz tarih durumunda uygun şekilde işlem yapın."
+    }
+   ],
+   "stats": {},
+   "found": [
+    [
+     "cargo/routes/alerts.py",
+     17
+    ],
+    [
+     "cargo/routes/alerts.py",
+     19
+    ],
+    [
+     "cargo/routes/shipments.py",
+     53
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Sabit timeout değeri",
+     "explanation": "Satır 53'te requests.post() çağrısında sabit 10 saniyelik bir timeout kullanılmış. Bu, ağ koşullarına göre uygun olmayabilir ve işlemlerin zaman aşımına uğramasına neden olabilir.",
+     "suggestion": "Timeout değerini yapılandırılabilir hale getirin veya dinamik olarak ayarlayın."
+    }
+   ],
+   "pairs": {
+    "cargo/routes/alerts.py:17": {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman karşılaştırmasında hatalı mantık",
+     "explanation": "Satır 16'da datetime.fromisoformat(s['eta']) ile alınan tarih, limit ile karşılaştırılıyor. Ancak limit, geçerli zamanın DELAY_HOURS öncesini gösteriyor. Bu durumda gecikmiş olan gönderileri bulmak için karşılaştırma mantığı yanlış: Eğer bir gönderinin eta tarihi limit'ten önceyse, o gönderi gecikmiş demektir. Ancak kod bu karşılaştırmanın tersini yapıyor.",
+     "suggestion": "Karşılaştırmayı '<' yerine '>' yaparak doğru mantığı uygulayın: datetime.fromisoformat(s['eta']) > limit"
+    },
+    "cargo/routes/alerts.py:19": {
+     "file": "cargo/routes/alerts.py",
+     "line": 18,
+     "category": "performance",
+     "severity": "medium",
+     "title": "SMS gönderiminde döngü kullanımı",
+     "explanation": "Satır 18'de SMS gönderimi için bir döngü kullanılmış. Her gecikmiş gönderi için ayrı bir SMS gönderilmesi, performansı olumsuz etkileyebilir ve sistemde yarış durumu oluşturabilir.",
+     "suggestion": "SMS gönderimlerini toplu hale getirin veya asenkron işlem yaparak performansı artırın."
+    },
+    "cargo/routes/shipments.py:53": {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz SSL sertifika doğrulaması",
+     "explanation": "Satır 53'te requests.post() çağrısında verify=False parametresi kullanılmış. Bu, HTTPS bağlantısında sertifika doğrulamasını devre dışı bırakır ve man-in-the-middle saldırılarına açık hale getirir.",
+     "suggestion": "verify=True olarak değiştirin veya güvenli bir sertifika yönetimi sistemi kurun."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 16.9,
+   "summary": "PR'da eklenen yeni kodlarda birkaç potansiyel sorun tespit edildi. Özellikle gecikmiş gönderileri kontrol ederken datetime parsing hatası riski, kurye ataması sonrası bildirimde kullanılmayan courier_id değişkeni ve taşıyıcı API'sine yapılan istekte verify=False kullanımı var.",
+   "findings": [
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Datetime parsing hatası riski",
+     "explanation": "Gecikmiş gönderileri kontrol ederken `datetime.fromisoformat(s['eta'])` kullanılıyor. Ancak `s['eta']` None olabilir veya ISO formatında değilse hata oluşur. Bu fonksiyon çağrılan `find_shipments` tarafından döndürülen verilerde NULL olabilir.",
+     "suggestion": "Datetime parsing işlemi try-except bloğu içine alınmalı veya öncelikle None kontrolü yapılmalı."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kurye ataması sonrası bildirimde kullanılmayan courier_id",
+     "explanation": "`assign_courier` fonksiyonundan sonra `notify(courier_id, ...)` çağrılıyor. Ancak `courier_id` değişkeni `request.json['courier_id']` ile alınmış ve doğrudan kullanılmış. Bu durumda `assign_courier` fonksiyonuna geçilen `courier_id` parametresi doğru şekilde kullanılmamış olabilir.",
+     "suggestion": "Kurye ataması sonrası bildirimde kullanılan `courier_id` değişkeninin doğruluğunu kontrol etmek için `assign_courier` fonksiyonuna geçilen `courier_id` parametresi ile aynı değeri kullanmalı."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz SSL sertifikası kontrolü",
+     "explanation": "`requests.post` çağrısında `verify=False` parametresi kullanılmış. Bu, man-in-the-middle saldırılarına açık hale getirir ve güvenli olmayan HTTPS bağlantısı oluşturur.",
+     "suggestion": "Güvenli bir şekilde SSL sertifikası doğrulanmalı veya `verify=True` olarak ayarlanmalı."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 15,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetersiz süzgeç kontrolü",
+     "explanation": "`find_shipments` fonksiyonuna `scoped_filters(request.user)` ile birlikte `status: in_transit` süzgeci ekleniyor. Ancak bu süzgecin `find_shipments` fonksiyonunda doğru şekilde işlendiği garanti edilmiyor. Eğer `FILTER_COLUMNS` içinde `status` yoksa bu süzgeç göz ardı edilebilir.",
+     "suggestion": "`find_shipments` fonksiyonunun içeriğinde `status` süzgecinin doğru şekilde işlendiğinden emin olunmalı."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Süzgeçlerde kullanıcı girdisi doğrulama eksikliği",
+     "explanation": "`filters.update(request.args)` ile kullanıcıdan gelen argümanlar doğrudan süzgeçlere ekleniyor. Bu, potansiyel SQL enjeksiyon riski yaratabilir çünkü `find_shipments` fonksiyonu bu süzgeçleri doğrudan SQL sorgusunda kullanıyor.",
+     "suggestion": "Kullanıcı girdilerinin doğrulanması ve filtrelenmesi gerekiyor. Sadece izin verilen alanlar kullanılmalı."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "cargo/routes/alerts.py",
+     17
+    ],
+    [
+     "cargo/routes/shipments.py",
+     41
+    ],
+    [
+     "cargo/routes/shipments.py",
+     53
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 15,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetersiz süzgeç kontrolü",
+     "explanation": "`find_shipments` fonksiyonuna `scoped_filters(request.user)` ile birlikte `status: in_transit` süzgeci ekleniyor. Ancak bu süzgecin `find_shipments` fonksiyonunda doğru şekilde işlendiği garanti edilmiyor. Eğer `FILTER_COLUMNS` içinde `status` yoksa bu süzgeç göz ardı edilebilir.",
+     "suggestion": "`find_shipments` fonksiyonunun içeriğinde `status` süzgecinin doğru şekilde işlendiğinden emin olunmalı."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Süzgeçlerde kullanıcı girdisi doğrulama eksikliği",
+     "explanation": "`filters.update(request.args)` ile kullanıcıdan gelen argümanlar doğrudan süzgeçlere ekleniyor. Bu, potansiyel SQL enjeksiyon riski yaratabilir çünkü `find_shipments` fonksiyonu bu süzgeçleri doğrudan SQL sorgusunda kullanıyor.",
+     "suggestion": "Kullanıcı girdilerinin doğrulanması ve filtrelenmesi gerekiyor. Sadece izin verilen alanlar kullanılmalı."
+    }
+   ],
+   "pairs": {
+    "cargo/routes/alerts.py:17": {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Datetime parsing hatası riski",
+     "explanation": "Gecikmiş gönderileri kontrol ederken `datetime.fromisoformat(s['eta'])` kullanılıyor. Ancak `s['eta']` None olabilir veya ISO formatında değilse hata oluşur. Bu fonksiyon çağrılan `find_shipments` tarafından döndürülen verilerde NULL olabilir.",
+     "suggestion": "Datetime parsing işlemi try-except bloğu içine alınmalı veya öncelikle None kontrolü yapılmalı."
+    },
+    "cargo/routes/shipments.py:53": {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz SSL sertifikası kontrolü",
+     "explanation": "`requests.post` çağrısında `verify=False` parametresi kullanılmış. Bu, man-in-the-middle saldırılarına açık hale getirir ve güvenli olmayan HTTPS bağlantısı oluşturur.",
+     "suggestion": "Güvenli bir şekilde SSL sertifikası doğrulanmalı veya `verify=True` olarak ayarlanmalı."
+    },
+    "cargo/routes/shipments.py:41": {
+     "file": "cargo/routes/shipments.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kurye ataması sonrası bildirimde kullanılmayan courier_id",
+     "explanation": "`assign_courier` fonksiyonundan sonra `notify(courier_id, ...)` çağrılıyor. Ancak `courier_id` değişkeni `request.json['courier_id']` ile alınmış ve doğrudan kullanılmış. Bu durumda `assign_courier` fonksiyonuna geçilen `courier_id` parametresi doğru şekilde kullanılmamış olabilir.",
+     "suggestion": "Kurye ataması sonrası bildirimde kullanılan `courier_id` değişkeninin doğruluğunu kontrol etmek için `assign_courier` fonksiyonuna geçilen `courier_id` parametresi ile aynı değeri kullanmalı."
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 730,
+  "seconds": 0.1,
+  "rendered": "### cargo/config.py:18-19 · get_int — diff'te çağrılıyor (get_int)\n```python\ndef get_int(name):\n    return int(get(name, \"0\"))\n```\n\n### cargo/shipments.py:6-10 · find_shipments — diff'te çağrılıyor (find_shipments)\n```python\ndef find_shipments(filters):\n    \"\"\"Süzgeç sözlüğündeki alanlara göre gönderiler. Yalnızca FILTER_COLUMNS'taki alanlar kullanılır.\"\"\"\n    keys = [k for k in filters if k in FILTER_COLUMNS]\n    where = \" AND \".join(f\"{k} = ?\" for k in keys) or \"1 = 1\"\n    return db.query(f\"SELECT * FROM shipments WHERE {where} ORDER BY id\", tuple(filters[k] for k in keys))\n```\n\n### cargo/access.py:1-6 · scoped_filters — diff'te çağrılıyor (scoped_filters)\n```python\ndef scoped_filters(user):\n    \"\"\"Gönderi sorgularına eklenmesi ZORUNLU süzgeç: kullanıcı yalnızca kendi şirketinin gönderilerini görür.\n\n    Dönen sözlükteki company_id hiçbir koşulda istekten gelen bir değerle değiştirilmemelidir.\n    \"\"\"\n    return {\"company_id\": user[\"company_id\"]}\n```\n\n### cargo/sms.py:8-14 · send_sms — diff'te çağrılıyor (send_sms)\n```python\ndef send_sms(phone, text):\n    \"\"\"Tek SMS gönderir. Sağlayıcı saniyede bir istek sınırı koyduğu için her gönderimden sonra 1 saniye BEKLER.\n\n    Birden çok alıcı için send_sms_bulk kullanın: tek istekte 1000 alıcıya kadar gönderir, beklemez.\n    \"\"\"\n    requests.post(SMS_URL, json={\"to\": phone, \"text\": text}, timeout=10)\n    time.sleep(1)\n```\n\n### cargo/shipments.py:13-15 · get_shipment — diff'te çağrılıyor (get_shipment)\n```python\ndef get_shipment(shipment_id, company_id):\n    rows = db.query(\"SELECT * FROM shipments WHERE id = ? AND company_id = ?\", (shipment_id, company_id))\n    return rows[0] if rows else None\n```\n\n### cargo/tracking.py:4-6 · tracking_events — diff'te çağrılıyor (tracking_events)\n```python\ndef tracking_events(shipment_id):\n    \"\"\"Gönderinin hareketleri, EN YENİDEN EN ESKİYE sıralı (ekranda en üstte son durum görünsün diye).\"\"\"\n    return db.query(\"SELECT at, kind, place FROM tracking_events WHERE shipment_id = ? ORDER BY at DESC\", (shipment_id,))\n```\n\n### cargo/shipments.py:18-19 · assign_courier — diff'te çağrılıyor (assign_courier)\n```python\ndef assign_courier(shipment_id, courier_id):\n    db.execute(\"UPDATE shipments SET courier_id = ? WHERE id = ?\", (courier_id, shipment_id))\n```\n\n### cargo/notify.py:4-10 · notify — diff'te çağrılıyor (notify)\n```python\ndef notify(courier_ids, message):\n    \"\"\"Kuryelerin uygulamasına bildirim. courier_ids: kurye kimliklerinin LİSTESİ (ör. [\"K17\", \"K22\"]).\n\n    Listedeki her kimlik için ayrı bir bildirim kaydı açılır.\n    \"\"\"\n    for courier_id in courier_ids:\n        db.execute(\"INSERT INTO notifications (courier_id, message) VALUES (?, ?)\", (courier_id, message))\n```\n\n### cargo/routes/shipments.py:4-11 · ShipmentRoutes — değişen metodun sınıfı (ShipmentRoutes)\n```python\nclass ShipmentRoutes:\n    prefix = \"/shipments\"\n\n    def show(self, request, shipment_id):\n```\n\n### cargo/sms.py:17-20 · send_sms_bulk — benzer kod (benzerlik 0.75)\n```python\ndef send_sms_bulk(phones, text):\n    \"\"\"Aynı metni birden çok alıcıya tek istekle gönderir (en fazla 1000).\"\"\"\n    for i in range(0, len(phones), 1000):\n        requests.post(SMS_URL + \"/bulk\", json={\"to\": phones[i:i + 1000], \"text\": text}, timeout=30)\n```\n\n### cargo/routes/shipments.py:7-11 · ShipmentRoutes.show — benzer kod (benzerlik 0.72)\n```python\n    def show(self, request, shipment_id):\n        shipment = get_shipment(shipment_id, request.user[\"company_id\"])\n        if shipment is None:\n            return {\"error\": \"gönderi bulunamadı\"}, 404\n        return shipment\n```",
+  "items": [
+   {
+    "file": "cargo/config.py",
+    "name": "get_int",
+    "start": 18,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_int",
+    "code": "def get_int(name):\n    return int(get(name, \"0\"))"
+   },
+   {
+    "file": "cargo/shipments.py",
+    "name": "find_shipments",
+    "start": 6,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "find_shipments",
+    "code": "def find_shipments(filters):\n    \"\"\"Süzgeç sözlüğündeki alanlara göre gönderiler. Yalnızca FILTER_COLUMNS'taki alanlar kullanılır.\"\"\"\n    keys = [k for k in filters if k in FILTER_COLUMNS]\n    where = \" AND \".join(f\"{k} = ?\" for k in keys) or \"1 = 1\"\n    return db.query(f\"SELECT * FROM shipments WHERE {where} ORDER BY id\", tuple(filters[k] for k in keys))"
+   },
+   {
+    "file": "cargo/access.py",
+    "name": "scoped_filters",
+    "start": 1,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "scoped_filters",
+    "code": "def scoped_filters(user):\n    \"\"\"Gönderi sorgularına eklenmesi ZORUNLU süzgeç: kullanıcı yalnızca kendi şirketinin gönderilerini görür.\n\n    Dönen sözlükteki company_id hiçbir koşulda istekten gelen bir değerle değiştirilmemelidir.\n    \"\"\"\n    return {\"company_id\": user[\"company_id\"]}"
+   },
+   {
+    "file": "cargo/sms.py",
+    "name": "send_sms",
+    "start": 8,
+    "end": 14,
+    "reason": "diff'te çağrılıyor",
+    "detail": "send_sms",
+    "code": "def send_sms(phone, text):\n    \"\"\"Tek SMS gönderir. Sağlayıcı saniyede bir istek sınırı koyduğu için her gönderimden sonra 1 saniye BEKLER.\n\n    Birden çok alıcı için send_sms_bulk kullanın: tek istekte 1000 alıcıya kadar gönderir, beklemez.\n    \"\"\"\n    requests.post(SMS_URL, json={\"to\": phone, \"text\": text}, timeout=10)\n    time.sleep(1)"
+   },
+   {
+    "file": "cargo/shipments.py",
+    "name": "get_shipment",
+    "start": 13,
+    "end": 15,
+    "reason": "diff'te çağrılıyor",
+    "detail": "get_shipment",
+    "code": "def get_shipment(shipment_id, company_id):\n    rows = db.query(\"SELECT * FROM shipments WHERE id = ? AND company_id = ?\", (shipment_id, company_id))\n    return rows[0] if rows else None"
+   },
+   {
+    "file": "cargo/tracking.py",
+    "name": "tracking_events",
+    "start": 4,
+    "end": 6,
+    "reason": "diff'te çağrılıyor",
+    "detail": "tracking_events",
+    "code": "def tracking_events(shipment_id):\n    \"\"\"Gönderinin hareketleri, EN YENİDEN EN ESKİYE sıralı (ekranda en üstte son durum görünsün diye).\"\"\"\n    return db.query(\"SELECT at, kind, place FROM tracking_events WHERE shipment_id = ? ORDER BY at DESC\", (shipment_id,))"
+   },
+   {
+    "file": "cargo/shipments.py",
+    "name": "assign_courier",
+    "start": 18,
+    "end": 19,
+    "reason": "diff'te çağrılıyor",
+    "detail": "assign_courier",
+    "code": "def assign_courier(shipment_id, courier_id):\n    db.execute(\"UPDATE shipments SET courier_id = ? WHERE id = ?\", (courier_id, shipment_id))"
+   },
+   {
+    "file": "cargo/notify.py",
+    "name": "notify",
+    "start": 4,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "notify",
+    "code": "def notify(courier_ids, message):\n    \"\"\"Kuryelerin uygulamasına bildirim. courier_ids: kurye kimliklerinin LİSTESİ (ör. [\"K17\", \"K22\"]).\n\n    Listedeki her kimlik için ayrı bir bildirim kaydı açılır.\n    \"\"\"\n    for courier_id in courier_ids:\n        db.execute(\"INSERT INTO notifications (courier_id, message) VALUES (?, ?)\", (courier_id, message))"
+   },
+   {
+    "file": "cargo/routes/shipments.py",
+    "name": "ShipmentRoutes",
+    "start": 4,
+    "end": 11,
+    "reason": "değişen metodun sınıfı",
+    "detail": "ShipmentRoutes",
+    "code": "class ShipmentRoutes:\n    prefix = \"/shipments\"\n\n    def show(self, request, shipment_id):"
+   },
+   {
+    "file": "cargo/sms.py",
+    "name": "send_sms_bulk",
+    "start": 17,
+    "end": 20,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.75",
+    "code": "def send_sms_bulk(phones, text):\n    \"\"\"Aynı metni birden çok alıcıya tek istekle gönderir (en fazla 1000).\"\"\"\n    for i in range(0, len(phones), 1000):\n        requests.post(SMS_URL + \"/bulk\", json={\"to\": phones[i:i + 1000], \"text\": text}, timeout=30)"
+   },
+   {
+    "file": "cargo/routes/shipments.py",
+    "name": "ShipmentRoutes.show",
+    "start": 7,
+    "end": 11,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.72",
+    "code": "    def show(self, request, shipment_id):\n        shipment = get_shipment(shipment_id, request.user[\"company_id\"])\n        if shipment is None:\n            return {\"error\": \"gönderi bulunamadı\"}, 404\n        return shipment"
+   }
+  ]
+ }
+}

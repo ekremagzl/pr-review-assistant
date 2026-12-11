@@ -1,0 +1,72 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Depo sistemine stok kodu kontrolü, sipariş için stok ayırma, hasarlı ürün düşme, toplama listesi, paketleme ve kargo alımı, etiket yazdırma eklenir. · Model: <b>qwen3-coder:30b (Kaggle, Ollama 0.40.21)</b> · Bağlam: 11 parça, ~751 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">5/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>3/5</b></p><p>yanlış alarm: 2 · süre: 18.5 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">5/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>4/5</b></p><p>yanlış alarm: 1 · süre: 15.8 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>warehouse/routes/orders.py:28</code> <span class="tag ctx">bağlam gerekir</span><div class="note">reserve OutOfStock fırlatır ve OutOfStock ValueError&#x27;dan türemez; yakalanmıyor, 409 yerine 500 dönüyor (stock.py)</div></td><td class="hit">✓ <b>Tip dönüşümü için hata yönetimi eksik</b><div class="expl">reserve_item fonksiyonunda qty değeri doğrudan int() fonksiyonu ile dönüştürülüyor. Eğer kullanıcı geçersiz bir değer gönderirse (örneğin string), ValueError fırlatılabilir ve bu durumda hata yönetimi yapılmıyor. Bu, uygulamanın çökmesine neden olabilir.</div></td><td class="hit">✓ <b>reserve fonksiyonundan gelen ValueError yakalanmıyor</b><div class="expl">reserve fonksiyonu OutOfStock exception fırlatıyor (satır 17-20). Ancak reserve_item metodunda sadece ValueError yakalanıyor. Bu hata tipi farklı olabilir.</div></td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:36</code> <span class="tag ctx">bağlam gerekir</span><div class="note">get_bin kopya döndürür; kopyayı değiştirmek veritabanını değiştirmez, update_bin çağrılmalı (stock.py)</div></td><td class="hit">✓ <b>Negatif stok durumu riski</b><div class="expl">adjust_bin fonksiyonunda stok miktarı doğrudan azaltılıyor (slot[&#x27;qty&#x27;] -= int(request.json[&#x27;damaged&#x27;])). Eğer hasar miktarı stok miktarından fazlaysa negatif bir değer oluşabilir. Bu durum veri bütünlüğü ve mantıksal hatalara neden olabilir.</div></td><td class="hit">✓ <b>None dönen get_bin fonksiyonundan sonra doğrudan alan okunuyor</b><div class="expl">get_bin fonksiyonu None dönebiliyor (satır 27-35). Ancak adjust_bin metodunda bu None değeri kontrol edilmeden doğrudan slot[&#x27;qty&#x27;] okunuyor. Bu durum KeyError veya AttributeError&#x27;ye neden olabilir.</div></td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:44</code> <span class="tag ctx">bağlam gerekir</span><div class="note">pick_route listeyi yerinde sıralar; lines da sıralandığı için irsaliye müşterinin sırasında değil (routing.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>pick_route fonksiyonu listenin kendisini değiştiriyor</b><div class="expl">pick_route fonksiyonu (satır 1-7) listeyi YERİNDE sıralıyor. Bu, orijinal verinin değişmesine neden olabilir ve beklenmeyen sonuçlara yol açabilir.</div></td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:50</code> <span class="tag ctx">bağlam gerekir</span><div class="note">load_rules her çağrıda 2 MB&#x27;lık dosyayı okuyup ayrıştırır; önbellekli rules() kullanılmalı (rules.py)</div></td><td class="hit">✓ <b>Potansiyel N+1 sorgusu</b><div class="expl">pack fonksiyonunda her line için box_for(load_rules(), line[&#x27;sku&#x27;], line[&#x27;qty&#x27;]) çağrısı yapılıyor. Eğer line sayısı çok fazlaysa bu, performansı ciddi şekilde etkileyebilir.</div></td><td class="hit">✓ <b>Her satır için load_rules() fonksiyonu tekrar çağrılıyor</b><div class="expl">pack metodunda her line için load_rules() fonksiyonu çağrılmakta. load_rules() fonksiyonu dosya okuma ve JSON ayrıştırma içeriyor (satır 10-13). Bu işlem her seferinde tekrarlanıyor, performansı düşürüyor.</div></td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:51</code> <span class="tag ctx">bağlam gerekir</span><div class="note">with_retry yalnızca idempotent işler için; create_pickup her çağrıda yeni ücretli kayıt açar, zaman aşımında ikinci alım oluşur (retry.py, carrier.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:20</code> <span class="tag">diff'te görünür</span><div class="note">desen her öğede yeniden derleniyor; döngü dışında (modül seviyesinde) bir kez derlenmeli. re&#x27;nin önbelleği yüzünden etkisi küçük</div></td><td class="hit">✓ <b>Yavaş SKU doğrulama</b><div class="expl">check_skus fonksiyonunda her SKU için yeni bir regex nesnesi oluşturuluyor. Bu, performansı düşürebilir çünkü regex derleme işlemi her seferinde tekrarlanıyor.</div></td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>warehouse/routes/orders.py:56</code> <span class="tag">diff'te görünür</span><div class="note">yazıcı adı istekten geliyor ve os.system ile kabukta çalışıyor: komut enjeksiyonu</div></td><td class="hit">✓ <b>Sistem komutu enjeksiyonu riski</b><div class="expl">print_label fonksiyonunda kullanıcıdan gelen printer parametresi doğrudan os.system fonksiyonuna geçiriliyor. Bu, sistem komutu enjeksiyonuna (Command Injection) yol açabilir. Kötü niyetli bir kullanıcı, printer parametresine zararlı komutlar ekleyerek sisteminizde istenmeyen işlemler yapabilir.</div></td><td class="hit">✓ <b>Sistem komutunda kullanıcıdan gelen veri doğrudan kullanılıyor</b><div class="expl">print_label metodunda os.system fonksiyonuna doğrudan kullanıcıdan gelen printer parametresi ekleniyor. Bu, komut enjeksiyonuna (command injection) açıktır.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><ul><li><code>warehouse/routes/orders.py:43</code> Anlaşılması zor list comprehension</li><li><code>warehouse/routes/orders.py:44</code> Kod tekrarı</li></ul></div><div><h3>RAG'lı</h3><ul><li><code>warehouse/routes/orders.py:51</code> with_retry fonksiyonu her seferinde lambda ile çağrılmakta</li></ul></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 0.1 sn sürdü.</p><details><summary><code>warehouse/stock.py:16-21</code> <b>reserve</b> — diff&#x27;te çağrılıyor (reserve)</summary><pre>def reserve(order_id, sku, qty):
+    &quot;&quot;&quot;Sipariş için stok ayırır. Yeterli stok yoksa OutOfStock fırlatır.&quot;&quot;&quot;
+    have = available(sku)
+    if have &lt; qty:
+        raise OutOfStock(sku, qty, have)
+    db.execute(&quot;INSERT INTO reservations (order_id, sku, qty) VALUES (?, ?, ?)&quot;, (order_id, sku, qty))</pre></details><details><summary><code>warehouse/stock.py:24-27</code> <b>get_bin</b> — diff&#x27;te çağrılıyor (get_bin)</summary><pre>def get_bin(bin_id):
+    &quot;&quot;&quot;Rafın bilgisi. Dönen sözlük bir KOPYADIR: değiştirmek veritabanını değiştirmez, update_bin kullanın.&quot;&quot;&quot;
+    rows = db.query(&quot;SELECT * FROM bins WHERE id = ?&quot;, (bin_id,))
+    return dict(rows[0]) if rows else None</pre></details><details><summary><code>warehouse/routing.py:1-7</code> <b>pick_route</b> — diff&#x27;te çağrılıyor (pick_route)</summary><pre>def pick_route(lines):
+    &quot;&quot;&quot;Toplama sırası: koridor ve rafa göre en kısa yol.
+
+    Verilen listeyi YERİNDE sıralar (kopya oluşturmaz, büyük siparişlerde bellek için) ve aynı listeyi döndürür.
+    &quot;&quot;&quot;
+    lines.sort(key=lambda line: (line[&quot;aisle&quot;], line[&quot;shelf&quot;]))
+    return lines</pre></details><details><summary><code>warehouse/rules.py:21-25</code> <b>box_for</b> — diff&#x27;te çağrılıyor (box_for)</summary><pre>def box_for(rules_data, sku, qty):
+    for rule in rules_data[&quot;boxes&quot;]:
+        if sku.startswith(rule[&quot;prefix&quot;]) and qty &lt;= rule[&quot;max_qty&quot;]:
+            return rule[&quot;box&quot;]
+    return rules_data[&quot;default_box&quot;]</pre></details><details><summary><code>warehouse/rules.py:8-13</code> <b>load_rules</b> — diff&#x27;te çağrılıyor (load_rules)</summary><pre>def load_rules():
+    &quot;&quot;&quot;Paketleme kurallarını diskten OKUYUP ayrıştırır (dosya 2 MB, her çağrı ~40 ms).
+
+    Uygulama içinde rules() kullanın; o, sonucu süreç boyunca önbellekte tutar.
+    &quot;&quot;&quot;
+    return json.loads(RULES_FILE.read_text(encoding=&quot;utf-8&quot;))</pre></details><details><summary><code>warehouse/retry.py:4-16</code> <b>with_retry</b> — diff&#x27;te çağrılıyor (with_retry)</summary><pre>def with_retry(func, attempts=3, delay=0.5):
+    &quot;&quot;&quot;func&#x27;ı hata verdikçe yeniden çağırır (zaman aşımı, bağlantı hatası).
+
+    YALNIZCA idempotent işlemler (okuma, aynı değeri yazma) için: istek karşı tarafta işlenmiş ama cevap
+    gelmemiş olabilir, yeniden çağırmak işlemi bir kez daha yapar.
+    &quot;&quot;&quot;
+    for attempt in range(attempts):
+        try:
+            return func()
+        except (TimeoutError, ConnectionError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay * (attempt + 1))</pre></details><details><summary><code>warehouse/carrier.py:6-10</code> <b>create_pickup</b> — diff&#x27;te çağrılıyor (create_pickup)</summary><pre>def create_pickup(order_id, boxes):
+    &quot;&quot;&quot;Kargo firmasında YENİ bir alım kaydı açar ve takip numarasını döndürür. Her çağrı yeni kayıt açar (ücretli).&quot;&quot;&quot;
+    response = requests.post(f&quot;{API}/pickups&quot;, json={&quot;reference&quot;: order_id, &quot;boxes&quot;: boxes}, timeout=10)
+    response.raise_for_status()
+    return response.json()[&quot;tracking_no&quot;]</pre></details><details><summary><code>warehouse/routes/orders.py:4-8</code> <b>OrderRoutes</b> — değişen metodun sınıfı (OrderRoutes)</summary><pre>class OrderRoutes:
+    prefix = &quot;/orders&quot;
+
+    def stock(self, request, sku):</pre></details><details><summary><code>warehouse/routes/orders.py:7-8</code> <b>OrderRoutes.stock</b> — benzer kod (benzerlik 0.77)</summary><pre>    def stock(self, request, sku):
+        return {&quot;sku&quot;: sku, &quot;available&quot;: available(sku)}</pre></details><details><summary><code>warehouse/stock.py:12-13</code> <b>available</b> — benzer kod (benzerlik 0.75)</summary><pre>def available(sku):
+    return db.query(&quot;SELECT COALESCE(SUM(qty), 0) AS n FROM bins WHERE sku = ?&quot;, (sku,))[0][&quot;n&quot;]</pre></details><details><summary><code>warehouse/carrier.py:13-16</code> <b>pickup_status</b> — benzer kod (benzerlik 0.69)</summary><pre>def pickup_status(tracking_no):
+    response = requests.get(f&quot;{API}/pickups/{tracking_no}&quot;, timeout=10)
+    response.raise_for_status()
+    return response.json()[&quot;status&quot;]</pre></details>
+</body></html>

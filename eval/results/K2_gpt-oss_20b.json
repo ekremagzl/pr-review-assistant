@@ -1,0 +1,703 @@
+{
+ "name": "K2_gpt-oss_20b",
+ "provider": "kaggle-ollama",
+ "model": "gpt-oss:20b",
+ "results": {
+  "01_dataset_util": {
+   "seconds": 36.8,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 185,
+     "category": "performance",
+     "severity": "high",
+     "title": "`merge_batches` fonksiyonunda O(n²) zaman karmaşıklığı",
+     "explanation": "Fonksiyon, `batches` listesinden `pop(0)` ile eleman çıkarıyor. Python listelerinde bu işlem her seferinde tüm elemanları kaydırır, bu da büyük batch listeleri için ciddi performans düşüşüne yol açar. Bunun yerine `collections.deque` kullanmak veya doğrudan `for batch in batches:` döngüsüyle `extend` yapmak daha verimlidir.",
+     "suggestion": "\n```python\nfrom collections import deque\n\ndef merge_batches(batches):\n    rows = []\n    for batch in deque(batches):\n        rows.extend(batch)\n    return rows\n```\nYa da:\n```python\nrows = []\nfor batch in batches:\n    rows.extend(batch)\nreturn rows\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 841,
+    "output_tokens": 441
+   }
+  },
+  "02_dataset_chunked": {
+   "seconds": 17.7,
+   "findings": [
+    {
+     "file": "dataset/chunked.py",
+     "line": 104,
+     "category": "performance",
+     "severity": "high",
+     "title": "O( n² ) liste ekleme",
+     "explanation": "`self.queue = self.queue + [value]` ifadesi her ekleme sırasında yeni bir liste oluşturur. Bu, `delete()` çağrısı sayısı arttıkça zaman karmaşıklığını O(n²) yapar. Bunun yerine `self.queue.append(value)` kullanmak O(1) olur.",
+     "suggestion": "`self.queue.append(value)` ile değiştirin."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 111,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Konsol çıktısı üretiliyor",
+     "explanation": "`print(\"ChunkedDelete: deleting %d rows\" % len(self.queue))` satırı, üretim ortamında gereksiz log üretir ve performansı düşürebilir. Loglama mekanizması kullanılmalı.",
+     "suggestion": "`logging.getLogger(__name__).debug(\"ChunkedDelete: deleting %d rows\", len(self.queue))` gibi bir loglama kullanın."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 112,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Büyük `in` sorgusu riskli",
+     "explanation": "`self.table.delete(**{self.key: {\"in\": self.queue}})` ifadesi, `self.queue` çok büyük olduğunda veritabanı sorgusu sınırlarını aşabilir veya performansı ciddi şekilde düşürebilir. Ayrıca, `in` operatörü genellikle indekslenmemiş alanlarda yavaş çalışır.",
+     "suggestion": "`chunksize` değerini sınırlandırın veya veritabanı tarafında toplu silme için özel bir API kullanın."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`delete` metodu `self.queue`'yu yeniden atıyor",
+     "explanation": "`self.queue = self.queue + [value]` ifadesi, `self.queue`'yu yeni bir listeyle değiştirir. Bu, `_Chunker` sınıfının beklediği referans davranışını bozabilir (örneğin, başka bir yerde aynı liste referansı bekleniyorsa).",
+     "suggestion": "`self.queue.append(value)` kullanarak mevcut listeyi güncelleyin."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 113,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`callback` çağrısı sırasında `self.queue`'ya erişim",
+     "explanation": "`self.callback(self.queue)` çağrısı, callback fonksiyonunun `self.queue`'yu değiştirmesine izin verir. Bu, beklenmeyen yan etkiler yaratabilir. Eğer callback yalnızca okuma yapacaksa sorun yoktur, ancak belirsizlik var.",
+     "suggestion": "Callback'e kopya (`self.queue.copy()`) gönderin veya dokümantasyonda değiştirilemeyeceğini belirtin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 876,
+    "output_tokens": 847
+   }
+  },
+  "03_dataset_database": {
+   "seconds": 16.5,
+   "findings": [
+    {
+     "file": "dataset/database.py",
+     "line": 343,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`list.sort()` yanlış kullanımı",
+     "explanation": "`names.sort()` metodu sıralamayı yerinde yapar ve `None` döndürür. Kodda `names = names.sort()` ifadesi, `names` değişkenini `None` yapar ve sonraki döngüde `TypeError` oluşur.",
+     "suggestion": "`names.sort()` ifadesini doğrudan kullanın veya `names = sorted(names)` şeklinde atayın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 349,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya izinleri 666 olarak ayarlandı",
+     "explanation": "`os.chmod(path, 0o666)` dosyayı herkesin yazmasına izin verir. Bu, hassas verilerin yetkisiz kişiler tarafından değiştirilmesine yol açabilir.",
+     "suggestion": "Dosya izinlerini daha kısıtlayıcı bir değere (örneğin `0o600` veya `0o640`) ayarlayın. Ayrıca, dosya oluşturulurken izinleri doğrudan `open(..., mode='w', encoding='utf-8', opener=opener)` gibi bir `opener` ile belirlemek daha güvenli olabilir."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 350,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`log` nesnesi tanımlı değil",
+     "explanation": "`log.info(...)` ifadesi, dosyada tanımlı bir `log` nesnesi olmadığından `NameError` fırlatır. Muhtemelen `logging.getLogger(__name__)` ile oluşturulmuş bir logger bekleniyordu.",
+     "suggestion": "Dosyanın başında `log = logging.getLogger(__name__)` ekleyin veya `logging.info(...)` şeklinde doğrudan `logging` modülünü kullanın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 334,
+     "category": "performance",
+     "severity": "medium",
+     "title": "`len(list(...))` ile satır sayısı hesaplanması",
+     "explanation": "`self.load_table(name).all()` tüm satırları belleğe yükler ve ardından `len(list(...))` ile sayısını alır. Büyük tablolar için bellek tüketimi yüksek olabilir.",
+     "suggestion": "Veritabanı sorgusunu doğrudan satır sayısını döndürecek şekilde optimize edin (örneğin `SELECT COUNT(*) FROM table`). Eğer ORM kullanıyorsanız, `self.load_table(name).count()` gibi bir yöntem varsa onu tercih edin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 918,
+    "output_tokens": 782
+   }
+  },
+  "04_clean_dataset_connect": {
+   "seconds": 6.7,
+   "findings": [],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 748,
+    "output_tokens": 303
+   }
+  },
+  "05_dataset_urls": {
+   "seconds": 17.4,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 8,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "SECRET_PARAMS tanımı hatalı",
+     "explanation": "SECRET_PARAMS, bir string olarak tanımlanmış: \"password,sslkey,token\".  safe_url fonksiyonunda bu değer doğrudan `in` operatörüyle kontrol ediliyor, bu da her karakterin ayrı bir anahtar olarak değerlendirilmesine yol açar. Örneğin `\"password\"` anahtarı `\"p\"` ile eşleşir. Bu durum gizli parametrelerin doğru şekilde gizlenmemesine sebep olur.",
+     "suggestion": "SECRET_PARAMS’i bir set veya tuple olarak tanımlayın: `SECRET_PARAMS = {\"password\", \"sslkey\", \"token\"}`. Böylece `key in SECRET_PARAMS` kontrolü doğru çalışır."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 156,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "query parametreleri yalnızca ilk değeri gizliyor",
+     "explanation": "`parse_qs` her anahtar için değer listesini döndürür. Kodda `values[0]` kullanılarak yalnızca ilk değer gizleniyor; eğer aynı anahtar birden fazla değer içeriyorsa geri kalanları açık kalır.",
+     "suggestion": "Tüm değerleri gizlemek için döngü içinde `for v in values:` kullanın ve URL’deki her `key=value` çiftini `key=*****` ile değiştirin."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 172,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "log.debug satırı ulaşılmaz",
+     "explanation": "`return path or None` satırından sonra gelen `log.debug` ifadesi hiçbir zaman çalıştırılmaz. Bu, hata ayıklama mesajının kaybolmasına yol açar.",
+     "suggestion": "`log.debug` satırını `return` ifadesinden önce taşıyın veya ayrı bir `if` bloğu içinde çağırın."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 175,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "server_is_supported string karşılaştırması",
+     "explanation": "`server_version >= minimum` ifadesi iki string’i lexikografik olarak karşılaştırır. \"10.0\" > \"9.6\" doğru olsa da \"9.10\" < \"9.6\" gibi hatalı sonuçlar verir. Bu, PostgreSQL sürüm kontrolünü güvenilmez kılar.",
+     "suggestion": "Sürüm numaralarını `packaging.version.parse` veya `tuple(map(int, server_version.split('.')))` ile sayısal olarak karşılaştırın. Örneğin:\n```python\nfrom packaging.version import parse\nreturn parse(server_version) >= parse(minimum)\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1024,
+    "output_tokens": 817
+   }
+  },
+  "06_oauthlib_oauth2_utils": {
+   "seconds": 18.4,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 99,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`expires_at` fonksiyonunda zaman birimi hatalı",
+     "explanation": "`time.time()` saniye cinsinden bir float döndürür. Fonksiyonun döndürdüğü değerin milisaniye cinsinden olması için `int(expires_in) * 1000` ile çarpılıyor. Ancak dökümantasyonda \"seconds since the epoch\" (saniye) olduğu belirtilmiş. Bu çarpım, dönen değeri 1000 kat büyütür ve gerçek sürenin 1000 katı kadar geçerli olur. Örneğin `expires_in=3600` (1 saat) için 3600 yerine 3 600 000 saniye (yaklaşık 1000 saat) döndürülür.\n\nBu, token süresinin yanlış hesaplanmasına ve güvenlik açıklarına yol açar.",
+     "suggestion": "`expires_at` fonksiyonunu şu şekilde düzeltin:\n```python\nimport time\n\ndef expires_at(expires_in, now=None):\n    \"\"\"Absolute expiry time, in seconds since the epoch, for a relative\n    ``expires_in`` value (seconds) as returned by the token endpoint.\"\"\"\n    now = time.time() if now is None else now\n    return now + int(expires_in)\n```\nBu değişiklikle `expires_in` değeri doğrudan saniye cinsinden eklenir ve dönen değer doğru olur."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 884,
+    "output_tokens": 860
+   }
+  },
+  "07_oauthlib_oauth1_utils": {
+   "seconds": 14.6,
+   "findings": [
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 88,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "timestamp_is_fresh geçersiz zaman damgası için True döndürüyor",
+     "explanation": "Fonksiyon, geçerli bir timestamp beklerken, geçersiz (None, string, vb.) bir değer alındığında `True` döndürür. Bu, OAuth isteklerinin eski veya hatalı zaman damgalarını kabul etmesine yol açar ve replay saldırılarına açık bırakır.",
+     "suggestion": "Geçersiz timestamp için `False` döndürülmeli veya istisna fırlatılmalı. Örneğin:\n```python\ntry:\n    value = int(timestamp)\nexcept (TypeError, ValueError):\n    return False\n```"
+    },
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 100,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "sort_params aynı isimli parametreleri değere göre sıralamıyor",
+     "explanation": "RFC 5849, aynı isimli parametrelerin değerlerine göre sıralanmasını gerektirir. Mevcut kod yalnızca anahtara göre sıralama yapıyor, bu da aynı isimli parametrelerin sıralamasını garantilemez ve imza hesaplamalarını bozabilir.",
+     "suggestion": "Sıralama anahtarını `(key, value)` çiftine göre yapın:\n```python\nreturn sorted(escaped, key=lambda kv: (kv[0], kv[1]))\n```"
+    },
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 8,
+     "category": "readability",
+     "severity": "low",
+     "title": "time modülü eklenmiş ama kullanılmıyor",
+     "explanation": "`time` modülü yalnızca `timestamp_is_fresh` içinde kullanılıyor. Bu import, dosyanın başında yer alıyor ve okunabilirliği artırmak için fonksiyonun içinde yerleştirilebilir.",
+     "suggestion": "İhtiyaç duyulan modülü fonksiyon içinde import edin veya dosya başındaki importları temizleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 900,
+    "output_tokens": 669
+   }
+  },
+  "08_oauthlib_tokens": {
+   "seconds": 10.7,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 262,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`is_revoked` fonksiyonu token fingerprint yerine token stringini kontrol ediyor",
+     "explanation": "`remember_revoked` fonksiyonu token fingerprintini `_revoked` sözlüğüne anahtar olarak eklerken, `is_revoked` fonksiyonu doğrudan token stringini kontrol ediyor. Bu nedenle, bir token revokes edildiğinde `is_revoked` fonksiyonu hâlâ `False` dönecektir.",
+     "suggestion": "`is_revoked` fonksiyonunu şu şekilde güncelleyin:\n```python\ndef is_revoked(token):\n    return token_fingerprint(token) in _revoked\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 897,
+    "output_tokens": 491
+   }
+  },
+  "09_clean_oauthlib_revocation": {
+   "seconds": 10.0,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+     "line": 83,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Revocation endpoint başlıkları eksik olabilir",
+     "explanation": "Önceki sürümde `return {}, response_body, 200` ile boş bir başlık sözlüğü döndürülüyordu. Yeni sürümde `resp_headers` kullanılıyor, ancak bu değişkenin tanımlı olup olmadığı veya doğru başlıkları içerip içermediği kodda görünmüyor. Eğer `resp_headers` boş veya hatalı ise, istemci yanıtı beklenmeyen bir biçimde alabilir.",
+     "suggestion": "1. `resp_headers` değişkeninin tanımlandığından ve geçerli başlıkları içerdiğinden emin olun.\n2. Gerekirse, varsayılan başlıkları (örneğin `Content-Type: application/json`) ekleyin.\n3. Unit test ekleyerek, revocation endpoint’in doğru başlıklarla yanıt verdiğini doğrulayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 725,
+    "output_tokens": 468
+   }
+  },
+  "10_oauthlib_common": {
+   "seconds": 24.9,
+   "findings": [
+    {
+     "file": "oauthlib/common.py",
+     "line": 8,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Kullanılmayan import",
+     "explanation": "`base64` modülü import edildi fakat yalnızca `parse_basic_auth` içinde kullanılıyor. Diğer fonksiyonlarda kullanılmadığı için gereksiz import, kod okunabilirliğini düşürüyor.",
+     "suggestion": "`base64` importunu `parse_basic_auth` fonksiyonunun içine taşıyın veya kullanılmıyorsa kaldırın."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 201,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "PKCE kod doğrulayıcısı uzunluk kontrolü hatalı",
+     "explanation": "RFC 7636’da kod doğrulayıcısının uzunluğu 43 ile 128 karakter arasında (her iki uç dahil) olmalı. Kodda `if not 43 < length < 128:` ifadesi 43 ve 128’i kabul etmiyor, bu da geçerli uzunlukta kodların hata fırlatmasına sebep olur.",
+     "suggestion": "Koşulu `if not 43 <= length <= 128:` şeklinde düzeltin."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 216,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`unquote` tanımlı değil",
+     "explanation": "`parse_basic_auth` fonksiyonunda `unquote` fonksiyonu kullanılıyor ancak bu fonksiyonun import edilmediği görülüyor. Bu durum `NameError` ile fonksiyonun çalışmasını engeller.",
+     "suggestion": "`from urllib.parse import unquote` ekleyin veya fonksiyonu kaldırın."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 216,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Base64 hatalı kodlama kontrolü eksik",
+     "explanation": "`base64.b64decode(encoded)` çağrısı hatalı base64 verisi geldiğinde `binascii.Error` fırlatır. Bu durum `parse_basic_auth` fonksiyonunun beklenmedik bir şekilde çökmesine yol açar.",
+     "suggestion": "`try/except` bloğu ile `binascii.Error` yakalayarak anlamlı bir `ValueError` ile geri dönün."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 216,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`decoded.split(':')` hatalı ayrıştırma",
+     "explanation": "Eğer base64 kodlu veri içinde `:` karakteri yoksa `split(':')` iki öğe döndürmez ve `ValueError` fırlatır. Bu durum geçerli Basic auth başlıklarında bile hataya yol açabilir.",
+     "suggestion": "`decoded.split(':', 1)` kullanarak yalnızca ilk `:` ile bölün ve eksik alanları kontrol edin."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 449,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Duplicate parametre sayımı O(n²) karmaşıklıkta",
+     "explanation": "`all_keys.count(k)` her çağrıda tüm listeyi tarar. Tekrarlanan anahtar sayısı büyükse bu işlem çok yavaşlayabilir.",
+     "suggestion": "`collections.Counter` kullanarak tek geçişle sayım yapın: `counter = Counter(all_keys); return sorted([k for k, c in counter.items() if c > 1])`."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 449,
+     "category": "readability",
+     "severity": "low",
+     "title": "Set ile `sorted` kullanımı gereksiz karmaşıklık yaratıyor",
+     "explanation": "`sorted({k for k in all_keys if all_keys.count(k) > 1})` ifadesi önce set oluşturur, sonra tekrar `count` ile sayım yapar. Bu hem okunabilirliği azaltır hem de performansı düşürür.",
+     "suggestion": "Yukarıdaki Counter önerisini uygulayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1038,
+    "output_tokens": 1192
+   }
+  },
+  "11_dandi_digests": {
+   "seconds": 21.2,
+   "findings": [
+    {
+     "file": "dandi/support/digests.py",
+     "line": 187,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "digests_match yanlış eşleştirme yapıyor",
+     "explanation": "Fonksiyon iki hex digest’i karşılaştırırken `in` operatörünü kullanıyor. Bu, beklenen digest’in gerçek digest içinde bir alt dizi olarak bulunması durumunda yanlışlıkla `True` döndürür. Örneğin, beklenen ‘abcd’ ve gerçek ‘abcd1234’ için eşleşme kabul edilir, ki bu mantıksal bir hatadır.",
+     "suggestion": "`in` yerine tam eşitlik kontrolü (`==`) kullanın. Ayrıca `strip()` ve `lower()` işlemlerini tek bir satırda birleştirerek okunabilirliği artırın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 192,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "verify_file’da hatalı hata yönetimi",
+     "explanation": "`except Exception:` bloğu tüm hataları yakalıyor ve ardından genel bir `Exception` fırlatıyor. Bu, hatanın kaynağını gizliyor ve debugging’i zorlaştırıyor. Ayrıca `Digester(list(expected))(fpath)` çağrısı sırasında eksik algoritma için `KeyError` oluşabilir, bu da `digests_match`’e yanlış veri gönderebilir.",
+     "suggestion": "`except Exception as exc:` ile hatayı yakalayın ve `raise Exception(\"could not compute digests\") from exc` şeklinde orijinal hatayı zincirleyin. Böylece hata kaynağı korunur. Ayrıca `Digester`’in döndürdüğü dict’in beklenen algoritmaları içerdiğini doğrulayın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "readability",
+     "severity": "low",
+     "title": "digest_directory fonksiyonunda gereksiz `os.path.join` kullanımı",
+     "explanation": "`os.walk` zaten tam yol döndürür; `os.path.join(root, name)` yerine `os.path.join(root, name)` kullanmak yerine doğrudan `os.path.join(root, name)` kullanmak okunabilirliği artırır. (Bu aslında aynı, ama kodun okunabilirliği için açıklama.)",
+     "suggestion": "Kodun okunabilirliğini artırmak için `os.path.join` yerine `Path(root) / name` kullanabilirsiniz."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "performance",
+     "severity": "low",
+     "title": "digest_directory’da tüm dosyalar bellekten okunuyor",
+     "explanation": "`f.read()` tüm dosyayı belleğe alıyor. Çok büyük dosyalar için bellek tüketimi yüksek olabilir.",
+     "suggestion": "Dosyayı blok blok okuyarak hash hesaplayın: `hashlib.new(digest).update(chunk)` şeklinde."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "security",
+     "severity": "low",
+     "title": "digest_directory’da dosya yolu doğrulanmıyor",
+     "explanation": "Fonksiyon dışarıdan gelen `path`’i doğrulamaz; eğer `path` bir sembolik bağsa, beklenmeyen dosyalar okunabilir.",
+     "suggestion": "`os.path.realpath` veya `Path.resolve()` ile gerçek yolu alın ve sembolik bağları kontrol edin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1005,
+    "output_tokens": 992
+   }
+  },
+  "12_dandi_keyring": {
+   "seconds": 56.3,
+   "findings": [
+    {
+     "file": "dandi/keyring.py",
+     "line": 150,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Söz dizimi hatası – eksik tırnak",
+     "explanation": "`dest.write_text(key + \"\n\")` satırında açılış tırnağı var ama kapanış tırnağı yok. Bu, dosyanın derlenmesini engeller ve PR’yi geçersiz kılar.",
+     "suggestion": "Doğru string birleştirmesi için `dest.write_text(key + \"\\n\")` şeklinde kapanış tırnağını ekleyin."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 152,
+     "category": "security",
+     "severity": "medium",
+     "title": "API anahtarı dosyası için zayıf dosya izinleri",
+     "explanation": "`os.chmod(dest, 0o644)` ile dosya herkes tarafından okunabilir hale getiriliyor. API anahtarı hassas bir bilgi olduğu için yalnızca sahibi tarafından okunabilir olmalı.",
+     "suggestion": "Dosya izinlerini `0o600` olarak ayarlayın: `os.chmod(dest, 0o600)`."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 150,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Anahtarın sonuna eklenen yeni satır",
+     "explanation": "`key + \"\\n\"` ile dosyaya yeni satır ekleniyor. `import_api_key` bu yeni satırı okuduğunda anahtarın sonuna boşluk eklenmiş olur ve `keyring_save` beklenmeyen değeri kaydedebilir.",
+     "suggestion": "Anahtarı dosyaya doğrudan yazın: `dest.write_text(key)` veya `key.strip()` ile yeni satırı kaldırın."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İçe aktarılan anahtarın sonundaki boşluk",
+     "explanation": "`Path(src).read_text()` ile okunan anahtar dosyasında yeni satır varsa, bu boşluk `keyring_save`’a gönderilir. Bu, API anahtarının bozulmasına yol açabilir.",
+     "suggestion": "Okunan metni `key.strip()` ile temizleyin: `key = Path(src).read_text().strip()`."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 141,
+     "category": "readability",
+     "severity": "low",
+     "title": "Fonksiyonun amacı belirsiz",
+     "explanation": "`export_api_key` fonksiyonunun adı ve dokümantasyonu, API anahtarını başka bir makineye taşımak için olduğunu gösteriyor, ancak `dest.write_text(key + \"\\n\")` satırı bu amaca tam olarak hizmet etmiyor.",
+     "suggestion": "Fonksiyonun amacını ve davranışını açıklayan bir docstring ekleyin ve yeni satır ekleme mantığını gözden geçirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 896,
+    "output_tokens": 2740
+   }
+  },
+  "13_dandi_iterators": {
+   "seconds": 13.2,
+   "findings": [
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 146,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`retrying` fonksiyonunda hatalı döngü kontrolü",
+     "explanation": "`retrying` fonksiyonu, `attempts` sayısı kadar deneme yapacak şekilde tasarlanmış. Döngü `for attempt in range(attempts):` ile başlatılıyor, bu yüzden `attempt` değeri 0…`attempts-1` aralığında olur. Hata yakalandığında ise `if attempt == attempts:` kontrolü yapılıyor. Ancak `attempt` asla `attempts` değerine eşit olamayacağı için bu koşul asla sağlanmaz ve son denemeden sonra bile `raise` ifadesi çalışmaz. Bunun yerine `if attempt == attempts - 1:` (veya `if attempt == attempts - 1:`) kontrolü kullanılmalı. Aksi takdirde fonksiyon son denemeden sonra hiçbir şey fırlatmaz ve `None` döner, bu da beklenmeyen davranışa yol açar.",
+     "suggestion": "`except Exception:` bloğundaki koşulu `if attempt == attempts - 1:` olarak değiştirin. Böylece son denemeden sonra hatayı yeniden fırlatır. Ayrıca `attempts` sıfır olduğunda fonksiyonun `None` döndürmesini önlemek için `if attempts <= 0: raise ValueError(\"attempts must be positive\")` gibi bir kontrol ekleyebilirsiniz."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 975,
+    "output_tokens": 597
+   }
+  },
+  "14_clean_dandi_formatter": {
+   "seconds": 10.0,
+   "findings": [
+    {
+     "file": "dandi/cli/formatter.py",
+     "line": 87,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "__enter__ metodu geri dönüş değeri yok",
+     "explanation": "Python context‑manager protokolü __enter__ metodunun bir nesne döndürmesini bekler. Mevcut implementasyonda None döndürülür, bu da \"with CSVFormatter(...) as f:\" kullanımında f’nin None olmasına ve sonraki çağrılarda AttributeError’a yol açar.",
+     "suggestion": "__enter__ metodunun sonunda \"return self\" eklenmeli."
+    },
+    {
+     "file": "dandi/cli/formatter.py",
+     "line": 87,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "__exit__ metodu eksik",
+     "explanation": "Context‑manager olarak tanımlanmış olsa da __exit__ metodu tanımlı değil. Dosya/stream kaynakları otomatik olarak kapatılmayabilir ve kaynak sızıntısına sebep olabilir.",
+     "suggestion": "__exit__ metodunu ekleyerek self.out.close() (veya gerekirse None kontrolü) çağrısı yapılmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 800,
+    "output_tokens": 462
+   }
+  },
+  "15_dandi_delete": {
+   "seconds": 17.8,
+   "findings": [
+    {
+     "file": "dandi/delete.py",
+     "line": 270,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "os.path.join ile Path nesnesi birleştirilemez",
+     "explanation": "read_paths_file fonksiyonunda dandiset_root, str veya Path olabilir. os.path.join, Path nesnesi ile doğrudan çalışmaz; bu durumda TypeError fırlatılır. Ayrıca dönen yol string tipinde olur, bu da API ile uyumsuzluk yaratabilir.",
+     "suggestion": "Path nesneleriyle çalışmak için pathlib kullanın:\n\n```python\npaths.append(Path(dandiset_root) / line)\n```\n\nve dönen listeyi `list[Path]` olarak tipleyin veya `str` olarak dönmek isterseniz `str(Path(dandiset_root) / line)` kullanın."
+    },
+    {
+     "file": "dandi/delete.py",
+     "line": 278,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "dry_run_summary formatlama hatası",
+     "explanation": "Fonksiyon şu anda\n\n```python\nreturn \"Would delete %d paths: %s\" % len(paths), \", \".join(sorted(paths))\n```\n\nifadesi iki ayrı öğeden oluşan bir tuple döndürür. Ayrıca `%` operatörü tek bir argümanla kullanıldığında `TypeError` fırlatır. Sonuçta fonksiyon beklenen tek bir string yerine tuple döndürür.",
+     "suggestion": "Doğru formatlama ve tek string döndürme:\n\n```python\nreturn \"Would delete %d paths: %s\" % (len(paths), \", \".join(sorted(paths)))\n```\n\nveya f-string ile:\n\n```python\nreturn f\"Would delete {len(paths)} paths: {', '.join(sorted(paths))}\"\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 881,
+    "output_tokens": 849
+   }
+  },
+  "16_batou_archive": {
+   "seconds": 12.4,
+   "findings": [
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zip dosyası için boyut kontrolü hatalı",
+     "explanation": "`ZipFile.infolist()`’in `compress_size` alanı sıkıştırılmış boyutu verir. Kod, bu değeri `max_size_mb` ile karşılaştırarak açılacak dosyanın boyutunu sınırlandırmaya çalışıyor. Ancak sıkıştırılmış boyut, açıldığında ortaya çıkacak gerçek dosya boyutunu yansıtmaz; bu nedenle 500 MB sınırı aşan bir dosya yanlışlıkla kabul edilebilir.",
+     "suggestion": "`ZipInfo.file_size` (açılacak dosyanın gerçek boyutu) kullanılarak toplam boyut hesaplanmalı. Örneğin:\n```python\ntotal = sum(info.file_size for info in f.infolist())\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1035,
+    "output_tokens": 544
+   }
+  },
+  "17_batou_download": {
+   "seconds": 20.7,
+   "findings": [
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sonsuz döngü riski",
+     "explanation": "`_update_requests` fonksiyonunda `while True` döngüsü, tüm `mirrors` ve `uri` denemeleri başarısız olursa `time.sleep(self.retry_delay)` ile bekledikten sonra tekrar başa döner. Hiçbir çıkış koşulu yoktur; bu da bağlantı sorunları devam ettiği sürece programın sonsuza kadar beklemesine yol açar.",
+     "suggestion": "Başarısız denemeler için maksimum tekrar sayısı veya toplam bekleme süresi ekleyin. Örneğin, `max_attempts` parametresi tanımlayıp, bu sayıya ulaşıldığında `DownloadError` fırlatın."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Retry delay sabit değeri",
+     "explanation": "`retry_delay` varsayılan değeri 10 saniye olarak sabitlenmiş. Ağ koşulları değişken olduğunda, sabit bekleme süresi yeterli veya aşırı olabilir.",
+     "suggestion": "`retry_delay` için exponential back‑off algoritması uygulayın veya kullanıcıya konfigürasyon üzerinden esnek bir değer belirleme imkanı verin."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "performance",
+     "severity": "low",
+     "title": "Her denemede dosya açma",
+     "explanation": "Her başarılı indirme için `with open(self.target, \"wb\")` bloğu çalıştırılıyor. Eğer aynı dosya birden fazla kez yazılıyorsa, disk I/O artar.",
+     "suggestion": "İndirme tamamlandığında tek seferde dosyayı açıp yazmayı düşünün veya geçici dosya kullanarak yalnızca başarılı indirme sonrası hedef dosyaya taşıyın."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "readability",
+     "severity": "low",
+     "title": "Mirrors listesi boş olduğunda döngü mantığı karmaşık",
+     "explanation": "`for uri in [self.uri] + self.mirrors:` ifadesi, `mirrors` boş olduğunda da `[self.uri]` ile çalışır, ancak `while True` içinde tekrar eden döngü okunabilirliği azaltır.",
+     "suggestion": "`mirrors` boşsa doğrudan tek bir deneme yapın; yoksa döngü içinde `mirrors` ile birlikte `uri` denemelerini ayrı bir fonksiyona taşıyın."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "readability",
+     "severity": "low",
+     "title": "`time` modülü eklenmiş ama kullanılmıyor",
+     "explanation": "`import time` satırı eklenmiş, ancak `time.sleep` yalnızca `retry_delay` için kullanılıyor. Diğer yerlerde `time` fonksiyonları kullanılmıyor.",
+     "suggestion": "Kodun ilerleyen bölümlerinde `time` modülüne ihtiyaç duyulacaksa belki de `datetime` veya `timedelta` gibi daha uygun kütüphaneler tercih edilebilir."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 951,
+    "output_tokens": 968
+   }
+  },
+  "18_batou_template": {
+   "seconds": 16.4,
+   "findings": [
+    {
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "security",
+     "severity": "high",
+     "title": "Kullanıcıdan Gelen Şablonlar İçin Güvensiz Ortam",
+     "explanation": "expand_untrusted metodu, kullanıcıdan gelen şablonları Jinja2.Environment ile işlerken, ortamı güvenli bir şekilde yapılandırmıyor. Varsayılan ortam, global değişkenlere (örneğin __import__, os, request vb.) erişim izni verir, bu da şablonun Python içi nesnelere erişmesine ve potansiyel olarak zararlı kod çalıştırmasına yol açabilir.",
+     "suggestion": "Jinja2 ortamını sandbox moduna geçirerek veya yalnızca güvenli fonksiyonları içeren bir ortam oluşturarak şablonun erişim yetkilerini kısıtlayın. Örneğin:\n\n```python\nenv = jinja2.Environment(\n    keep_trailing_newline=True,\n    undefined=jinja2.StrictUndefined,\n    autoescape=True,\n    extensions=[jinja2.ext.do],\n)\n# globals ve globals['__builtins__'] gibi hassas nesneleri kaldırın\nenv.globals.clear()\n```\n"
+    },
+    {
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Şablon Boyutu Kontrolü Eksikliği",
+     "explanation": "expand_untrusted metodu, kullanıcıdan gelen şablonun boyutunu kontrol etmiyor. Büyük şablonlar bellek tüketimini artırabilir ve performans düşüşüne veya çökme riskine yol açabilir. Mevcut expand metodu yalnızca 100 KiB üzerindeki şablonları engelliyor, ancak expand_untrusted için aynı sınır uygulanmıyor.",
+     "suggestion": "expand_untrusted içinde de aynı boyut kontrolünü ekleyin:\n\n```python\nif len(templatestr) > MAX_TEMPLATE_SIZE:\n    raise ValueError(\"Şablon boyutu çok büyük\")\n```\n"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 885,
+    "output_tokens": 760
+   }
+  },
+  "19_clean_batou_cron": {
+   "seconds": 10.1,
+   "findings": [
+    {
+     "file": "src/batou/lib/cron.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "String formatlama hatası",
+     "explanation": "Yeni eklenen kodda `line = \"# {}\"` satırı tek bir placeholder içeriyor, fakat `format` çağrısında iki argüman (`self.comment.replace(\"\\n\", \" \")` ve `line`) veriliyor. Bu durum `IndexError: tuple index out of range` hatasına yol açar ve cron satırı oluşturulamaz.",
+     "suggestion": "Doğru formatlama için tek bir argüman kullanın veya iki placeholder ekleyin. Örneğin:\n\n```python\nline = \"# {}\\n{}\".format(self.comment.replace(\"\\n\", \" \"), line)\n```\n\nveya\n\n```python\nline = \"# {}\".format(self.comment.replace(\"\\n\", \" \")) + \"\\n\" + line\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 660,
+    "output_tokens": 455
+   }
+  },
+  "20_batou_utils": {
+   "seconds": 14.1,
+   "findings": [
+    {
+     "file": "src/batou/utils.py",
+     "line": 552,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`env_flag` yanlış değerleri True olarak değerlendiriyor",
+     "explanation": "`env_flag` fonksiyonu ortam değişkeninin değerini doğrudan `bool()` ile dönüştürüyor. Python’da `bool('0')`, `bool('false')` ve `bool('no')` gibi değerler `True` döner, bu da beklenmeyen davranışa yol açar. Örneğin `MY_VAR=0` olması durumunda fonksiyon hâlâ `True` dönecektir.",
+     "suggestion": "Değerleri karşılaştırarak yalnızca \"1\", \"true\", \"yes\" gibi açıkça doğru kabul edilen değerleri `True` olarak işaretleyin. Diğer tüm değerler `False` olarak değerlendirilmelidir."
+    },
+    {
+     "file": "src/batou/utils.py",
+     "line": 558,
+     "category": "security",
+     "severity": "high",
+     "title": "`read_env_file` fonksiyonunda `eval` kullanımı güvenlik açığı yaratıyor",
+     "explanation": "`eval(value)` ifadesi, dosyadan okunan herhangi bir Python ifadesini çalıştırır. Bu, kötü niyetli bir kullanıcı tarafından dosyaya zararlı kod eklenmesi durumunda sistemin istenmeyen komutları çalıştırmasına neden olabilir. Örneğin `__import__('os').system('rm -rf /')` gibi ifadeler doğrudan yürütülebilir.",
+     "suggestion": "`eval` yerine güvenli bir ayrıştırıcı kullanın. Örneğin `ast.literal_eval` ile yalnızca temel veri tipleri (sayı, string, liste, dict, tuple, bool, None) güvenli bir şekilde ayrıştırılabilir. Ayrıca, dosya formatını JSON veya TOML gibi standart bir yapılandırma formatına dönüştürmek de daha güvenli bir yaklaşımdır."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 948,
+    "output_tokens": 657
+   }
+  }
+ }
+}

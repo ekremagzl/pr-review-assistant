@@ -1,0 +1,99 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Kütüphaneye ödünç alma izni kontrolü, kitap iadesi ve gecikme cezası, gecikme raporu ve hatırlatma e-postaları; kataloğa öneri, sayfalı arama ve yazara göre listeleme eklenir. · Model: <b>qwen3-coder:30b (Kaggle, Ollama 0.40.21)</b> · Bağlam: 17 parça, ~1089 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">1/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>0/5</b></p><p>yanlış alarm: 7 · süre: 21.8 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">3/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>2/5</b></p><p>yanlış alarm: 7 · süre: 24.7 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>library/routes/catalog.py:19</code> <span class="tag ctx">bağlam gerekir</span><div class="note">search_books limit verilmezse bütün eşleşmeleri belleğe alır (400 bin kitap); 5 sonuç için limit=5 verilmeli (catalog.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>library/routes/catalog.py:26</code> <span class="tag ctx">bağlam gerekir</span><div class="note">paginate&#x27;te sayfa 1&#x27;den başlıyor; varsayılan 0 ilk istekte boş liste döndürüyor (catalog.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>Sayfa numarası sıfır kontrolü eksik</b><div class="expl">`page` değeri 0 olarak başlatılıyor ama sayfa numaraları genellikle 1&#x27;den başlar. Bu durumda ilk sayfa yanlış hesaplanabilir.</div></td></tr><tr><td class="bug"><code>library/routes/loans.py:9</code> <span class="tag ctx">bağlam gerekir</span><div class="note">memoize argümanlara bakmıyor, ilk çağrının sonucunu herkese döndürüyor; ilk üyenin izinleri bütün üyelere geçiyor (utils.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>library/routes/loans.py:37</code> <span class="tag ctx">bağlam gerekir</span><div class="note">apply_fines loan&#x27;ı yerinde değiştirir ve None döndürür; atama loan&#x27;ı None yapar, sonraki satır TypeError verir (loans.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>Fonksiyon dönüşümleri eksik</b><div class="expl">`apply_fines` fonksiyonu `loan` sözlüğüne doğrudan yazıyor ama bu işlem geri döndürülmüyor. Bu nedenle `loan` değişkeni güncellenmiş olmaz.</div></td></tr><tr><td class="bug"><code>library/routes/loans.py:46</code> <span class="tag ctx">bağlam gerekir</span><div class="note">overdue_loans bir üreteç; sum ile bir kez dolaşıldıktan sonra liste boş kalıyor (loans.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>library/routes/catalog.py:30</code> <span class="tag">diff'te görünür</span><div class="note">yerel değişken yerleşik list&#x27;i gölgeliyor</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>library/routes/loans.py:55</code> <span class="tag">diff'te görünür</span><div class="note">range(len(loans) - 1) son ödüncü atlıyor, bir üyeye hatırlatma gitmiyor</div></td><td class="hit">✓ <b>Döngü sınır hatası</b><div class="expl">Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüyü çalıştıracaktır. Eğer loans listesinde 3 eleman varsa sadece ilk iki eleman işlenecek.</div></td><td class="hit">✓ <b>Döngüde yanlış indeksleme</b><div class="expl">Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüye girer. `for i in range(len(loans))` şeklinde yazılmalı.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><ul><li><code>library/routes/catalog.py:23</code> Arama limiti</li><li><code>library/routes/catalog.py:17</code> Arama uzunluğu kontrolü</li><li><code>library/routes/loans.py:56</code> E-posta gönderme hatası</li><li><code>library/routes/loans.py:45</code> Gereksiz toplama işlemi</li><li><code>library/routes/loans.py:42</code> Yetki kontrolü eksikliği</li><li><code>library/routes/loans.py:23</code> Yetki kontrolü eksikliği</li><li><code>library/routes/loans.py:52</code> Gereksiz listeye çevirme</li></ul></div><div><h3>RAG'lı</h3><ul><li><code>library/routes/catalog.py:23</code> Arama limiti sabit</li><li><code>library/routes/loans.py:35</code> İade kontrolü eksik</li><li><code>library/routes/loans.py:25</code> Yetkilendirme kontrolü eksik</li><li><code>library/routes/loans.py:42</code> Yetkilendirme kontrolü eksik</li><li><code>library/routes/loans.py:50</code> Overdue loans listesi fazladan dönüştürülüyor</li><li><code>library/routes/loans.py:45</code> Overdue loans sayımı gereksiz</li><li><code>library/routes/loans.py:9</code> Memoize fonksiyonu argüman kontrolü eksik</li></ul></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 0.1 sn sürdü.</p><details><summary><code>library/catalog.py:13-24</code> <b>search_books</b> — diff&#x27;te çağrılıyor (search_books)</summary><pre>def search_books(text, limit=None):
+    &quot;&quot;&quot;Başlıkta ya da yazarda geçen kitaplar.
+
+    limit verilmezse eşleşen BÜTÜN kayıtlar belleğe alınır (katalog 400 bin kitap). Ekranda birkaç sonuç
+    gösterilecekse limit verin; sorgu o zaman LIMIT ile sınırlanır.
+    &quot;&quot;&quot;
+    sql = &quot;SELECT * FROM books WHERE title LIKE ? OR author LIKE ? ORDER BY title&quot;
+    params = (f&quot;%{text}%&quot;, f&quot;%{text}%&quot;)
+    if limit is not None:
+        sql += &quot; LIMIT ?&quot;
+        params += (limit,)
+    return db.query(sql, params)</pre></details><details><summary><code>library/catalog.py:27-30</code> <b>paginate</b> — diff&#x27;te çağrılıyor (paginate)</summary><pre>def paginate(items, page, per_page=20):
+    &quot;&quot;&quot;Listenin bir sayfası. page 1&#x27;DEN başlar: ilk sayfa page=1.&quot;&quot;&quot;
+    start = (page - 1) * per_page
+    return items[start:start + per_page]</pre></details><details><summary><code>library/catalog.py:9-10</code> <b>books_by_author</b> — diff&#x27;te çağrılıyor (books_by_author)</summary><pre>def books_by_author(author):
+    return db.query(&quot;SELECT * FROM books WHERE author = ? ORDER BY title&quot;, (author,))</pre></details><details><summary><code>library/utils.py:4-17</code> <b>memoize</b> — diff&#x27;te çağrılıyor (memoize)</summary><pre>def memoize(func):
+    &quot;&quot;&quot;Fonksiyonun sonucunu İLK çağrıda saklar ve sonra hep onu döndürür.
+
+    Argümanlara bakmaz: yalnızca argümansız fonksiyonlar (ör. ayar dosyasını okuma) için kullanın.
+    &quot;&quot;&quot;
+    cache = {}
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        if &quot;value&quot; not in cache:
+            cache[&quot;value&quot;] = func(*args, **kwargs)
+        return cache[&quot;value&quot;]
+
+    return wrapper</pre></details><details><summary><code>library/members.py:9-11</code> <b>permissions_of</b> — diff&#x27;te çağrılıyor (permissions_of)</summary><pre>def permissions_of(member_id):
+    &quot;&quot;&quot;Üyenin izinleri (ör. &quot;borrow&quot;, &quot;reserve&quot;, &quot;manage_catalog&quot;).&quot;&quot;&quot;
+    return {r[&quot;name&quot;] for r in db.query(&quot;SELECT name FROM permissions WHERE member_id = ?&quot;, (member_id,))}</pre></details><details><summary><code>library/loans.py:36-37</code> <b>count_loans</b> — diff&#x27;te çağrılıyor (count_loans)</summary><pre>def count_loans(member_id):
+    return db.query(&quot;SELECT COUNT(*) AS n FROM loans WHERE member_id = ? AND returned IS NULL&quot;, (member_id,))[0][&quot;n&quot;]</pre></details><details><summary><code>library/loans.py:8-10</code> <b>find_loan</b> — diff&#x27;te çağrılıyor (find_loan)</summary><pre>def find_loan(loan_id):
+    rows = db.query(&quot;SELECT * FROM loans WHERE id = ?&quot;, (loan_id,))
+    return rows[0] if rows else None</pre></details><details><summary><code>library/loans.py:24-28</code> <b>apply_fines</b> — diff&#x27;te çağrılıyor (apply_fines)</summary><pre>def apply_fines(loan, today=None):
+    &quot;&quot;&quot;Gecikme cezasını hesaplayıp loan sözlüğüne YERİNDE yazar (loan[&quot;fine&quot;]). Bir şey döndürmez.&quot;&quot;&quot;
+    today = today or date.today()
+    late_days = (today - date.fromisoformat(loan[&quot;due&quot;])).days
+    loan[&quot;fine&quot;] = round(max(late_days, 0) * DAILY_FINE, 2)</pre></details><details><summary><code>library/loans.py:31-33</code> <b>mark_returned</b> — diff&#x27;te çağrılıyor (mark_returned)</summary><pre>def mark_returned(loan_id, fine, today=None):
+    today = today or date.today()
+    db.execute(&quot;UPDATE loans SET returned = ?, fine = ? WHERE id = ?&quot;, (today.isoformat(), fine, loan_id))</pre></details><details><summary><code>library/loans.py:13-21</code> <b>overdue_loans</b> — diff&#x27;te çağrılıyor (overdue_loans)</summary><pre>def overdue_loans(today=None):
+    &quot;&quot;&quot;Süresi geçmiş ve iade edilmemiş ödünçleri TEK TEK üretir (generator).
+
+    Sonuç bir kez dolaşılabilir; ikinci kez dolaşmak gerekiyorsa list(...) ile listeye çevirin.
+    &quot;&quot;&quot;
+    today = today or date.today()
+    for row in db.query(&quot;SELECT * FROM loans WHERE returned IS NULL ORDER BY due&quot;):
+        if date.fromisoformat(row[&quot;due&quot;]) &lt; today:
+            yield row</pre></details><details><summary><code>library/members.py:14-20</code> <b>emails_of</b> — diff&#x27;te çağrılıyor (emails_of)</summary><pre>def emails_of(member_ids):
+    &quot;&quot;&quot;{üye_id: e-posta}, tek sorguyla.&quot;&quot;&quot;
+    ids = list(member_ids)
+    if not ids:
+        return {}
+    marks = &quot;,&quot;.join(&quot;?&quot; * len(ids))
+    return {r[&quot;id&quot;]: r[&quot;email&quot;] for r in db.query(f&quot;SELECT id, email FROM members WHERE id IN ({marks})&quot;, ids)}</pre></details><details><summary><code>library/notify.py:7-12</code> <b>send_email</b> — diff&#x27;te çağrılıyor (send_email)</summary><pre>def send_email(to, subject, body):
+    msg = EmailMessage()
+    msg[&quot;To&quot;], msg[&quot;Subject&quot;], msg[&quot;From&quot;] = to, subject, &quot;kutuphane@example.com&quot;
+    msg.set_content(body)
+    with smtplib.SMTP(SMTP_HOST, timeout=10) as smtp:
+        smtp.send_message(msg)</pre></details><details><summary><code>library/routes/catalog.py:4-11</code> <b>CatalogRoutes</b> — değişen metodun sınıfı (CatalogRoutes)</summary><pre>class CatalogRoutes:
+    prefix = &quot;/catalog&quot;
+
+    def book(self, request, book_id):</pre></details><details><summary><code>library/routes/loans.py:4-11</code> <b>LoanRoutes</b> — değişen metodun sınıfı (LoanRoutes)</summary><pre>class LoanRoutes:
+    prefix = &quot;/loans&quot;
+
+    def show(self, request, loan_id):</pre></details><details><summary><code>library/routes/catalog.py:7-11</code> <b>CatalogRoutes.book</b> — benzer kod (benzerlik 0.72)</summary><pre>    def book(self, request, book_id):
+        book = get_book(book_id)
+        if book is None:
+            return {&quot;error&quot;: &quot;kitap bulunamadı&quot;}, 404
+        return book</pre></details><details><summary><code>library/routes/loans.py:7-11</code> <b>LoanRoutes.show</b> — benzer kod (benzerlik 0.71)</summary><pre>    def show(self, request, loan_id):
+        loan = find_loan(loan_id)
+        if loan is None or loan[&quot;member_id&quot;] != request.user[&quot;member_id&quot;]:
+            return {&quot;error&quot;: &quot;ödünç bulunamadı&quot;}, 404
+        return loan</pre></details><details><summary><code>library/catalog.py:4-6</code> <b>get_book</b> — benzer kod (benzerlik 0.68)</summary><pre>def get_book(book_id):
+    rows = db.query(&quot;SELECT * FROM books WHERE id = ?&quot;, (book_id,))
+    return rows[0] if rows else None</pre></details>
+</body></html>

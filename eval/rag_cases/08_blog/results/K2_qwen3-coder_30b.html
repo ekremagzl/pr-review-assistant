@@ -1,0 +1,80 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Blog yazılarına sayfalı liste, yeni yazı, paylaşım kartı, dile göre önizleme ve JSON akıştan içe aktarma; yazar sözleşmesi yükleme ve toplu görsel aktarımı eklenir. · Model: <b>qwen3-coder:30b (Kaggle, Ollama 0.40.21)</b> · Bağlam: 12 parça, ~909 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">3/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>2/5</b></p><p>yanlış alarm: 3 · süre: 15.5 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">4/7</p><p>diff'te görünen: 1/2 · bağlam gerektiren: <b>3/5</b></p><p>yanlış alarm: 6 · süre: 24.7 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>blog/routes/media.py:14</code> <span class="tag ctx">bağlam gerekir</span><div class="note">storage.save varsayılanı herkese açık CDN; kimlik ve IBAN içeren sözleşme public=False ile kaydedilmeli (storage.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>blog/routes/posts.py:22</code> <span class="tag ctx">bağlam gerekir</span><div class="note">all_posts bütün yazıları gövdeleriyle (30 bin x 40 KB) belleğe alır; toplam için count_posts() kullanılmalı (posts.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>Sayfa sayısı hesaplamasında verimsizlik</b><div class="expl">`index` metodunda her sayfa için `all_posts()` fonksiyonu çağrılıyor. Bu, büyük veri setlerinde performans düşüşüne neden olabilir çünkü tüm yazılar belleğe yükleniyor.</div></td></tr><tr><td class="bug"><code>blog/routes/posts.py:26</code> <span class="tag ctx">bağlam gerekir</span><div class="note">repoda text.slugify var; elle yazılan sürüm Türkçe harfleri ve noktalamayı temizlemiyor, diğer adreslerle tutarsız (text.py)</div></td><td class="hit">✓ <b>Slug üretimi eksik kontrol</b><div class="expl">Başlık boşluklarla bölünerek slug oluşturuluyor. Eğer başlık çok fazla boşluk içeriyorsa, bu durumda slug üretimi hatalı olabilir.</div></td><td class="hit">✓ <b>Başlık slugify işlemi eksik</b><div class="expl">Yeni yazı oluşturulurken başlık slugify işlemi yapılmadan doğrudan split ve join ile işleniyor. Bu, Türkçe karakterlerin ve özel karakterlerin doğru şekilde işlenmemesine neden olabilir. Daha önce tanımlanan `slugify` fonksiyonu kullanılmamış.</div></td></tr><tr><td class="bug"><code>blog/routes/posts.py:31</code> <span class="tag ctx">bağlam gerekir</span><div class="note">_fetch_post_row iç kullanım için, sütunları değişebilir; modül dışından get_post() kullanılmalı (posts.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>blog/routes/posts.py:40</code> <span class="tag ctx">bağlam gerekir</span><div class="note">set_language süreç genelinde dili değiştirir; bir önizleme bütün isteklerin dilini değiştiriyor, translate(key, language=...) kullanılmalı (i18n.py)</div></td><td class="hit">✓ <b>Yetki kontrolü eksik</b><div class="expl">preview metodunda sadece post&#x27;un sahibi olup olmadığını kontrol ediyor. Ancak bu metodun kullanıcıya özel içerik döndürmesi gereken bir endpoint olduğu düşünülürse, yetkisiz erişim riski var.</div></td><td class="hit">✓ <b>Dil ayarı süreç genelinde değişebilir</b><div class="expl">`set_language` fonksiyonu süreç genelinde dil ayarını değiştiriyor. Bu, aynı anda birden fazla istek için farklı dillerde sonuçlar verebilir. Özellikle multi-threaded ortamlarda sorun yaratabilir.</div></td></tr><tr><td class="bug"><code>blog/routes/media.py:20</code> <span class="tag">diff'te görünür</span><div class="note">open with olmadan, dosya kapatılmıyor (CPython&#x27;da çöp toplayıcı kapatır, ama tanımsız davranış ve ResourceWarning)</div></td><td class="hit">✓ <b>Dosya okuma işlemi için kaynak yönetimi eksik</b><div class="expl">os.listdir() ile elde edilen dosyalar açılırken &#x27;with&#x27; ifadesi kullanılmadan doğrudan open() fonksiyonu çağrılıyor. Bu durum, dosya okuma sırasında hata oluşursa dosya kapatılmaz ve potansiyel kaynak sızıntısı oluşturabilir.</div></td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>blog/routes/posts.py:50</code> <span class="tag">diff'te görünür</span><div class="note">finally içindeki return hatayı yutuyor; bozuk akışta hata yerine başarılı cevap dönüyor</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>JSON verisi doğrulama eksik</b><div class="expl">JSON verisi içeriği doğrulanmadan doğrudan kullanılıyor. Eğer JSON formatı beklenmedikse veya gerekli alanlar eksikse hata oluşabilir. Özellikle `item[&#x27;title&#x27;]`, `item[&#x27;slug&#x27;]` ve `item[&#x27;body&#x27;]` alanları kontrol edilmeli.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><ul><li><code>blog/routes/media.py:19</code> Dizin içeriği sıralaması performans riski</li><li><code>blog/routes/posts.py:46</code> JSON veri işleme sırasında hata yönetimi eksik</li><li><code>blog/routes/posts.py:20</code> Sayfa numarası doğrulama eksik</li></ul></div><div><h3>RAG'lı</h3><ul><li><code>blog/routes/media.py:21</code> Dosya sistemi erişiminde güvenlik açığı</li><li><code>blog/routes/media.py:14</code> None dönen storage.save() kullanımı</li><li><code>blog/routes/posts.py:38</code> Yetki kontrolü eksik</li><li><code>blog/routes/posts.py:25</code> Başlık boşluk kontrolü eksik</li><li><code>blog/routes/posts.py:37</code> get_post fonksiyonu ile _fetch_post_row fonksiyonu aynı veri çekiyor</li><li><code>blog/routes/posts.py:30</code> Yazı bulunamazsa hata mesajı eksik</li></ul></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 0.1 sn sürdü.</p><details><summary><code>blog/storage.py:8-21</code> <b>save</b> — diff&#x27;te çağrılıyor (save)</summary><pre>def save(path, data, public=True):
+    &quot;&quot;&quot;Dosyayı nesne deposuna kaydeder ve adresini döndürür.
+
+    Varsayılan public=True: dosya HERKESE AÇIK CDN&#x27;e konur, adres tahmin edilebilir ve süresizdir (yazı görselleri için).
+    Kişisel ya da gizli belgelerde public=False verin: özel kovaya konur, 15 dakikalık imzalı adres döner.
+    &quot;&quot;&quot;
+    full = os.path.join(BUCKET_DIR, &quot;public&quot; if public else &quot;private&quot;, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, &quot;wb&quot;) as f:
+        f.write(data)
+    if public:
+        return PUBLIC_BASE + path
+    signature = hashlib.sha256((path + os.environ.get(&quot;BLOG_SIGNING_KEY&quot;, &quot;&quot;)).encode()).hexdigest()[:16]
+    return f&quot;https://files.example.com/{path}?sig={signature}&amp;expires=900&quot;</pre></details><details><summary><code>blog/posts.py:20-23</code> <b>list_posts</b> — diff&#x27;te çağrılıyor (list_posts)</summary><pre>def list_posts(limit, offset, status=&quot;published&quot;):
+    &quot;&quot;&quot;Sayfa için yazılar, gövdesiz (id, title, slug).&quot;&quot;&quot;
+    return db.query(&quot;SELECT id, title, slug FROM posts WHERE status = ? ORDER BY id DESC LIMIT ? OFFSET ?&quot;,
+                    (status, limit, offset))</pre></details><details><summary><code>blog/posts.py:30-35</code> <b>all_posts</b> — diff&#x27;te çağrılıyor (all_posts)</summary><pre>def all_posts():
+    &quot;&quot;&quot;BÜTÜN yazılar gövdeleriyle (ortalama 40 KB, 30 bin yazı) belleğe alınır. Yalnızca gece yedeği için.
+
+    Sayı gerekiyorsa count_posts(), sayfa gerekiyorsa list_posts() kullanın.
+    &quot;&quot;&quot;
+    return db.query(&quot;SELECT * FROM posts ORDER BY id&quot;)</pre></details><details><summary><code>blog/posts.py:38-39</code> <b>insert_post</b> — diff&#x27;te çağrılıyor (insert_post)</summary><pre>def insert_post(author_id, title, slug, body):
+    return db.execute(&quot;INSERT INTO posts (author_id, title, slug, body) VALUES (?, ?, ?, ?)&quot;, (author_id, title, slug, body))</pre></details><details><summary><code>blog/posts.py:4-8</code> <b>_fetch_post_row</b> — diff&#x27;te çağrılıyor (_fetch_post_row)</summary><pre>def _fetch_post_row(post_id):
+    &quot;&quot;&quot;İÇ KULLANIM. Tablodaki ham satır: etiketler ve yazar adı eklenmemiş. Sütun adları değişebilir;
+    modül dışından get_post() kullanın.&quot;&quot;&quot;
+    rows = db.query(&quot;SELECT * FROM posts WHERE id = ?&quot;, (post_id,))
+    return rows[0] if rows else None</pre></details><details><summary><code>blog/text.py:17-19</code> <b>excerpt</b> — diff&#x27;te çağrılıyor (excerpt)</summary><pre>def excerpt(body, words=40):
+    parts = body.split()
+    return &quot; &quot;.join(parts[:words]) + (&quot;…&quot; if len(parts) &gt; words else &quot;&quot;)</pre></details><details><summary><code>blog/posts.py:11-17</code> <b>get_post</b> — diff&#x27;te çağrılıyor (get_post)</summary><pre>def get_post(post_id):
+    &quot;&quot;&quot;Yazı, etiketleriyle birlikte. Bulunamazsa None.&quot;&quot;&quot;
+    post = _fetch_post_row(post_id)
+    if post is None:
+        return None
+    post[&quot;tags&quot;] = [r[&quot;name&quot;] for r in db.query(&quot;SELECT name FROM tags WHERE post_id = ?&quot;, (post_id,))]
+    return post</pre></details><details><summary><code>blog/i18n.py:8-13</code> <b>set_language</b> — diff&#x27;te çağrılıyor (set_language)</summary><pre>def set_language(language):
+    &quot;&quot;&quot;Dili SÜREÇ GENELİNDE değiştirir: bu süreçteki BÜTÜN istekler etkilenir. Yalnızca açılışta çağrılır.
+
+    Tek bir istek için translate(key, language=...) kullanın.
+    &quot;&quot;&quot;
+    _state[&quot;language&quot;] = language</pre></details><details><summary><code>blog/i18n.py:16-17</code> <b>translate</b> — diff&#x27;te çağrılıyor (translate)</summary><pre>def translate(key, language=None):
+    return MESSAGES[language or _state[&quot;language&quot;]][key]</pre></details><details><summary><code>blog/routes/posts.py:4-11</code> <b>PostRoutes</b> — değişen metodun sınıfı (PostRoutes)</summary><pre>class PostRoutes:
+    prefix = &quot;/posts&quot;
+
+    def show(self, request, post_id):</pre></details><details><summary><code>blog/routes/posts.py:7-11</code> <b>PostRoutes.show</b> — benzer kod (benzerlik 0.70)</summary><pre>    def show(self, request, post_id):
+        post = get_post(post_id)
+        if post is None or post[&quot;status&quot;] != &quot;published&quot;:
+            return {&quot;error&quot;: &quot;yazı bulunamadı&quot;}, 404
+        return post</pre></details><details><summary><code>blog/text.py:6-14</code> <b>slugify</b> — benzer kod (benzerlik 0.66)</summary><pre>def slugify(title, max_length=80):
+    &quot;&quot;&quot;Başlıktan adres parçası: Türkçe harfler sadeleşir, harf/rakam dışı her şey tek tireye döner.
+
+    Ör. &quot;Şubat&#x27;ta İstanbul: 10 öneri&quot; -&gt; &quot;subatta-istanbul-10-oneri&quot;. Bütün adresler bununla üretilir.
+    &quot;&quot;&quot;
+    text = title.translate(_TR).lower()
+    text = re.sub(r&quot;[&#x27;’]&quot;, &quot;&quot;, text)
+    text = re.sub(r&quot;[^a-z0-9]+&quot;, &quot;-&quot;, text).strip(&quot;-&quot;)
+    return text[:max_length].rstrip(&quot;-&quot;)</pre></details>
+</body></html>

@@ -1,0 +1,617 @@
+{
+ "case": "03_library",
+ "description": "Kütüphaneye ödünç alma izni kontrolü, kitap iadesi ve gecikme cezası, gecikme raporu ve hatırlatma e-postaları; kataloğa öneri, sayfalı arama ve yazara göre listeleme eklenir.",
+ "budget": 2000,
+ "model": "qwen3-coder:30b (Kaggle, Ollama 0.40.21)",
+ "bugs": [
+  {
+   "file": "library/routes/catalog.py",
+   "line": 19,
+   "kind": "BUG",
+   "categories": [
+    "performance"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "search_books limit verilmezse bütün eşleşmeleri belleğe alır (400 bin kitap); 5 sonuç için limit=5 verilmeli (catalog.py)"
+  },
+  {
+   "file": "library/routes/catalog.py",
+   "line": 26,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "paginate'te sayfa 1'den başlıyor; varsayılan 0 ilk istekte boş liste döndürüyor (catalog.py)"
+  },
+  {
+   "file": "library/routes/catalog.py",
+   "line": 30,
+   "kind": "BUG",
+   "categories": [
+    "readability"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "yerel değişken yerleşik list'i gölgeliyor"
+  },
+  {
+   "file": "library/routes/loans.py",
+   "line": 9,
+   "kind": "BUG",
+   "categories": [
+    "security"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "memoize argümanlara bakmıyor, ilk çağrının sonucunu herkese döndürüyor; ilk üyenin izinleri bütün üyelere geçiyor (utils.py)"
+  },
+  {
+   "file": "library/routes/loans.py",
+   "line": 37,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "apply_fines loan'ı yerinde değiştirir ve None döndürür; atama loan'ı None yapar, sonraki satır TypeError verir (loans.py)"
+  },
+  {
+   "file": "library/routes/loans.py",
+   "line": 46,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": true,
+   "note": "overdue_loans bir üreteç; sum ile bir kez dolaşıldıktan sonra liste boş kalıyor (loans.py)"
+  },
+  {
+   "file": "library/routes/loans.py",
+   "line": 55,
+   "kind": "BUG",
+   "categories": [
+    "bug_risk"
+   ],
+   "ood": false,
+   "needs_context": false,
+   "note": "range(len(loans) - 1) son ödüncü atlıyor, bir üyeye hatırlatma gitmiyor"
+  }
+ ],
+ "modes": {
+  "norag": {
+   "seconds": 21.8,
+   "summary": "Bu PR'da yeni özellikler ve mevcut işlevlerde değişiklikler yapılmıştır. Özellikle catalog ve loans modüllerinde yeni route'lar eklenmiş, bazı güvenlik kontrolleri ve performans iyileştirmeleri yapılmıştır.",
+   "findings": [
+    {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü sınır hatası",
+     "explanation": "Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüyü çalıştıracaktır. Eğer loans listesinde 3 eleman varsa sadece ilk iki eleman işlenecek.",
+     "suggestion": "Döngü sınırını `range(len(loans))` veya doğrudan `for loan in loans:` şeklinde düzeltmek gerekir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 56,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "E-posta gönderme hatası",
+     "explanation": "Döngüde `loans[i]` ile erişilen eleman, `emails[loans[i]['member_id']]` şeklinde email adresine erişiliyor. Ancak `loans[i]['member_id']` indeksi `emails` sözlüğünde olmayabilir, bu da KeyError'ye neden olabilir.",
+     "suggestion": "`emails.get(loans[i]['member_id'])` veya `emails[loans[i]['member_id']] if loans[i]['member_id'] in emails else None` şeklinde kontrol eklemek gerekir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 45,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz toplama işlemi",
+     "explanation": "`overdue_loans()` fonksiyonundan gelen iterator üzerinde `sum(1 for _ in loans)` ile toplama işlemi yapılıyor. Bu, tüm verileri belleğe almadan sayım yapılmasına izin verir. Ancak `total = sum(1 for _ in loans)` yerine doğrudan `len(list(loans))` kullanılabilir.",
+     "suggestion": "`total = len(list(loans))` veya `total = sum(1 for _ in loans)` ifadesi doğrudan kullanılabilir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 42,
+     "category": "security",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksikliği",
+     "explanation": "`overdue_report` fonksiyonunda sadece `manage_catalog` iznine sahip kullanıcıların erişim hakkı veriliyor. Ancak bu izin, genellikle katalog yönetimi ile ilgili olurken, gecikmiş ödünçler raporu için başka bir izin gerekebilir.",
+     "suggestion": "Gecikmiş ödünç raporuna erişim hakkı için daha spesifik bir izin kontrolü yapılmalı (örneğin `view_overdue_loans`)."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksikliği",
+     "explanation": "`can_borrow` fonksiyonunda sadece `borrow` izni kontrol ediliyor. Ancak bu izin, kullanıcıya ödünç alma hakkı verirken, sistemde başka kontroller olabilir (örneğin kütüphane kapalıysa).",
+     "suggestion": "Yeterli izin kontrolü yapılmadığı için ek kontroller eklenebilir."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 23,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Arama limiti",
+     "explanation": "`search` fonksiyonunda `limit=MAX_RESULTS` parametresi ile arama yapılıyor. Ancak bu limit, kullanıcı tarafından sağlanan `page` parametresine göre hesaplanmamış. Bu durumda büyük sayfalarda fazladan veri çekilebilir.",
+     "suggestion": "`search_books(text, limit=MAX_RESULTS)` yerine `search_books(text, limit=MAX_RESULTS, offset=page*MAX_RESULTS)` şeklinde offset ile sınırlandırma yapılmalı."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Arama uzunluğu kontrolü",
+     "explanation": "`suggest` fonksiyonunda arama metni en az 2 karakter olacak şekilde kontrol ediliyor. Ancak bu kontrol, kullanıcı tarafından sağlanan `q` parametresine göre yapılmıyor. Eğer kullanıcı boş string gönderirse hata oluşabilir.",
+     "suggestion": "Arama metni kontrolü daha sıkı yapılmalı (örneğin `if not text or len(text) < 2:`)."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 52,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz listeye çevirme",
+     "explanation": "`overdue_loans()` fonksiyonundan gelen iterator, `list(overdue_loans())` ile doğrudan listeye çevriliyor. Bu, büyük veri setlerinde bellek kullanımını artırabilir.",
+     "suggestion": "Gereksiz listeye çevirme işlemi kaldırılmalı veya `overdue_loans()` fonksiyonu daha verimli şekilde çalışacak şekilde optimize edilmeli."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "library/routes/loans.py",
+     55
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "library/routes/catalog.py",
+     "line": 23,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Arama limiti",
+     "explanation": "`search` fonksiyonunda `limit=MAX_RESULTS` parametresi ile arama yapılıyor. Ancak bu limit, kullanıcı tarafından sağlanan `page` parametresine göre hesaplanmamış. Bu durumda büyük sayfalarda fazladan veri çekilebilir.",
+     "suggestion": "`search_books(text, limit=MAX_RESULTS)` yerine `search_books(text, limit=MAX_RESULTS, offset=page*MAX_RESULTS)` şeklinde offset ile sınırlandırma yapılmalı."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 17,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Arama uzunluğu kontrolü",
+     "explanation": "`suggest` fonksiyonunda arama metni en az 2 karakter olacak şekilde kontrol ediliyor. Ancak bu kontrol, kullanıcı tarafından sağlanan `q` parametresine göre yapılmıyor. Eğer kullanıcı boş string gönderirse hata oluşabilir.",
+     "suggestion": "Arama metni kontrolü daha sıkı yapılmalı (örneğin `if not text or len(text) < 2:`)."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 56,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "E-posta gönderme hatası",
+     "explanation": "Döngüde `loans[i]` ile erişilen eleman, `emails[loans[i]['member_id']]` şeklinde email adresine erişiliyor. Ancak `loans[i]['member_id']` indeksi `emails` sözlüğünde olmayabilir, bu da KeyError'ye neden olabilir.",
+     "suggestion": "`emails.get(loans[i]['member_id'])` veya `emails[loans[i]['member_id']] if loans[i]['member_id'] in emails else None` şeklinde kontrol eklemek gerekir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 45,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz toplama işlemi",
+     "explanation": "`overdue_loans()` fonksiyonundan gelen iterator üzerinde `sum(1 for _ in loans)` ile toplama işlemi yapılıyor. Bu, tüm verileri belleğe almadan sayım yapılmasına izin verir. Ancak `total = sum(1 for _ in loans)` yerine doğrudan `len(list(loans))` kullanılabilir.",
+     "suggestion": "`total = len(list(loans))` veya `total = sum(1 for _ in loans)` ifadesi doğrudan kullanılabilir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 42,
+     "category": "security",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksikliği",
+     "explanation": "`overdue_report` fonksiyonunda sadece `manage_catalog` iznine sahip kullanıcıların erişim hakkı veriliyor. Ancak bu izin, genellikle katalog yönetimi ile ilgili olurken, gecikmiş ödünçler raporu için başka bir izin gerekebilir.",
+     "suggestion": "Gecikmiş ödünç raporuna erişim hakkı için daha spesifik bir izin kontrolü yapılmalı (örneğin `view_overdue_loans`)."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yetki kontrolü eksikliği",
+     "explanation": "`can_borrow` fonksiyonunda sadece `borrow` izni kontrol ediliyor. Ancak bu izin, kullanıcıya ödünç alma hakkı verirken, sistemde başka kontroller olabilir (örneğin kütüphane kapalıysa).",
+     "suggestion": "Yeterli izin kontrolü yapılmadığı için ek kontroller eklenebilir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 52,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz listeye çevirme",
+     "explanation": "`overdue_loans()` fonksiyonundan gelen iterator, `list(overdue_loans())` ile doğrudan listeye çevriliyor. Bu, büyük veri setlerinde bellek kullanımını artırabilir.",
+     "suggestion": "Gereksiz listeye çevirme işlemi kaldırılmalı veya `overdue_loans()` fonksiyonu daha verimli şekilde çalışacak şekilde optimize edilmeli."
+    }
+   ],
+   "pairs": {
+    "library/routes/loans.py:55": {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü sınır hatası",
+     "explanation": "Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüyü çalıştıracaktır. Eğer loans listesinde 3 eleman varsa sadece ilk iki eleman işlenecek.",
+     "suggestion": "Döngü sınırını `range(len(loans))` veya doğrudan `for loan in loans:` şeklinde düzeltmek gerekir."
+    }
+   }
+  },
+  "rag": {
+   "seconds": 24.7,
+   "summary": "PR'da yeni eklenen kodlarda birkaç potansiyel sorun tespit edildi. Özellikle ödünç işlemlerinde yetkilendirme kontrolü eksiklikleri, döngüdeki hatalı indeksleme ve performans riski barındıran bazı yapılar var.",
+   "findings": [
+    {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngüde yanlış indeksleme",
+     "explanation": "Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüye girer. `for i in range(len(loans))` şeklinde yazılmalı.",
+     "suggestion": "range(len(loans) - 1) ifadesini range(len(loans)) olarak değiştirin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İade kontrolü eksik",
+     "explanation": "Kitap zaten iade edilmişse hata döndürülüyor ama `loan['returned']` None olabilir. Bu durumda False değil True dönebilir ve hata oluşmaz.",
+     "suggestion": "`if loan['returned'] is not None:` şeklinde kontrol yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 25,
+     "category": "security",
+     "severity": "high",
+     "title": "Yetkilendirme kontrolü eksik",
+     "explanation": "`can_borrow` metodunda sadece \"borrow\" izni kontrol ediliyor ama bu izin verildiğinde kullanıcıya kitap ödünç alınabilir. Ancak başka kontroller eksik olabilir.",
+     "suggestion": "Yetkilendirme kontrolüne ek olarak, kullanıcıya ait diğer güvenlik kontrollerini de yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 42,
+     "category": "security",
+     "severity": "high",
+     "title": "Yetkilendirme kontrolü eksik",
+     "explanation": "`overdue_report` metodunda sadece \"manage_catalog\" izni kontrol ediliyor ama bu izin verildiğinde rapor alınabiliyor. Ancak kullanıcıya ait diğer güvenlik kontrolleri eksik olabilir.",
+     "suggestion": "Yetkilendirme kontrolüne ek olarak, kullanıcıya ait diğer güvenlik kontrollerini de yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Overdue loans listesi fazladan dönüştürülüyor",
+     "explanation": "`overdue_loans()` fonksiyonu bir generator döndürüyor ama `list(overdue_loans())` ile tekrar listeye çevriliyor. Bu gereksiz olabilir.",
+     "suggestion": "Gerekirse `overdue_loans()` doğrudan kullanın veya `list()` dönüşümünü kaldırın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 45,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Overdue loans sayımı gereksiz",
+     "explanation": "`overdue_loans()` generator'ü üzerinden `sum(1 for _ in loans)` ile toplama yapılıyor. Bu, her bir öğe için bir sayaç artırma işlemi gerektiriyor.",
+     "suggestion": "Toplam sayıyı doğrudan veritabanından almak daha verimli olabilir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 37,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon dönüşümleri eksik",
+     "explanation": "`apply_fines` fonksiyonu `loan` sözlüğüne doğrudan yazıyor ama bu işlem geri döndürülmüyor. Bu nedenle `loan` değişkeni güncellenmiş olmaz.",
+     "suggestion": "`apply_fines` fonksiyonunun dönüş değerini kullanın veya `loan` değişkenini güncelleyin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 9,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Memoize fonksiyonu argüman kontrolü eksik",
+     "explanation": "`memoize` fonksiyonu sadece argümansız fonksiyonlar için tasarlanmıştır. Ancak `member_permissions` fonksiyonuna parametre geçiliyor.",
+     "suggestion": "Memoize fonksiyonunu argümanlara göre uyarlayın veya argüman geçmeyen fonksiyonlar için kullanın."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sayfa numarası sıfır kontrolü eksik",
+     "explanation": "`page` değeri 0 olarak başlatılıyor ama sayfa numaraları genellikle 1'den başlar. Bu durumda ilk sayfa yanlış hesaplanabilir.",
+     "suggestion": "`page = max(1, int(request.args.get('page', 1)))` şeklinde düzeltin."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 23,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Arama limiti sabit",
+     "explanation": "`search_books` fonksiyonuna `MAX_RESULTS` sabit değeri veriliyor. Bu, kullanıcıya göre değişen sonuç sayısını sınırlar.",
+     "suggestion": "Kullanıcıya göre değişen limitler kullanın veya `MAX_RESULTS` değerini dinamik hale getirin."
+    }
+   ],
+   "error": null,
+   "rejected": [],
+   "stats": {},
+   "found": [
+    [
+     "library/routes/catalog.py",
+     26
+    ],
+    [
+     "library/routes/loans.py",
+     37
+    ],
+    [
+     "library/routes/loans.py",
+     55
+    ]
+   ],
+   "false_alarms": [
+    {
+     "file": "library/routes/catalog.py",
+     "line": 23,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Arama limiti sabit",
+     "explanation": "`search_books` fonksiyonuna `MAX_RESULTS` sabit değeri veriliyor. Bu, kullanıcıya göre değişen sonuç sayısını sınırlar.",
+     "suggestion": "Kullanıcıya göre değişen limitler kullanın veya `MAX_RESULTS` değerini dinamik hale getirin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 35,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İade kontrolü eksik",
+     "explanation": "Kitap zaten iade edilmişse hata döndürülüyor ama `loan['returned']` None olabilir. Bu durumda False değil True dönebilir ve hata oluşmaz.",
+     "suggestion": "`if loan['returned'] is not None:` şeklinde kontrol yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 25,
+     "category": "security",
+     "severity": "high",
+     "title": "Yetkilendirme kontrolü eksik",
+     "explanation": "`can_borrow` metodunda sadece \"borrow\" izni kontrol ediliyor ama bu izin verildiğinde kullanıcıya kitap ödünç alınabilir. Ancak başka kontroller eksik olabilir.",
+     "suggestion": "Yetkilendirme kontrolüne ek olarak, kullanıcıya ait diğer güvenlik kontrollerini de yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 42,
+     "category": "security",
+     "severity": "high",
+     "title": "Yetkilendirme kontrolü eksik",
+     "explanation": "`overdue_report` metodunda sadece \"manage_catalog\" izni kontrol ediliyor ama bu izin verildiğinde rapor alınabiliyor. Ancak kullanıcıya ait diğer güvenlik kontrolleri eksik olabilir.",
+     "suggestion": "Yetkilendirme kontrolüne ek olarak, kullanıcıya ait diğer güvenlik kontrollerini de yapın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Overdue loans listesi fazladan dönüştürülüyor",
+     "explanation": "`overdue_loans()` fonksiyonu bir generator döndürüyor ama `list(overdue_loans())` ile tekrar listeye çevriliyor. Bu gereksiz olabilir.",
+     "suggestion": "Gerekirse `overdue_loans()` doğrudan kullanın veya `list()` dönüşümünü kaldırın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 45,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Overdue loans sayımı gereksiz",
+     "explanation": "`overdue_loans()` generator'ü üzerinden `sum(1 for _ in loans)` ile toplama yapılıyor. Bu, her bir öğe için bir sayaç artırma işlemi gerektiriyor.",
+     "suggestion": "Toplam sayıyı doğrudan veritabanından almak daha verimli olabilir."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 9,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Memoize fonksiyonu argüman kontrolü eksik",
+     "explanation": "`memoize` fonksiyonu sadece argümansız fonksiyonlar için tasarlanmıştır. Ancak `member_permissions` fonksiyonuna parametre geçiliyor.",
+     "suggestion": "Memoize fonksiyonunu argümanlara göre uyarlayın veya argüman geçmeyen fonksiyonlar için kullanın."
+    }
+   ],
+   "pairs": {
+    "library/routes/catalog.py:26": {
+     "file": "library/routes/catalog.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sayfa numarası sıfır kontrolü eksik",
+     "explanation": "`page` değeri 0 olarak başlatılıyor ama sayfa numaraları genellikle 1'den başlar. Bu durumda ilk sayfa yanlış hesaplanabilir.",
+     "suggestion": "`page = max(1, int(request.args.get('page', 1)))` şeklinde düzeltin."
+    },
+    "library/routes/loans.py:55": {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngüde yanlış indeksleme",
+     "explanation": "Döngüde `range(len(loans) - 1)` kullanılmış. Bu, son elemanı atlayarak döngüye girer. `for i in range(len(loans))` şeklinde yazılmalı.",
+     "suggestion": "range(len(loans) - 1) ifadesini range(len(loans)) olarak değiştirin."
+    },
+    "library/routes/loans.py:37": {
+     "file": "library/routes/loans.py",
+     "line": 37,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon dönüşümleri eksik",
+     "explanation": "`apply_fines` fonksiyonu `loan` sözlüğüne doğrudan yazıyor ama bu işlem geri döndürülmüyor. Bu nedenle `loan` değişkeni güncellenmiş olmaz.",
+     "suggestion": "`apply_fines` fonksiyonunun dönüş değerini kullanın veya `loan` değişkenini güncelleyin."
+    }
+   }
+  }
+ },
+ "context": {
+  "tokens": 1089,
+  "seconds": 0.1,
+  "rendered": "### library/catalog.py:13-24 · search_books — diff'te çağrılıyor (search_books)\n```python\ndef search_books(text, limit=None):\n    \"\"\"Başlıkta ya da yazarda geçen kitaplar.\n\n    limit verilmezse eşleşen BÜTÜN kayıtlar belleğe alınır (katalog 400 bin kitap). Ekranda birkaç sonuç\n    gösterilecekse limit verin; sorgu o zaman LIMIT ile sınırlanır.\n    \"\"\"\n    sql = \"SELECT * FROM books WHERE title LIKE ? OR author LIKE ? ORDER BY title\"\n    params = (f\"%{text}%\", f\"%{text}%\")\n    if limit is not None:\n        sql += \" LIMIT ?\"\n        params += (limit,)\n    return db.query(sql, params)\n```\n\n### library/catalog.py:27-30 · paginate — diff'te çağrılıyor (paginate)\n```python\ndef paginate(items, page, per_page=20):\n    \"\"\"Listenin bir sayfası. page 1'DEN başlar: ilk sayfa page=1.\"\"\"\n    start = (page - 1) * per_page\n    return items[start:start + per_page]\n```\n\n### library/catalog.py:9-10 · books_by_author — diff'te çağrılıyor (books_by_author)\n```python\ndef books_by_author(author):\n    return db.query(\"SELECT * FROM books WHERE author = ? ORDER BY title\", (author,))\n```\n\n### library/utils.py:4-17 · memoize — diff'te çağrılıyor (memoize)\n```python\ndef memoize(func):\n    \"\"\"Fonksiyonun sonucunu İLK çağrıda saklar ve sonra hep onu döndürür.\n\n    Argümanlara bakmaz: yalnızca argümansız fonksiyonlar (ör. ayar dosyasını okuma) için kullanın.\n    \"\"\"\n    cache = {}\n\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        if \"value\" not in cache:\n            cache[\"value\"] = func(*args, **kwargs)\n        return cache[\"value\"]\n\n    return wrapper\n```\n\n### library/members.py:9-11 · permissions_of — diff'te çağrılıyor (permissions_of)\n```python\ndef permissions_of(member_id):\n    \"\"\"Üyenin izinleri (ör. \"borrow\", \"reserve\", \"manage_catalog\").\"\"\"\n    return {r[\"name\"] for r in db.query(\"SELECT name FROM permissions WHERE member_id = ?\", (member_id,))}\n```\n\n### library/loans.py:36-37 · count_loans — diff'te çağrılıyor (count_loans)\n```python\ndef count_loans(member_id):\n    return db.query(\"SELECT COUNT(*) AS n FROM loans WHERE member_id = ? AND returned IS NULL\", (member_id,))[0][\"n\"]\n```\n\n### library/loans.py:8-10 · find_loan — diff'te çağrılıyor (find_loan)\n```python\ndef find_loan(loan_id):\n    rows = db.query(\"SELECT * FROM loans WHERE id = ?\", (loan_id,))\n    return rows[0] if rows else None\n```\n\n### library/loans.py:24-28 · apply_fines — diff'te çağrılıyor (apply_fines)\n```python\ndef apply_fines(loan, today=None):\n    \"\"\"Gecikme cezasını hesaplayıp loan sözlüğüne YERİNDE yazar (loan[\"fine\"]). Bir şey döndürmez.\"\"\"\n    today = today or date.today()\n    late_days = (today - date.fromisoformat(loan[\"due\"])).days\n    loan[\"fine\"] = round(max(late_days, 0) * DAILY_FINE, 2)\n```\n\n### library/loans.py:31-33 · mark_returned — diff'te çağrılıyor (mark_returned)\n```python\ndef mark_returned(loan_id, fine, today=None):\n    today = today or date.today()\n    db.execute(\"UPDATE loans SET returned = ?, fine = ? WHERE id = ?\", (today.isoformat(), fine, loan_id))\n```\n\n### library/loans.py:13-21 · overdue_loans — diff'te çağrılıyor (overdue_loans)\n```python\ndef overdue_loans(today=None):\n    \"\"\"Süresi geçmiş ve iade edilmemiş ödünçleri TEK TEK üretir (generator).\n\n    Sonuç bir kez dolaşılabilir; ikinci kez dolaşmak gerekiyorsa list(...) ile listeye çevirin.\n    \"\"\"\n    today = today or date.today()\n    for row in db.query(\"SELECT * FROM loans WHERE returned IS NULL ORDER BY due\"):\n        if date.fromisoformat(row[\"due\"]) < today:\n            yield row\n```\n\n### library/members.py:14-20 · emails_of — diff'te çağrılıyor (emails_of)\n```python\ndef emails_of(member_ids):\n    \"\"\"{üye_id: e-posta}, tek sorguyla.\"\"\"\n    ids = list(member_ids)\n    if not ids:\n        return {}\n    marks = \",\".join(\"?\" * len(ids))\n    return {r[\"id\"]: r[\"email\"] for r in db.query(f\"SELECT id, email FROM members WHERE id IN ({marks})\", ids)}\n```\n\n### library/notify.py:7-12 · send_email — diff'te çağrılıyor (send_email)\n```python\ndef send_email(to, subject, body):\n    msg = EmailMessage()\n    msg[\"To\"], msg[\"Subject\"], msg[\"From\"] = to, subject, \"kutuphane@example.com\"\n    msg.set_content(body)\n    with smtplib.SMTP(SMTP_HOST, timeout=10) as smtp:\n        smtp.send_message(msg)\n```\n\n### library/routes/catalog.py:4-11 · CatalogRoutes — değişen metodun sınıfı (CatalogRoutes)\n```python\nclass CatalogRoutes:\n    prefix = \"/catalog\"\n\n    def book(self, request, book_id):\n```\n\n### library/routes/loans.py:4-11 · LoanRoutes — değişen metodun sınıfı (LoanRoutes)\n```python\nclass LoanRoutes:\n    prefix = \"/loans\"\n\n    def show(self, request, loan_id):\n```\n\n### library/routes/catalog.py:7-11 · CatalogRoutes.book — benzer kod (benzerlik 0.72)\n```python\n    def book(self, request, book_id):\n        book = get_book(book_id)\n        if book is None:\n            return {\"error\": \"kitap bulunamadı\"}, 404\n        return book\n```\n\n### library/routes/loans.py:7-11 · LoanRoutes.show — benzer kod (benzerlik 0.71)\n```python\n    def show(self, request, loan_id):\n        loan = find_loan(loan_id)\n        if loan is None or loan[\"member_id\"] != request.user[\"member_id\"]:\n            return {\"error\": \"ödünç bulunamadı\"}, 404\n        return loan\n```\n\n### library/catalog.py:4-6 · get_book — benzer kod (benzerlik 0.68)\n```python\ndef get_book(book_id):\n    rows = db.query(\"SELECT * FROM books WHERE id = ?\", (book_id,))\n    return rows[0] if rows else None\n```",
+  "items": [
+   {
+    "file": "library/catalog.py",
+    "name": "search_books",
+    "start": 13,
+    "end": 24,
+    "reason": "diff'te çağrılıyor",
+    "detail": "search_books",
+    "code": "def search_books(text, limit=None):\n    \"\"\"Başlıkta ya da yazarda geçen kitaplar.\n\n    limit verilmezse eşleşen BÜTÜN kayıtlar belleğe alınır (katalog 400 bin kitap). Ekranda birkaç sonuç\n    gösterilecekse limit verin; sorgu o zaman LIMIT ile sınırlanır.\n    \"\"\"\n    sql = \"SELECT * FROM books WHERE title LIKE ? OR author LIKE ? ORDER BY title\"\n    params = (f\"%{text}%\", f\"%{text}%\")\n    if limit is not None:\n        sql += \" LIMIT ?\"\n        params += (limit,)\n    return db.query(sql, params)"
+   },
+   {
+    "file": "library/catalog.py",
+    "name": "paginate",
+    "start": 27,
+    "end": 30,
+    "reason": "diff'te çağrılıyor",
+    "detail": "paginate",
+    "code": "def paginate(items, page, per_page=20):\n    \"\"\"Listenin bir sayfası. page 1'DEN başlar: ilk sayfa page=1.\"\"\"\n    start = (page - 1) * per_page\n    return items[start:start + per_page]"
+   },
+   {
+    "file": "library/catalog.py",
+    "name": "books_by_author",
+    "start": 9,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "books_by_author",
+    "code": "def books_by_author(author):\n    return db.query(\"SELECT * FROM books WHERE author = ? ORDER BY title\", (author,))"
+   },
+   {
+    "file": "library/utils.py",
+    "name": "memoize",
+    "start": 4,
+    "end": 17,
+    "reason": "diff'te çağrılıyor",
+    "detail": "memoize",
+    "code": "def memoize(func):\n    \"\"\"Fonksiyonun sonucunu İLK çağrıda saklar ve sonra hep onu döndürür.\n\n    Argümanlara bakmaz: yalnızca argümansız fonksiyonlar (ör. ayar dosyasını okuma) için kullanın.\n    \"\"\"\n    cache = {}\n\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        if \"value\" not in cache:\n            cache[\"value\"] = func(*args, **kwargs)\n        return cache[\"value\"]\n\n    return wrapper"
+   },
+   {
+    "file": "library/members.py",
+    "name": "permissions_of",
+    "start": 9,
+    "end": 11,
+    "reason": "diff'te çağrılıyor",
+    "detail": "permissions_of",
+    "code": "def permissions_of(member_id):\n    \"\"\"Üyenin izinleri (ör. \"borrow\", \"reserve\", \"manage_catalog\").\"\"\"\n    return {r[\"name\"] for r in db.query(\"SELECT name FROM permissions WHERE member_id = ?\", (member_id,))}"
+   },
+   {
+    "file": "library/loans.py",
+    "name": "count_loans",
+    "start": 36,
+    "end": 37,
+    "reason": "diff'te çağrılıyor",
+    "detail": "count_loans",
+    "code": "def count_loans(member_id):\n    return db.query(\"SELECT COUNT(*) AS n FROM loans WHERE member_id = ? AND returned IS NULL\", (member_id,))[0][\"n\"]"
+   },
+   {
+    "file": "library/loans.py",
+    "name": "find_loan",
+    "start": 8,
+    "end": 10,
+    "reason": "diff'te çağrılıyor",
+    "detail": "find_loan",
+    "code": "def find_loan(loan_id):\n    rows = db.query(\"SELECT * FROM loans WHERE id = ?\", (loan_id,))\n    return rows[0] if rows else None"
+   },
+   {
+    "file": "library/loans.py",
+    "name": "apply_fines",
+    "start": 24,
+    "end": 28,
+    "reason": "diff'te çağrılıyor",
+    "detail": "apply_fines",
+    "code": "def apply_fines(loan, today=None):\n    \"\"\"Gecikme cezasını hesaplayıp loan sözlüğüne YERİNDE yazar (loan[\"fine\"]). Bir şey döndürmez.\"\"\"\n    today = today or date.today()\n    late_days = (today - date.fromisoformat(loan[\"due\"])).days\n    loan[\"fine\"] = round(max(late_days, 0) * DAILY_FINE, 2)"
+   },
+   {
+    "file": "library/loans.py",
+    "name": "mark_returned",
+    "start": 31,
+    "end": 33,
+    "reason": "diff'te çağrılıyor",
+    "detail": "mark_returned",
+    "code": "def mark_returned(loan_id, fine, today=None):\n    today = today or date.today()\n    db.execute(\"UPDATE loans SET returned = ?, fine = ? WHERE id = ?\", (today.isoformat(), fine, loan_id))"
+   },
+   {
+    "file": "library/loans.py",
+    "name": "overdue_loans",
+    "start": 13,
+    "end": 21,
+    "reason": "diff'te çağrılıyor",
+    "detail": "overdue_loans",
+    "code": "def overdue_loans(today=None):\n    \"\"\"Süresi geçmiş ve iade edilmemiş ödünçleri TEK TEK üretir (generator).\n\n    Sonuç bir kez dolaşılabilir; ikinci kez dolaşmak gerekiyorsa list(...) ile listeye çevirin.\n    \"\"\"\n    today = today or date.today()\n    for row in db.query(\"SELECT * FROM loans WHERE returned IS NULL ORDER BY due\"):\n        if date.fromisoformat(row[\"due\"]) < today:\n            yield row"
+   },
+   {
+    "file": "library/members.py",
+    "name": "emails_of",
+    "start": 14,
+    "end": 20,
+    "reason": "diff'te çağrılıyor",
+    "detail": "emails_of",
+    "code": "def emails_of(member_ids):\n    \"\"\"{üye_id: e-posta}, tek sorguyla.\"\"\"\n    ids = list(member_ids)\n    if not ids:\n        return {}\n    marks = \",\".join(\"?\" * len(ids))\n    return {r[\"id\"]: r[\"email\"] for r in db.query(f\"SELECT id, email FROM members WHERE id IN ({marks})\", ids)}"
+   },
+   {
+    "file": "library/notify.py",
+    "name": "send_email",
+    "start": 7,
+    "end": 12,
+    "reason": "diff'te çağrılıyor",
+    "detail": "send_email",
+    "code": "def send_email(to, subject, body):\n    msg = EmailMessage()\n    msg[\"To\"], msg[\"Subject\"], msg[\"From\"] = to, subject, \"kutuphane@example.com\"\n    msg.set_content(body)\n    with smtplib.SMTP(SMTP_HOST, timeout=10) as smtp:\n        smtp.send_message(msg)"
+   },
+   {
+    "file": "library/routes/catalog.py",
+    "name": "CatalogRoutes",
+    "start": 4,
+    "end": 11,
+    "reason": "değişen metodun sınıfı",
+    "detail": "CatalogRoutes",
+    "code": "class CatalogRoutes:\n    prefix = \"/catalog\"\n\n    def book(self, request, book_id):"
+   },
+   {
+    "file": "library/routes/loans.py",
+    "name": "LoanRoutes",
+    "start": 4,
+    "end": 11,
+    "reason": "değişen metodun sınıfı",
+    "detail": "LoanRoutes",
+    "code": "class LoanRoutes:\n    prefix = \"/loans\"\n\n    def show(self, request, loan_id):"
+   },
+   {
+    "file": "library/routes/catalog.py",
+    "name": "CatalogRoutes.book",
+    "start": 7,
+    "end": 11,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.72",
+    "code": "    def book(self, request, book_id):\n        book = get_book(book_id)\n        if book is None:\n            return {\"error\": \"kitap bulunamadı\"}, 404\n        return book"
+   },
+   {
+    "file": "library/routes/loans.py",
+    "name": "LoanRoutes.show",
+    "start": 7,
+    "end": 11,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.71",
+    "code": "    def show(self, request, loan_id):\n        loan = find_loan(loan_id)\n        if loan is None or loan[\"member_id\"] != request.user[\"member_id\"]:\n            return {\"error\": \"ödünç bulunamadı\"}, 404\n        return loan"
+   },
+   {
+    "file": "library/catalog.py",
+    "name": "get_book",
+    "start": 4,
+    "end": 6,
+    "reason": "benzer kod",
+    "detail": "benzerlik 0.68",
+    "code": "def get_book(book_id):\n    rows = db.query(\"SELECT * FROM books WHERE id = ?\", (book_id,))\n    return rows[0] if rows else None"
+   }
+  ]
+ }
+}

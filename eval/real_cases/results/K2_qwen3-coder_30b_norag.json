@@ -1,0 +1,595 @@
+{
+ "name": "K2_qwen3-coder_30b_norag",
+ "provider": "kaggle-ollama",
+ "model": "qwen3-coder:30b",
+ "results": {
+  "01_pennylane_queuing": {
+   "seconds": 5.3,
+   "findings": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 147,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Context manager'da _active_contexts değişkeni yanlış atanıyor",
+     "explanation": "`stop_recording` context manager'ında `cls._active_contexts` değişkeni doğrudan boş bir liste ile atanıyor. Bu, mevcut context'lerin kaybolmasına ve potansiyel olarak hatalı kuyruklama davranışlarına neden olabilir. Gerçek context'ler geri yüklenemeyebilir.",
+     "suggestion": "Context manager içindeki `_active_contexts` değişkeninin doğru şekilde geri yüklenmesi gerekiyor. Mevcut context'leri koruyacak şekilde yeniden başlatılmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1551,
+    "output_tokens": 274
+   }
+  },
+  "02_pyupgrade_reraise": {
+   "seconds": 16.7,
+   "findings": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Bozuk mantık: 'or' operatörü öncelik sırası",
+     "explanation": "Satır 1561'de 'or self._is_star_sys_exc_info(node)' ifadesi, önceki koşulun false olması durumunda çalışacak şekilde tasarlanmıştır. Ancak bu ifade, önceki koşulun bool değerine bağlı olarak değerlendirilirken, 'or' operatörü ile birlikte kullanıldığı için öncelik sırası nedeniyle yanlış sonuçlar verebilir. Özellikle 'self._is_star_sys_exc_info(node)' fonksiyonu true döndürüyorsa, bu durumda koşulun tamamı true olur.",
+     "suggestion": "Parantez kullanarak öncelik sırasını açıkça belirtin: '(isinstance(self._previous_node, ast.Expr) and ... and not _starargs(node)) or self._is_star_sys_exc_info(node)'"
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1573,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sınıf ismi kontrolü eksik",
+     "explanation": "Satır 1573'te, sınıf ismini kontrol ederken sadece 'node.args[0].id == self._class_info_stack[-1].name' koşulu kullanılmıştır. Ancak bu kontrol, sınıf isminin doğru olduğundan emin olmaz; örneğin, aynı isimde farklı sınıflar olabilir veya sınıf ismi yanlış tanımlanmış olabilir.",
+     "suggestion": "Sınıf ismini ve bağlamı daha güvenli bir şekilde kontrol edin. Örneğin, sınıf tanımına ait bilgileri doğrulayın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1580,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kodun okunabilirliği düşük",
+     "explanation": "Satır 1580'de 'node.func.id == 'str'' kontrolü, kodun okunabilirliğini azaltır. Bu kontrol, sadece bir string karşılaştırması yapar ama daha açıklayıcı bir yapı kurulabilir.",
+     "suggestion": "Kontrolü daha anlaşılır hale getirmek için bir yardımcı fonksiyon tanımlayın veya daha açıklayıcı bir değişken kullanın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1607,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "open fonksiyonu kontrolü eksik",
+     "explanation": "Satır 1607'de 'node.func.id == 'open'' kontrolü, sadece fonksiyon ismini kontrol eder. Ancak bu kontrol, open fonksiyonunun doğru şekilde çağrıldığını garanti etmez; örneğin, farklı bir modülde tanımlanmış olabilir.",
+     "suggestion": "Fonksiyonun gerçekten 'open' fonksiyonu olduğundan emin olmak için daha kapsamlı bir kontrol ekleyin."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1524,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yeni metodun ismi belirsiz",
+     "explanation": "Yeni eklenen 'visit_Call' metodu, çok sayıda koşul içerir. Bu yapı, kodun okunabilirliğini azaltır ve bakımını zorlaştırır.",
+     "suggestion": "Bu metodu daha küçük alt fonksiyonlara bölerek okunabilirliği artırın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 2072,
+    "output_tokens": 1009
+   }
+  },
+  "03_beets_ifdef": {
+   "seconds": 4.9,
+   "findings": [
+    {
+     "file": "beets/library.py",
+     "line": 1756,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None değer dönen formatted() sonucunda yanlış kontrol",
+     "explanation": "`self.item.formatted().get(field)` çağrısı None döndüğünde, bu None değeri if koşulunda False olarak değerlendirilir. Ancak field var ama değeri None ise, bu durumda fonksiyon yanlışlıkla falseval döndürebilir. Gerçekten field'ın olup olmadığını kontrol etmek için `field in self.item.formatted()` gibi bir yöntem daha güvenli olur.",
+     "suggestion": "Field'ın gerçekten var olup olmadığını kontrol etmek için `field in self.item.formatted()` kullanmak daha doğru olacaktır."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 755,
+    "output_tokens": 276
+   }
+  },
+  "04_operator_secret": {
+   "seconds": 4.6,
+   "findings": [
+    {
+     "file": "ops/model.py",
+     "line": 1190,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış etiket kullanımı",
+     "explanation": "`get_content` metodunda `refresh=True` durumunda backend çağrısında `self.label` kullanılmış. Ancak bu metodun kendisi `self._label`'ı döndürüyor, dolayısıyla `self.label`'ın gerçekten farklı bir şey olup olmadığını kontrol etmek gerekiyor. Eğer `self.label` ile `self._label` aynı değilse, backend çağrısı yanlış etiketle yapılabilir.",
+     "suggestion": "Backend çağrısında `self._label` kullanılarak doğru etiketin aktarılması sağlanmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 742,
+    "output_tokens": 278
+   }
+  },
+  "05_sequentia_dtwi": {
+   "seconds": 8.5,
+   "findings": [
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 211,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz liste oluşturma ve döngü",
+     "explanation": "Satırda `np.sum([dtw(A[:, i], B[:, i]) for i in range(A.shape[1])])` ifadesi ile her bir özellik için DTW hesaplaması yapılmakta. Bu, hem bellek hem de performans açısından verimsiz olabilir çünkü her bir DTW işlemi için ayrı bir liste oluşturuluyor ve ardından bu liste toplanıyor.",
+     "suggestion": "Liste yerine doğrudan `np.sum` ile toplama yaparak daha verimli hale getirilebilir. Örneğin: `np.sum([dtw(A[:, i], B[:, i]) for i in range(A.shape[1])])` yerine `sum(dtw(A[:, i], B[:, i]) for i in range(A.shape[1]))` kullanılabilir."
+    },
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 207,
+     "category": "readability",
+     "severity": "low",
+     "title": "İç fonksiyonun ismi ve kullanımı",
+     "explanation": "Satırda `dtw` adında bir iç fonksiyon tanımlanmış. Bu fonksiyon, dış fonksiyon içindeki `self._dtw` fonksiyonunu çağırıyor. Ancak bu fonksiyonun ismi ve kullanımı okunabilirlik açısından biraz belirsiz olabilir çünkü aynı isimdeki dış fonksiyon ile karıştırılabilir.",
+     "suggestion": "İç fonksiyon için daha açıklayıcı bir isim kullanılabilir, örneğin `dtw_feature` veya `compute_dtw_for_feature` gibi."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 798,
+    "output_tokens": 539
+   }
+  },
+  "06_pyquery_html": {
+   "seconds": 12.2,
+   "findings": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1092,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Encoding parametresi yanlış atanmış",
+     "explanation": "kwargs['encoding'] = str ifadesi, lxml.tostring fonksiyonuna geçerli bir encoding değeri yerine str tipi atanıyor. Bu, lxml'in beklenen davranışını bozabilir ve hatalı HTML çıktısı üretebilir.",
+     "suggestion": "kwargs['encoding'] = 'unicode' veya uygun bir encoding değeri kullanın"
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1104,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Değer tipi kontrolü eksik",
+     "explanation": "value parametresi için sadece basestring ve PyQuery sınıfı kontrolü yapılıyor. Diğer tipler için ValueError fırlatılıyor ama bu kontrol eksik. Örneğin, list veya dict gibi tipler için hata mesajı verilmiyor.",
+     "suggestion": "type(value) kontrolünü daha kapsamlı yaparak tüm geçersiz tipleri yakalayın"
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1109,
+     "category": "security",
+     "severity": "high",
+     "title": "XSS güvenlik açığı olasılığı",
+     "explanation": "fromstring fonksiyonuna doğrudan kullanıcıdan gelen new_html değeri iletiliyor. Bu, HTML içeriğindeki potansiyel XSS saldırılarını engellemeksizin çalıştırılmasına neden olabilir.",
+     "suggestion": "Giriş verisini temizleyin veya güvenli bir HTML parser kullanın"
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1089,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş children durumu için hatalı dönüş değeri",
+     "explanation": "children boşken tag.text veya '' döndürülüyor. Ancak tag.text None olabilir ve bu durumda yanlış sonuçlar üretiliyor.",
+     "suggestion": "tag.text veya '' yerine tag.text ifadesini kontrol ederek None durumu için uygun işlem yapın"
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Yetersiz performans: tostring fonksiyonu çok kez çağrılıyor",
+     "explanation": "children listesindeki her eleman için ayrı ayrı etree.tostring çağrısı yapılıyor. Bu, büyük veri setlerinde performans düşüşüne neden olabilir.",
+     "suggestion": "etree.tostring fonksiyonunu tek seferde çağırarak veya toplu işlem yaparak performansı artırın"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1271,
+    "output_tokens": 760
+   }
+  },
+  "07_mobly_logcat": {
+   "seconds": 13.8,
+   "findings": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "security",
+     "severity": "high",
+     "title": "Komut Enjeksiyonu Riski",
+     "explanation": "Logcat komutu string biçimlendirme ile oluşturuluyor ve bu işlemde kullanıcıdan gelen veriler doğrudan komuta dahil ediliyor. Eğer `adb.ADB`, `self.serial` veya `extra_params` gibi değişkenler kullanıcı tarafından sağlanıyorsa, bu komut enjeksiyonuna (command injection) açık olabilir.",
+     "suggestion": "Komut parametrelerini güvenli bir şekilde ayırarak (örneğin subprocess.run ile) komut oluşturmayı düşünün. Komutun içindeki özel karakterleri temizleyin veya doğrulayın."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 843,
+     "category": "security",
+     "severity": "high",
+     "title": "Shell Komutu ile Çalışma Riski",
+     "explanation": "Komut `shell=True` parametresiyle çalıştırılıyor. Bu, komutun shell tarafından yorumlanmasını sağlar ve potansiyel olarak komut enjeksiyonuna açıktır. Özellikle `extra_params` değişkeni kullanıcıdan gelmiş olabilir.",
+     "suggestion": "`shell=True` kullanımını azaltın veya güvenli bir şekilde parametreleri ayırarak komut oluşturun."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 830,
+     "category": "security",
+     "severity": "medium",
+     "title": "Root Yetkisi Kullanımı Riski",
+     "explanation": "Cihaz root edilmişse, `logpersist.stop --clear` ve `logpersist.start` komutları çalıştırılıyor. Bu komutlar cihazın güvenliğini etkileyebilecek düzeyde yetkilere sahip olabilir. Eğer bu fonksiyon root edilmemiş bir cihazda çağrılırsa, komut hata verebilir veya beklenmeyen davranışlara neden olabilir.",
+     "suggestion": "Komutların çalıştırılmasından önce `self.is_rootable` kontrolünü daha sıkı yapın ve hata durumlarında uygun şekilde davranın."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 834,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dosya Yolu Oluşturma Hatası",
+     "explanation": "`os.path.join(self.log_path, f_name)` ile dosya yolu oluşturuluyor. Eğer `self.log_path` None veya geçersiz bir değerse, bu işlem hata verebilir. Fonksiyonun başında bu kontrol eksik.",
+     "suggestion": "`self.log_path`'in geçerli olup olmadığını kontrol edin ve gerekirse varsayılan bir yol belirleyin."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 820,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Thread Güvenliği",
+     "explanation": "Fonksiyon içinde `_adb_logcat_process` kontrol ediliyor ama bu işlem thread güvenli değil. Aynı anda birden fazla çağrı yapıldığında, aynı işlemi başlatma riski vardır.",
+     "suggestion": "İşlem başlatmadan önce mutex veya benzeri bir koruma mekanizması kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1083,
+    "output_tokens": 870
+   }
+  },
+  "08_resumable_media_range": {
+   "seconds": 23.9,
+   "findings": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 256,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Genel istisna fırlatma",
+     "explanation": "Satır 256'da 'Exception' sınıfı genel bir istisna olarak fırlatılıyor. Bu, özel hata tiplerinin yakalanmasını engeller ve kodun güvenilirliğini azaltır.",
+     "suggestion": "Daha spesifik bir hata tipi (örneğin ValueError veya IOError) fırlatılmalı ve bu hata tipi daha önce tanımlanmış olmalıdır."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 461,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Genel istisna fırlatma",
+     "explanation": "Satır 461'de 'Exception' sınıfı genel bir istisna olarak fırlatılıyor. Bu, özel hata tiplerinin yakalanmasını engeller ve kodun güvenilirliğini azaltır.",
+     "suggestion": "Daha spesifik bir hata tipi (örneğin ValueError veya IOError) fırlatılmalı ve bu hata tipi daha önce tanımlanmış olmalıdır."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 236,
+     "category": "performance",
+     "severity": "medium",
+     "title": "İhtiyatsız istek parametresi",
+     "explanation": "Satır 236'da 'transport.request' çağrısı yapılırken, request_kwargs içindeki 'stream' parametresi sadece _stream kontrolünden sonra ayarlanıyor. Bu durum, stream kullanılmadığında gereksiz bir işlem olabilir.",
+     "suggestion": "request_kwargs içinde 'stream' parametresi her zaman tanımlanmalı ve bu değer _stream kontrolüne göre ayarlanmalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 441,
+     "category": "performance",
+     "severity": "medium",
+     "title": "İhtiyatsız istek parametresi",
+     "explanation": "Satır 441'de 'transport.request' çağrısı yapılırken, request_kwargs içindeki 'stream' parametresi her zaman tanımlanıyor. Bu durum, stream kullanılmadığında gereksiz bir işlem olabilir.",
+     "suggestion": "request_kwargs içinde 'stream' parametresi her zaman tanımlanmalı ve bu değer _stream kontrolüne göre ayarlanmalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 241,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Nesne nesnesi kontrolü eksik",
+     "explanation": "Satır 241'de _helpers._parse_generation_header fonksiyonu çağrılıyor. Eğer bu fonksiyon None döndürürse, self._object_generation None olur ve sonraki işlemlerde hata oluşabilir.",
+     "suggestion": "_parse_generation_header fonksiyonunun dönüş değerini kontrol etmeli ve None durumunda uygun bir işlem yapılmalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 446,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Nesne nesnesi kontrolü eksik",
+     "explanation": "Satır 446'da _helpers._parse_generation_header fonksiyonu çağrılıyor. Eğer bu fonksiyon None döndürürse, self._object_generation None olur ve sonraki işlemlerde hata oluşabilir.",
+     "suggestion": "_parse_generation_header fonksiyonunun dönüş değerini kontrol etmeli ve None durumunda uygun bir işlem yapılmalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 230,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış nesne kontrolü",
+     "explanation": "Satır 230'da _helpers._get_generation_from_url(self.media_url) fonksiyonunun None olup olmadığı kontrol ediliyor. Ancak bu fonksiyonun dönüş değeri None olabilir ve bu durumda yanlış bir kontrol yapılmış olabilir.",
+     "suggestion": "_helpers._get_generation_from_url(self.media_url) fonksiyonunun dönüş değerini daha dikkatli kontrol etmeli veya bu kontrolü yeniden tanımlamalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 436,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış nesne kontrolü",
+     "explanation": "Satır 436'da _helpers._get_generation_from_url(self.media_url) fonksiyonunun None olup olmadığı kontrol ediliyor. Ancak bu fonksiyonun dönüş değeri None olabilir ve bu durumda yanlış bir kontrol yapılmış olabilir.",
+     "suggestion": "_helpers._get_generation_from_url(self.media_url) fonksiyonunun dönüş değerini daha dikkatli kontrol etmeli veya bu kontrolü yeniden tanımlamalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 3387,
+    "output_tokens": 1387
+   }
+  },
+  "09_tldextract_cache": {
+   "seconds": 14.4,
+   "findings": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 203,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Önbellekten alınan veri ile fonksiyonun çalıştırılması arasında veri tutarsızlığı",
+     "explanation": "`run_and_cache` fonksiyonunda önbellekten veri alındıktan sonra, aynı verinin `self.set` ile tekrar kaydedilmesi gerekiyor. Ancak `get` işlemi sırasında `KeyError` fırlatılıp fonksiyon çalıştırılıyorsa, `set` işlemi doğru şekilde yapılmıyor. Bu durumda önbellekten alınan veri ile fonksiyonun çalıştırılması arasında tutarsızlık oluşabilir.",
+     "suggestion": "`get` işlemi sırasında `KeyError` yakalandığında, `func(**kwargs)` sonucunun `self.set` ile kaydedilmesi gerekiyor."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 205,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Fonksiyon çağrısı sırasında önbellekten alınan veri ile fonksiyonun çalıştırılması arasında veri tutarsızlığı",
+     "explanation": "`run_and_cache` fonksiyonunda `get` işlemi sırasında `KeyError` yakalandığında, fonksiyon çalıştırılıyor ama bu sonuç önbelleğe kaydedilmiyor. Bu durumda aynı fonksiyon tekrar çağrıldığında önbellekten alınan veri ile fonksiyonun çalıştırılması arasında tutarsızlık oluşabilir.",
+     "suggestion": "`func(**kwargs)` sonucu `self.set` ile önbelleğe kaydedilmeli."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 175,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Önbellek anahtarı oluşturulurken gereksiz parametrelerin dahil edilmesi",
+     "explanation": "`key_args` dictionary'si, `hashed_argnames` listesindeki argümanlarla filtreleniyor. Ancak bu filtreleme işlemi sırasında `kwargs` içinde olmayan argümanlar da dahil edilebilir. Bu durumda önbellek anahtarı yanlış oluşturulabilir.",
+     "suggestion": "`key_args` dictionary'si, sadece `hashed_argnames` listesindeki argümanlarla oluşturulmalı."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 172,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Önbellek devre dışıyken fonksiyonun çalıştırılması",
+     "explanation": "`self.enabled` kontrolü yapıldıktan sonra fonksiyon doğrudan çağrılıyor. Ancak bu kontrol sırasında önbellek devre dışı bırakılmışsa, fonksiyonun çalıştırılması gerekiyor ama bu durumda önbellekten alınan veri ile fonksiyonun çalıştırılması arasında tutarsızlık oluşabilir.",
+     "suggestion": "`self.enabled` kontrolü yapıldıktan sonra fonksiyonun çalıştırılması gerekiyor ama bu durumda önbellekten alınan veri ile fonksiyonun çalıştırılması arasında tutarsızlık oluşabilir."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1186,
+    "output_tokens": 896
+   }
+  },
+  "10_flask_minify_endpoint": {
+   "seconds": 4.7,
+   "findings": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 75,
+     "category": "security",
+     "severity": "medium",
+     "title": "Potansiyel gizli bilgi sızıntısı",
+     "explanation": "Yeni eklenen `endpoint` property'si, Flask request nesnesinden `endpoint` değerini doğrudan almakta. Eğer bu endpoint bilgisi kullanıcı tarafından kontrol edilebiliyorsa, potansiyel olarak gizli bilgi sızıntısı oluşturabilir. Özellikle endpoint isimleri, uygulama yapısını ve işlevsel detayları ortaya çıkarabilir.",
+     "suggestion": "Endpoint bilgisinin alınmasından önce, erişim kontrolü yapılmalı ve gizli bilgilerin sızmasını önlemek için filtreleme yapılmalı. Alternatif olarak, sadece belirli endpoint'lerin bilgisi alınmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 609,
+    "output_tokens": 280
+   }
+  },
+  "11_precommit_sorter": {
+   "seconds": 13.5,
+   "findings": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Benzersizlik uygulamasında veri tipi uyumsuzluğu",
+     "explanation": "Satır 36'da `lines` değişkenine `set()` uygulanıyor. Ancak `lines` bir `Iterable[bytes]` tipinde ve `set()` sadece hashable tipler için çalışır. `bytes` nesneleri hashable olduğu için bu işlem genellikle çalışır, ancak `key` parametresi ile birlikte kullanıldığında beklenmeyen davranışlar oluşabilir.",
+     "suggestion": "Benzersizlik kontrolü sırasında `key` fonksiyonunun etkisini dikkate alarak, `set()` uygulamasını `list` ile değiştirip tekrar kontrol edilmeli veya `dict.fromkeys()` kullanılmalı."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 45,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Dosya konumlandırmasında potansiyel hata",
+     "explanation": "Satır 45'te `f.seek(0)` çağrısı yapılmış. Ancak `f` parametresi bir `IO[bytes]` tipinde ve bu dosya nesnesinin konumunu sıfırlamak için `seek()` çağrısı doğru olabilir, ancak dosya açıkken `write()` işlemi sırasında konumun doğru şekilde ayarlanmadığı durumlarda hata oluşabilir.",
+     "suggestion": "Dosya konumlandırmasının doğru olduğundan emin olmak için `f.tell()` ile konumu kontrol etmek ve gerekirse `seek(0)` çağrısını tekrarlamak iyi olur."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 31,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Büyük dosyalar için bellek kullanımı",
+     "explanation": "Satır 31'de `list(f)` ile tüm dosya içeriği belleğe alınmış. Bu, büyük dosyalar için önemli bellek tüketimi ve performans düşüşüne neden olabilir.",
+     "suggestion": "Büyük dosyalar için bellek kullanımını azaltmak için satır satır okuma veya `itertools` ile akıllıca veri işleme yöntemleri kullanılmalı."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 33,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş satır temizlemede eksiklik",
+     "explanation": "Satır 33'te `line.strip()` ile boşluklar kaldırılıyor ama `line.rstrip(b'\n\r')` ile satır sonundaki yeni satır karakterleri kaldırılıyor. Bu işlem, dosya sonunda bulunan boş satırları doğru şekilde ele almıyor olabilir.",
+     "suggestion": "Boş satırların doğru şekilde işlendiğinden emin olmak için `line.strip()` ve `rstrip()` işlemlerinin sırasını kontrol etmek veya daha kapsamlı bir boş satır temizleme işlemi uygulamak iyi olur."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 810,
+    "output_tokens": 879
+   }
+  },
+  "12_syrupy_location": {
+   "seconds": 4.9,
+   "findings": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 117,
+     "category": "security",
+     "severity": "medium",
+     "title": "Güvensiz dosya konumu eşleştirmesi",
+     "explanation": "Yeni eklenen `matches_snapshot_location` metodunda, `self.filename` değeri doğrudan `snapshot_location` string'i içinde aranıyor. Bu yaklaşım, dosya adı içeren alt dizinler veya özel karakterler nedeniyle yanlış eşleşmelere (false positive) yol açabilir. Örneğin, filename 'test.py' ise ve snapshot_location '/path/to/test.py.backup' gibi bir değerse, bu metod true dönebilir.",
+     "suggestion": "Dosya konumlarını daha güvenli bir şekilde karşılaştırmak için pathlib veya os.path modüllerini kullanarak tam yolu doğrulayın. Örneğin: `Path(self.filename).resolve() in Path(snapshot_location).resolve()`"
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 558,
+    "output_tokens": 304
+   }
+  },
+  "13_genrss_image": {
+   "seconds": 8.0,
+   "findings": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış değişken ismi kullanımı",
+     "explanation": "`if isinstance(image, Image):` satırında `image` değişkeni tanımlanmamış. Önceki satırlarda `channel_image` tanımlanmış ama burada `image` kullanılmış. Bu hata çalışma zamanında AttributeError'ya neden olur.",
+     "suggestion": "Satırı `if isinstance(channel_image, Image):` olarak düzeltin."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 104,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "None kontrolü eksik",
+     "explanation": "`channel_image` değişkeni None olabilir ve bu durumda `to_element()` metodu çağrıldığında hata oluşur. `channel_image`'ın None olup olmadığını kontrol etmeden `to_element()` çağrılıyor.",
+     "suggestion": "`if channel_image and isinstance(channel_image, Image):` şeklinde kontrol ekleyin."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 97,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman dilimi bilgisi eksik",
+     "explanation": "`datetime.utcnow()` kullanılmış. Bu, yerel zamanı değil UTC zamanını döndürür ama RSS beslemelerinde genellikle UTC zamanı kullanılmalıdır. Ancak bu durumda zaman dilimi bilgisi eksik olabilir.",
+     "suggestion": "`datetime.now(timezone.utc)` veya benzeri bir yöntem kullanarak zaman dilimini açıkça belirtin."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1123,
+    "output_tokens": 481
+   }
+  },
+  "14_datastore_id_or_name": {
+   "seconds": 4.9,
+   "findings": [
+    {
+     "file": "google/cloud/datastore/key.py",
+     "line": 444,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış mantık: `id_or_name` özelliği",
+     "explanation": "`self.id or self.name` ifadesi, `self.id` değeri None veya 0 olduğunda `self.name` değerini döndürür. Ancak bu durum, ID'nin 0 olabileceği ve bu durumda isim döndürülebileceği anlamına gelir. Bu, beklenmeyen davranışlara neden olabilir çünkü 0 ID'si geçerli bir ID olarak kabul edilir.",
+     "suggestion": "ID ve name değerlerinin ne zaman geçerli olduğunu açıkça kontrol etmek için `self.id is not None` gibi bir koşul kullanmalısınız. Alternatif olarak, `id_or_name` özelliği için daha net bir mantık tanımlamalısınız."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 675,
+    "output_tokens": 298
+   }
+  },
+  "15_slack_events_headers": {
+   "seconds": 13.5,
+   "findings": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası kontrolünde tamsayı dönüştürme hatası",
+     "explanation": "req_timestamp değeri doğrudan int() fonksiyonu ile dönüştürülüyor. Eğer bu değer sayısal olmayan bir değerse (örneğin string veya None) ValueError fırlatılabilir. Bu durumda uygulama çökerek hata verir.",
+     "suggestion": "req_timestamp'in sayısal olduğundan emin olmak için try-except bloğu kullanmalı veya öncelikle tip kontrolü yapılmalı."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "JSON ayrıştırma hatası riski",
+     "explanation": "request.data.decode('utf-8') ile alınan veri doğrudan json.loads() fonksiyonuna veriliyor. Eğer gelen veri geçersiz JSON formatında ise JSONDecodeError fırlatılabilir ve bu durumda uygulama çökerek hata verir.",
+     "suggestion": "json.loads() çağrısını try-except bloğu içine alarak geçersiz JSON durumunda uygun bir hata yönetimi yapılmalı."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 100,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İmza doğrulama fonksiyonunun güvenliği",
+     "explanation": "verify_signature fonksiyonu çağrılıyor ancak bu fonksiyonun içeriği verilmemiş. Eğer bu fonksiyon unsafe bir şekilde imza kontrolü yapmıyorsa, güvenlik açığı oluşabilir.",
+     "suggestion": "verify_signature fonksiyonunun içeriğinin güvenli olduğundan emin olunmalı veya fonksiyonun içeriği kontrol edilmeli."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Event tipi kontrolü eksik",
+     "explanation": "event_data['event']['type'] doğrudan okunuyor. Eğer event verisi geçersizse (örneğin event anahtarı yoksa) KeyError fırlatılabilir ve bu durumda uygulama çökerek hata verir.",
+     "suggestion": "event_type değişkenine erişmeden önce event ve type anahtarlarının varlığı kontrol edilmeli."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 110,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Challenge yanıtı içerik tipi",
+     "explanation": "challenge yanıtı JSON formatında döndürülüyor ama content_type header'ı \"application/json\" olarak ayarlanmamış. Bu durum bazı istemcilerde sorun yaratabilir.",
+     "suggestion": "challenge yanıtı için Content-Type header'ı \"application/json\" olarak ayarlanmalı."
+    }
+   ],
+   "error": null,
+   "model_used": "qwen3-coder:30b",
+   "stats": {
+    "input_tokens": 1148,
+    "output_tokens": 858
+   }
+  }
+ }
+}

@@ -96,3 +96,52 @@ yanlış alarm olur. Toplam yanlış alarm sayısı bu takastan etkilenmez. 1. �
 
 **Raporlanacak sayı:** Seçim bu sette yapılacağı için iki finalistten iyisinin sayısı biraz iyimser olur. Bölüm 3 (gerçek hatalar) seçimde
 kullanılmaz; seçimden etkilenmeyen sayı odur.
+
+## Yeni set sonucu (Kaggle T4 x2, Ollama 0.40.21, 10 Aralık 2026)
+
+Defter: `eval/kaggle_newset.py` (62 istem, RAG bağlamı Kaggle'da botun koduyla; 21 bağlamın 21'i üretildi, sha256 kontrolleri tuttu).
+İki model de tamamen ekran kartı belleğinde çalıştı; 124 cevabın hepsi tam (yarım ya da bozuk JSON yok). Eski ölçümde Ollama 0.40.19'du.
+
+| | `qwen3-coder:30b` | `gpt-oss:20b` | Şart |
+|---|---|---|---|
+| **1.** Bölüm 1 F1 (RAG'sız, 20 PR, 42 hata) | 0,577 (P 0,48 / R 0,71; 32 yanlış alarm) | 0,427 (P 0,40 / R 0,45; 28) | ≥ 0,65 → ikisi de ✗ |
+| Bölüm 1, kategoriye bakmadan F1 (bilgi) | 0,750 | 0,494 | |
+| **2.** Bölüm 2 RAG'lı, bağlam hatası: puanlayıcı → **elle doğrulanan** | 16/30 → **10/30 (%33)** ✗ | 18/30 → **16/30 (%53)** ✓ | ≥ %40 (12/30) |
+| **3.** Bölüm 2 RAG'lı, yanlış alarm (6 vaka) | 20 (vaka başına 3,3) ✗ | 20 (3,3) ✗ | ≤ 6 |
+| Bölüm 2 RAG'sız → RAG'lı, bulunan hata (bilgi) | 18 → 24 / 42 | 16 → 27 / 42 | |
+| Bölüm 3 (gerçek hatalar, seçimde yok) F1 RAG'sız → RAG'lı | 0,349 → 0,354 (R 0,65 → 0,82) | 0,364 → 0,345 (R 0,59 → 0,59) | |
+| Ortalama süre (B1 / B2 / B3) | 13,7 / 18,1 / 12,4 sn | 18,3 / 40,6 / 20,5 sn | |
+
+**Elle doğrulama (2. şart):** her bağlam hatası için ±3 satırdaki bütün bulgular okundu (`eval/rag_cases/elle_dogrulama_K2.md`,
+kararlar ve gerekçeleri `elle_dogrulama_K2_kararlar.json`). Yalnızca hatanın nedenini doğru açıklayan bulgu sayıldı. Yeri ve konusu doğru
+ama nedeni ya da sonucu yanlış olanlar "kısmen" diye ayrıca yazıldı: qwen3-coder 4, gpt-oss 2.
+- `qwen3-coder:30b`: puanlayıcının 16 eşleşmesinin 7'si hatayı doğru açıklamıyor (3'ü kısmen); 1 doğru açıklama yanlış kategoride olduğu
+  için eşleşmemiş. 16 − 7 + 1 = 10.
+- `gpt-oss:20b`: 18 eşleşmenin 5'i hatayı doğru açıklamıyor (1'i kısmen); 3 doğru açıklama kategori farkı yüzünden eşleşmemiş; 1 hatada
+  puanlayıcı yanlış bulguyu eşleştirmiş, doğru açıklama yanlış alarm listesinde (eski ölçümdeki durumun aynısı). 18 − 5 + 3 = 16.
+- Kural kategori şartı koymuyor; kategori de tutanlar: qwen3-coder 9, gpt-oss 12 (%40, yine geçiyor).
+
+**Kurala göre:** İkisi de üç şartı birden geçmiyor. `gpt-oss:20b` bir şartı (2.), `qwen3-coder:30b` hiçbirini geçmiyor. Kural: "ikisi de
+geçmezse daha çok şartı geçen seçilir." **Ana model: `gpt-oss:20b`.**
+
+**Karar yoruma dayanıklı mı?** Dört tutarlı okumanın dördünde de sonuç aynı:
+- Yalnız "doğru" sayılırsa: gpt-oss 16, qwen 10 → yalnız gpt-oss 2. şartı geçer.
+- "Kısmen"ler de sayılırsa: gpt-oss 18, qwen 14 → ikisi de geçer, eşitlikte 2. şart oranı yüksek olan gpt-oss.
+- Kategori de istenirse: gpt-oss 12, qwen 9 → yalnız gpt-oss geçer. Kategori + kısmen: gpt-oss 14, qwen 12 → ikisi de geçer, gpt-oss yüksek.
+- Puanlayıcı sayısı (elle doğrulamasız): gpt-oss 18, qwen 16 → yine gpt-oss.
+
+**Raporda açıkça yazılacak:**
+- Hedefe ulaşılamadı: F1 0,65'in altında, yanlış alarm vaka başına 1'in üstünde (ikisi de 3,3).
+- İki model farklı işlerde iyi: `qwen3-coder:30b` diff'ten görülen hatalarda belirgin biçimde daha iyi (F1 0,577'ye 0,427; kategoriye
+  bakmadan 0,750'ye 0,494) ve daha hızlı; `gpt-oss:20b` başka dosyaya bakmayı gerektiren hatalarda daha iyi (16'ya 10). Kural,
+  danışmanın "RAG yoksa projenin anlamı yok" yorumu yüzünden eşitlikte RAG'ı öne alıyor; burada eşitlik bile yok, gpt-oss tek şartı geçen.
+- Bölüm 3'te (seçimden etkilenmeyen gerçek hatalar) iki modelin F1'i aynı düzeyde (~0,35); RAG F1'i değiştirmedi, qwen3-coder'da
+  bulunan hata arttı (11 → 14 / 17), yanlış alarm da arttı (35 → 48).
+- Elle doğrulamayı tek kişi (Claude) yaptı; gerekçeler dosyada, ikinci kişi tarafından kontrol edilebilir.
+- Sunucu: `gpt-oss:20b` (13,4 GB) 16 GB'lık T4'e sığar → `g4dn.xlarge` (0,658 $/saat).
+
+**Bot ayarları (11 Aralık 2026):** Bot artık ölçümdeki ayarlarla çalışıyor (`app/llm.py` `ollama_settings`):
+- `LLM_PROVIDER=ollama` seçilince varsayılan model `gpt-oss:20b`. Eski deneyler `LLM_MODEL` ile tekrarlanabilir.
+- `gpt-oss` modellerinde düşünme seviyesi `low`, cevap sınırı 4096 token. Diğer modeller İP2'deki gibi düşünmeden, 2048 token.
+- İkisi de `.env`'den değiştirilebilir: `OLLAMA_THINK` (off/low/medium/high), `OLLAMA_NUM_PREDICT`.
+- Testler (`tests/test_llm_format.py`) Ollama'ya giden isteğin gövdesini ağa çıkmadan kontrol ediyor. Gerçek bir sunucuda denenmedi; ilk canlı test AWS'de.

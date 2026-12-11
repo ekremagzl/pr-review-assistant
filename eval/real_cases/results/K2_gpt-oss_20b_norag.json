@@ -1,0 +1,530 @@
+{
+ "name": "K2_gpt-oss_20b_norag",
+ "provider": "kaggle-ollama",
+ "model": "gpt-oss:20b",
+ "results": {
+  "01_pennylane_queuing": {
+   "seconds": 16.6,
+   "findings": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 90,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Eksik contextmanager importu",
+     "explanation": "stop_recording fonksiyonu @contextmanager dekoratörüyle işaretlenmiş, ancak bu dekoratörün tanımlandığı contextlib.contextmanager modülü dosyada import edilmemiş. Bu durum, dosya çalıştırıldığında NameError ile karşılaşılmasına yol açar.",
+     "suggestion": "Dosyanın başında `from contextlib import contextmanager` satırını ekleyin."
+    },
+    {
+     "file": "pennylane/queuing.py",
+     "line": 146,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Bağlam yönetiminde potansiyel veri kaybı",
+     "explanation": "stop_recording içinde `cls._active_contexts` doğrudan boş bir listeyle değiştiriliyor. Eğer bu bağlam içinde başka bir bağlam yöneticisi aktifse, mevcut bağlamlar geçici olarak kaybedilir ve `yield` sonrası eski bağlamlar geri yüklenir. Bu, iç içe bağlam kullanımında beklenmeyen davranışlara yol açabilir.",
+     "suggestion": "Bağlamları yığın (stack) şeklinde yönetmek için `cls._active_contexts.append([])` ve `cls._active_contexts.pop()` kullanarak, mevcut bağlamları koruyun."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1435,
+    "output_tokens": 737
+   }
+  },
+  "02_pyupgrade_reraise": {
+   "seconds": 20.9,
+   "findings": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1522,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`generic_visit` çağrısı eksik",
+     "explanation": "`visit_Call` içinde `self.generic_visit(node)` çağrısı yalnızca son `elif` bloğunda yapılmış. Diğer tüm `elif` bloklarının sonunda da `generic_visit` çağrısı yapılmalı, aksi halde alt düğümler ziyaret edilmez ve analiz eksik kalır.",
+     "suggestion": "Her `elif` bloğunun sonunda `self.generic_visit(node)` ekleyin veya fonksiyonun başında tek bir çağrı yapın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1559,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`reraise` kontrolü mantık hatası",
+     "explanation": "`elif` koşulunda `not _starargs(node) or self._is_star_sys_exc_info(node)` ifadesi, `or` operatörünün önceliği nedeniyle `self._is_star_sys_exc_info(node)` her zaman kontrol edilir. Bu, `not _starargs(node)` koşulunun etkisini ortadan kaldırır ve yanlışlıkla `reraise` çağrıları yakalanabilir.",
+     "suggestion": "Koşulu `and` ile birleştirerek `not _starargs(node) and self._is_star_sys_exc_info(node)` yapın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1585,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Python 3.8+ `ast.Str` yerine `ast.Constant` kullanımı",
+     "explanation": "Kod, `ast.Str` tipini kontrol ederek string literal’leri tanımlıyor. Python 3.8 ve sonrası `ast.Str` yerine `ast.Constant` kullanır, bu yüzden bu kontroller çalışmaz ve bazı literal’ler gözden kaçırılır.",
+     "suggestion": "`isinstance(node.args[0], (ast.Str, ast.Constant))` gibi bir kontrol ekleyin. Aynı değişikliği `encode_calls` ve `open_mode_calls` için de uygulayın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1600,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`encode_calls`’da `ast.Str` kontrolü eksik",
+     "explanation": "`node.args[0]` için `ast.Str` kontrolü yapılmış, ancak Python 3.8+’da bu `ast.Constant` olur. Bu, `encode` çağrılarının yanlışlıkla atlanmasına yol açar.",
+     "suggestion": "`isinstance(node.args[0], (ast.Str, ast.Constant))` kontrolü ekleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1872,
+    "output_tokens": 933
+   }
+  },
+  "03_beets_ifdef": {
+   "seconds": 12.6,
+   "findings": [
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`tmpl_ifdef` mantığı boş değerleri yanlış değerlendiriyor",
+     "explanation": "`self.item.formatted().get(field)` ifadesi, alanın varlığını kontrol ederken aynı zamanda değerin truth‑yapısını da değerlendiriyor. Eğer alanın değeri boş string, 0, False veya None ise koşul yanlış olur ve `falseval` döndürülür. Bu, alanın gerçekten var olmasına rağmen boş değer taşıdığı durumlarda beklenmeyen davranışa yol açar.",
+     "suggestion": "Alanın varlığını kontrol etmek için `field in self.item.formatted()` ifadesi kullanılmalı. Böylece boş değerler bile geçerli kabul edilir. Ayrıca `self.item.formatted()` çağrısı iki kez yapılmamalı; tek bir değişkende saklanmalı."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "performance",
+     "severity": "medium",
+     "title": "`self.item.formatted()` iki kez çağrılıyor",
+     "explanation": "`self.item.formatted()` metodu muhtemelen bir sözlük oluşturur veya hesaplama yapar. Fonksiyon içinde iki kez çağrılması gereksiz yere aynı işlemi tekrar eder ve performansı düşürür.",
+     "suggestion": "Fonksiyonun başında `formatted = self.item.formatted()` ifadesiyle tek seferde çağırıp, bu değişkeni kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 723,
+    "output_tokens": 574
+   }
+  },
+  "04_operator_secret": {
+   "seconds": 10.2,
+   "findings": [
+    {
+     "file": "ops/model.py",
+     "line": 1181,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "get_content() None döndürebilir",
+     "explanation": "`get_content` metodu `Dict[str, str]` döndürmesi beklenirken, `_backend.secret_get` çağrısı `None` döndürebilir. Böylece `_content` `None` olur ve metot `None` döndürür, bu da tip uyuşmazlığına ve potansiyel `TypeError`’lara yol açar.",
+     "suggestion": "`_backend.secret_get`’in `None` döndüğünü kontrol edin ve ya `Dict[str, str]` tipini `Optional[Dict[str, str]]` olarak güncelleyin. Örneğin:\n\n```python\ncontent = self._backend.secret_get(id=self.id, label=self.label, refresh=refresh)\nif content is None:\n    raise ValueError(\"Secret content could not be retrieved\")\nself._content = content\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 710,
+    "output_tokens": 459
+   }
+  },
+  "05_sequentia_dtwi": {
+   "seconds": 9.9,
+   "findings": [],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 775,
+    "output_tokens": 444
+   }
+  },
+  "06_pyquery_html": {
+   "seconds": 18.7,
+   "findings": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1097,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`basestring` kullanımı Python 3’te tanımsız",
+     "explanation": "Kod, `basestring` tipini kontrol ederek string olup olmadığını belirlemeye çalışıyor. Python 3’te `basestring` tanımlı değildir; bu nedenle `NameError` fırlatılacak ve metot çalışmayacaktır.",
+     "suggestion": "`isinstance(value, str)` kontrolüyle değiştirin. Eğer Python 2 desteği gerekiyorsa, `six.string_types` kullanabilirsiniz."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1091,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`encoding` varsayılanı `str` olarak ayarlanması",
+     "explanation": "`etree.tostring` fonksiyonuna `encoding=str` verilmesi, çıktının `bytes` yerine `str` olması beklenirken, `str` tipinin geçerli bir encoding adı olmadığını gösterir. Bu, `TypeError` ile sonuçlanabilir.",
+     "suggestion": "`encoding='unicode'` veya `encoding='utf-8'` gibi geçerli bir encoding adı kullanın. Alternatif olarak, `encoding` parametresi verilmediğinde `unicode` varsayılanı bırakın."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1109,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`fromstring` ile oluşturulan kök öğe boş olduğunda indeksleme hatası",
+     "explanation": "`fromstring(u'<root>' + new_html + u'</root>', self.parser)[0]` ifadesi, `new_html` boşsa `root` öğesinin çocukları olmayabilir ve `[0]` indeksleme `IndexError` fırlatır.",
+     "suggestion": "`root = fromstring(..., self.parser)` çağrısından sonra `root`’in çocuklarını kontrol edin. Örneğin: `children = root.getchildren()` ifadesi zaten var, fakat `root`’in kendisi boşsa `root[0]` yerine `root`’i doğrudan kullanın."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1115,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`tag.text = root.text` ifadesi `None` olabilir",
+     "explanation": "`root.text` değeri `None` ise, `tag.text`’e `None` atanması, `lxml`’in beklenmeyen davranışa yol açabilir.",
+     "suggestion": "`tag.text = root.text or ''` şeklinde bir kontrol ekleyin."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "performance",
+     "severity": "low",
+     "title": "`etree.tostring`’in her çocuk için ayrı ayrı çağrılması",
+     "explanation": "Her bir çocuk için `etree.tostring` çağrısı yapılması, büyük DOM’lar için performans düşüşüne neden olabilir.",
+     "suggestion": "Çocukları tek seferde `etree.tostring` ile dönüştürmek için `etree.tostring(tag, method='html', **kwargs)` gibi bir yaklaşım düşünün."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1161,
+    "output_tokens": 854
+   }
+  },
+  "07_mobly_logcat": {
+   "seconds": 17.8,
+   "findings": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 811,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Parametre adı ile dokümantasyon uyuşmuyor",
+     "explanation": "`start_adb_logcat` fonksiyonunun parametresi `clear_log` iken, dokümantasyonda `clear` olarak tanımlanmış. Bu karışıklık, kodu okuyan geliştiricilerin yanlış bir isimle çağırmasına yol açabilir.",
+     "suggestion": "Dokümantasyonda parametre adını `clear_log` olarak güncelleyin veya fonksiyon parametresini `clear` olarak değiştirin. Her iki durumda da tutarlı bir isimlendirme kullanın."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 824,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`_clear_adb_log` fonksiyonunun varlığı varsayılıyor",
+     "explanation": "`self._clear_adb_log()` çağrısı yapılırken bu fonksiyonun tanımlı olduğundan emin olunmuyor. Eğer bu fonksiyon yoksa `AttributeError` fırlatılacak ve logcat başlatılamayacak.",
+     "suggestion": "`_clear_adb_log` fonksiyonunun gerçekten tanımlı olduğundan emin olun. Yoksa, bu çağrıyı kaldırın veya uygun bir hata yönetimi ekleyin."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Komut satırında çift tırnak kullanımı sorun yaratabilir",
+     "explanation": "`cmd` değişkeni içinde `\"%s\"` şeklinde çift tırnak kullanılmış. `utils.start_standing_subprocess` fonksiyonu `shell=True` ile çalıştırıldığında, bu tırnaklar komut satırında ek tırnak ekleyerek beklenmeyen davranışlara yol açabilir (örneğin, dosya yolu içinde boşluk varsa).",
+     "suggestion": "Komut satırını doğrudan tırnak eklemeden oluşturun veya `shlex.quote` ile güvenli bir şekilde kaçış yapın. Örneğin:\n```python\ncmd = f\"{adb.ADB} -s {self.serial} logcat -v threadtime {extra_params} >> {logcat_file_path}\"\n```"
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1008,
+    "output_tokens": 823
+   }
+  },
+  "08_resumable_media_range": {
+   "seconds": 40.7,
+   "findings": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 408,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Finish kontrolü eksik",
+     "explanation": "RawDownload.consume, üst sınıfın `consume` metodunu çağırmadan kendi implementasyonunu yapıyor. Bu nedenle, eğer `Download` nesnesi zaten tamamlandıysa (`self._finished` True) `ValueError` fırlatılmıyor ve aynı kaynağa tekrar istek yapılabiliyor.",
+     "suggestion": "Metodun başında `if self._finished: raise ValueError('Download has already finished.')` kontrolü eklenmeli veya `super().consume(...)` çağrısı kullanılmalı."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 414,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz stream parametresi",
+     "explanation": "RawDownload.consume her zaman `request_kwargs['stream'] = True` atıyor. Ancak `self._stream` None ise bu parametre gereksiz yere bellek tüketimine yol açar ve `requests` kütüphanesi tüm yanıtı hafızaya yükler.",
+     "suggestion": "Sadece `self._stream` mevcutsa `stream=True` eklenmeli: `if self._stream is not None: request_kwargs['stream'] = True`."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 464,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Stream yokken yazma denemesi",
+     "explanation": "Metodun sonunda `self._write_to_stream(result)` her zaman çağrılıyor. `self._stream` None ise bu çağrı `AttributeError` veya `ValueError` fırlatabilir.",
+     "suggestion": "Yazma işlemi yalnızca `self._stream` mevcutsa yapılmalı: `if self._stream is not None: self._write_to_stream(result)`."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 422,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Header güncelleme mantığı tekrarlanıyor",
+     "explanation": "`_bytes_downloaded > 0` durumunda hem `_download.add_bytes_range` hem de `request_kwargs['headers'] = self._headers` iki kez çağrılıyor. Bu, gereksiz kod tekrarı ve potansiyel tutarsızlık riskine yol açar.",
+     "suggestion": "Header güncellemesini tek bir yerde yaparak kodu sadeleştir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 229,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Generation kontrolü eksik",
+     "explanation": "`_helpers._get_generation_from_url(self.media_url)` çağrısı, `self.media_url` değişmediği sürece her tekrar çağrılıyor. Bu, gereksiz hesaplama ve performans düşüşüne sebep olabilir.",
+     "suggestion": "Bu değeri bir değişkende saklayarak tekrar hesaplamayı önle."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 233,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Query param ekleme mantığı tekrarlanıyor",
+     "explanation": "`query_param = {",
+     "suggestion": "Bu mantığı tek bir fonksiyona taşıyarak kod tekrarını azalt."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 250,
+     "category": "performance",
+     "severity": "low",
+     "title": "Seek işlemi her çağrıda yapılıyor",
+     "explanation": "Decompressive transcoding durumunda `self._stream.seek(0)` her çağrıda çalıştırılıyor. Eğer stream zaten başta ise bu gereksiz bir I/O işlemidir.",
+     "suggestion": "Seek işlemini yalnızca `self._bytes_downloaded != 0` olduğunda yap."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 259,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış exception mesajı",
+     "explanation": "`_STREAM_SEEK_ERROR.format(url)` mesajı, `url` değişkeni `retriable_request` içinde tanımlı ama dışarıda erişilemez. Bu, hatalı mesaj üretimine yol açar.",
+     "suggestion": "Mesajı `url` yerine `self.media_url` veya `result.url` ile oluştur."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 267,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Retry stratejisi eksik",
+     "explanation": "`_request_helpers.wait_and_retry` çağrısında `self._retry_strategy` kullanılıyor ama bu stratejinin `Download` sınıfında tanımlı olup olmadığı kontrol edilmemiş.",
+     "suggestion": "Varsayılan bir retry stratejisi tanımlanmalı veya `None` kontrolü eklenmeli."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 372,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Duplicate consume metodları",
+     "explanation": "`Download` ve `RawDownload` sınıflarında aynı isimde iki `consume` metodu bulunuyor. Bu, kod okunabilirliğini azaltır ve bakım zorluğu yaratır.",
+     "suggestion": "Sadece bir `consume` metodu tutun ve gerekirse ortak mantığı bir yardımcı fonksiyona taşıyın."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 2975,
+    "output_tokens": 1878
+   }
+  },
+  "09_tldextract_cache": {
+   "seconds": 13.7,
+   "findings": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış namespace’e cache kaydediliyor",
+     "explanation": "Cache’ı kaydederken sabit \"urls\" namespace’i kullanılıyor. Bu, farklı fonksiyonlar için aynı cache key’i paylaşmasına ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "self.set(namespace=namespace, key=key_args, value=result) şeklinde, fonksiyonun aldığı namespace parametresini kullanın."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 179,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Cache dizini oluşturulurken dosya yolu kullanılıyor",
+     "explanation": "_make_dir(cache_filepath) çağrısı, cache dosyasının tam yolunu veriyor. _make_dir genellikle dizin yolunu bekler; dosya yolunu verildiğinde dizin oluşturulmayabilir veya dosya oluşturulabilir, bu da cache’ı kaydetme sırasında hatalara yol açar.",
+     "suggestion": "Cache dosyasının bulunduğu dizini elde etmek için os.path.dirname(cache_filepath) kullanın: _make_dir(os.path.dirname(cache_filepath))."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1089,
+    "output_tokens": 608
+   }
+  },
+  "10_flask_minify_endpoint": {
+   "seconds": 10.3,
+   "findings": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 71,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Request nesnesine bağlam dışı erişim",
+     "explanation": "Yeni eklenen `endpoint` property’i, `self.app.app_context()` içinde `request.endpoint`’e erişmeye çalışıyor. Ancak `request` nesnesi yalnızca bir **request context** içinde geçerlidir. `app_context()` yalnızca uygulama bağlamını açar; request bağlamı açılmaz. Bu nedenle, `endpoint` property’i request bağlamı olmayan bir ortamda çağrıldığında `RuntimeError: Working outside of request context` hatası oluşur.",
+     "suggestion": "Eğer endpoint bilgisi yalnızca request bağlamı içinde kullanılacaksa, property’i `request_context()` içinde açmak gerekir. Örneğin:\n\n```python\n@property\ndef endpoint(self):\n    '''Current response endpoint, failsafe.'''\n    if request:\n        return request.endpoint or ''\n    return ''\n```\n\nYa da `app.app_context()` yerine `app.test_request_context()` veya `app.request_context()` kullanarak geçici bir request bağlamı oluşturabilirsiniz. Alternatif olarak, bu property’i yalnızca request bağlamı içinde çağrılacak şekilde belgelendirin ve dışarıdan çağrılmasını engelleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 609,
+    "output_tokens": 473
+   }
+  },
+  "11_precommit_sorter": {
+   "seconds": 16.7,
+   "findings": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Boş dosyalarda gereksiz satır eklenmesi",
+     "explanation": "Kod, dosya boş olduğunda `after_string` değerini `b'\n'` olarak oluşturur. Bu, boş dosyayı bir satır içeren dosya olarak değiştirir ve `FAIL` döndürür. Kullanıcılar boş dosyaların değişmediğini bekleyebilir, bu da beklenmeyen davranışa yol açar.",
+     "suggestion": "Boş dosya durumunu kontrol ederek `after_string`'i boş bırakmak veya dosyanın zaten boş olup olmadığını kontrol etmek için bir koşul ekleyin. Örneğin:\n\n```python\nif not after:\n    after_string = b''\nelse:\n    after_string = b'\\n'.join(after) + b'\\n'\n```\nBu sayede boş dosyalar değişmeden kalır."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 791,
+    "output_tokens": 781
+   }
+  },
+  "12_syrupy_location": {
+   "seconds": 8.1,
+   "findings": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış substring kontrolü",
+     "explanation": "matches_snapshot_location metodu, snapshot_location içinde self.filename'in olup olmadığını kontrol ediyor. Bu, dosya adının bir kısmının başka bir yolun içinde geçmesi durumunda yanlış eşleşmeye yol açabilir. Örneğin, \"foo.py\" dosyası için \"bar/foo.py.txt\" gibi bir yol geçerli kabul edilebilir.",
+     "suggestion": "Dosya yolunun tam eşleşmesini sağlamak için pathlib.Path ile karşılaştırma yapılmalı veya os.path.normpath/abspath kullanılarak tam yol kontrolü yapılmalı. Örneğin:\n\n```python\nfrom pathlib import Path\n\n    def matches_snapshot_location(self, snapshot_location: str) -> bool:\n        return Path(self.filename).resolve() == Path(snapshot_location).resolve()\n```\n\nBu, dosya adının tam yolunu karşılaştırarak yanlış eşleşmeleri önler."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 554,
+    "output_tokens": 366
+   }
+  },
+  "13_genrss_image": {
+   "seconds": 7.3,
+   "findings": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımsız değişken kullanımı",
+     "explanation": "Kodda `image` adlı bir değişken referans alınıyor, ancak bu değişken hiçbir yerde tanımlanmamış. Muhtemelen burada `channel_image` değişkeni kastedilmiş.",
+     "suggestion": "Satır 103’teki `image` ifadesini `channel_image` ile değiştirin. Böylece oluşturulan `Image` nesnesi doğru şekilde kanal öğesine eklenir."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1054,
+    "output_tokens": 302
+   }
+  },
+  "14_datastore_id_or_name": {
+   "seconds": 9.3,
+   "findings": [],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 651,
+    "output_tokens": 418
+   }
+  },
+  "15_slack_events_headers": {
+   "seconds": 26.1,
+   "findings": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 91,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası başlığı eksik olduğunda int() hatası",
+     "explanation": "Kod, `req_timestamp = request.headers.get('X-Slack-Request-Timestamp')` ile başlığı alıyor ancak başlık yoksa `None` döner. Daha sonra `int(req_timestamp)` çağrısı yapılır; bu, `None` için `TypeError` fırlatır ve sunucu 500 hatası verir.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse uygun hata yanıtı döndürün. Örneğin:\n```python\nreq_timestamp = request.headers.get('X-Slack-Request-Timestamp')\nif not req_timestamp:\n    return make_response(\"Missing timestamp\", 400)\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman damgası doğrulamasında negatif değerler",
+     "explanation": "Kod, `abs(time() - int(req_timestamp)) > 60 * 5` ile 5 dakikalık pencereyi kontrol ediyor. Ancak `time()` fonksiyonu `time` modülünden çağrılmalı; eğer `time` başka bir nesne ise hata oluşabilir. Ayrıca `time()` yerine `time.time()` kullanmak daha açık olur.",
+     "suggestion": "İmportları netleştirip `time.time()` kullanın ve `time` adının başka bir değişkenle çakışmadığından emin olun."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 99,
+     "category": "security",
+     "severity": "high",
+     "title": "İmzayı doğrulama fonksiyonunun güvenlik kontrolü eksik",
+     "explanation": "Kod, `self.verify_signature(req_timestamp, req_signature)` çağrısı yapıyor ancak bu fonksiyonun nasıl çalıştığı görünmüyor. Eğer bu fonksiyon HMAC doğrulamasını yapmıyorsa, kötü niyetli istekler kabul edilebilir.",
+     "suggestion": "`verify_signature` fonksiyonunun HMAC-SHA256 doğrulamasını içerdiğinden emin olun ve testlerle doğrulayın. Ayrıca `req_signature` başlığının varlığını kontrol edin."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 99,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İmzayı kontrol etmeden önce başlık eksikliği",
+     "explanation": "Eğer `X-Slack-Signature` başlığı yoksa `req_signature` `None` olur ve `verify_signature` fonksiyonu beklenmeyen davranış sergileyebilir.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse 400/403 yanıtı döndürün."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "JSON ayrıştırma hatası için hata yakalama eksik",
+     "explanation": "`json.loads(request.data.decode('utf-8'))` çağrısı geçersiz JSON geldiğinde `JSONDecodeError` fırlatır ve sunucu 500 hatası verir.",
+     "suggestion": "Bu çağrıyı `try/except` bloğuna alın ve `400 Bad Request` yanıtı döndürün."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 109,
+     "category": "readability",
+     "severity": "low",
+     "title": "Challenge kontrolü okunabilirlik açısından iyileştirilebilir",
+     "explanation": "`if \"challenge\" in event_data:` ifadesi, Slack’in URL doğrulama isteğini kontrol eder. Daha açıklayıcı bir değişken adı veya yorum eklenebilir.",
+     "suggestion": "Örneğin:\n```python\nif event_data.get(\"challenge\"):\n    return make_response(event_data[\"challenge\"], 200, {\"content_type\": \"application/json\"})\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 115,
+     "category": "readability",
+     "severity": "low",
+     "title": "Event tipinin doğrudan erişimi",
+     "explanation": "`event_type = event_data[\"event\"][\"type\"]` ifadesi, `event_data` içinde `event` anahtarının varlığını varsayar. Eksikse `KeyError` fırlatır.",
+     "suggestion": "`event_data.get(\"event\", {}).get(\"type\")` şeklinde güvenli erişim kullanın veya eksik durumda uygun hata yanıtı döndürün."
+    }
+   ],
+   "error": null,
+   "model_used": "gpt-oss:20b",
+   "stats": {
+    "input_tokens": 1070,
+    "output_tokens": 1237
+   }
+  }
+ }
+}
