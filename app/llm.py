@@ -98,6 +98,23 @@ def response_format(model: str, schema: type[BaseModel], mode: str) -> dict | st
     return "json" if mode == "json" else schema.model_json_schema()
 
 
+def ollama_settings(model: str, think: str = "", num_predict: int = 0) -> tuple[str | None, int]:
+    """(düşünme seviyesi, cevap sınırı) — model seçimi ölçümündeki ayarlar (docs/model-secimi.md, eval/kaggle_bench.py).
+
+    gpt-oss cevaptan önce düşünür ve düşündüğü metin de cevap sınırından yer. Ölçümde "low" seviye ve 4096 token
+    kullanıldı; botun eski sınırı 2048 olsaydı uzun düşünen istemlerde JSON yarıda kesilebilirdi. Diğer modeller
+    (7B, ince ayarlı sürümler) İP2'deki gibi düşünmeden ve 2048 token sınırıyla çalışır.
+    think: "" otomatik, "off" kapalı ya da seviye. num_predict: 0 otomatik.
+    """
+    if think == "off":
+        level = None
+    elif think:
+        level = think
+    else:
+        level = "low" if model.rsplit("/", 1)[-1].startswith("gpt-oss") else None
+    return level, num_predict or (4096 if level else 2048)
+
+
 class OllamaClient:
     """Bilgisayarda çalışan yerel model (Ollama). Kod hiçbir dış servise gönderilmez.
 
@@ -110,7 +127,8 @@ class OllamaClient:
         self.model = model
         self.timeout_s = timeout_s
         self.num_ctx = num_ctx
-        self.name = f"ollama/{model}"
+        self.think, self.num_predict = ollama_settings(model, config.OLLAMA_THINK, config.OLLAMA_NUM_PREDICT)
+        self.name = f"ollama/{model}" + (f" (think={self.think})" if self.think else "")
         self.last_stats: dict = {}  # son çağrının süre ve token bilgileri (değerlendirme için)
 
     async def generate_json(self, system: str, prompt: str, schema: type[T]) -> T:
@@ -123,12 +141,15 @@ class OllamaClient:
             # temperature 0: aynı girdiye her seferinde aynı cevap (deneylerin tekrarlanabilmesi için)
             # num_predict: cevap uzunluğu sınırı. 10 bulgu ~1500 token tutar; model aynı bulguyu tekrar edip
             # döngüye girerse 10 dk beklemek yerine burada kesilir (bozuk JSON hatası olarak kaydedilir).
-            "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx, "num_predict": 2048},
+            # Düşünen modelde sınır daha geniş (ollama_settings).
+            "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx, "num_predict": self.num_predict},
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
         }
+        if self.think:
+            body["think"] = self.think  # düşünce ayrı alanda (message.thinking) gelir, content yalnızca JSON
         async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout_s) as http:
             response = await http.post("/api/chat", json=body)
             response.raise_for_status()

@@ -33,8 +33,9 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
 _DEFAULT_MODELS = {
     # 3.5-flash + low: test PR'da 3.8-flash ile aynı bulgular, ~7 sn (3.8 ücretsiz katmanda sık 503 veriyor)
     "gemini": "gemini-3.5-flash",
-    # İnce ayar yapılan temel model; ince ayarlı sürüm Ollama'ya başka bir adla yüklenir
-    "ollama": "qwen2.5-coder:7b",
+    # Ana model (docs/model-secimi.md, 10 Aralık 2026): 13,4 GB, 16 GB'lık bir ekran kartına sığar.
+    # Eski ince ayar deneyleri qwen2.5-coder:7b ve pr-reviewer-7b-* ile LLM_MODEL verilerek tekrarlanabilir.
+    "ollama": "gpt-oss:20b",
 }
 LLM_MODEL = (os.getenv("LLM_MODEL") or _DEFAULT_MODELS.get(LLM_PROVIDER, "")).strip()
 LLM_THINKING_LEVEL = os.getenv("LLM_THINKING_LEVEL", "low").strip().lower()
@@ -56,6 +57,12 @@ OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "8192"))  # bağlam penceresi (
 OLLAMA_FORMAT = os.getenv("OLLAMA_FORMAT", "auto").strip().lower()
 if OLLAMA_FORMAT not in {"auto", "schema", "json"}:
     raise RuntimeError(f"OLLAMA_FORMAT geçersiz: {OLLAMA_FORMAT!r} (auto, schema veya json olmalı)")
+# Düşünen modellerde (gpt-oss) düşünme seviyesi: boş = otomatik (gpt-oss'ta low), off, low, medium, high
+OLLAMA_THINK = os.getenv("OLLAMA_THINK", "").strip().lower()
+if OLLAMA_THINK not in {"", "off", "low", "medium", "high"}:
+    raise RuntimeError(f"OLLAMA_THINK geçersiz: {OLLAMA_THINK!r} (boş, off, low, medium veya high olmalı)")
+# Cevap uzunluğu sınırı (token). 0 = otomatik: düşünen modelde 4096, diğerlerinde 2048. Nedeni: app/llm.py ollama_settings
+OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "0"))
 
 # RAG: repodaki ilgili kodu bulup prompta ekler. Kapalıyken bot İP2'deki gibi sadece diff'e bakar.
 RAG_ENABLED = os.getenv("RAG_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
