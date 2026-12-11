@@ -71,6 +71,10 @@ RAG_TOKEN_BUDGET = int(os.getenv("RAG_TOKEN_BUDGET", "2000"))
 # Embedding modeli de Ollama'da yerel çalışır; kod bilgisayardan çıkmaz
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text").strip()
 
+# Doğrulayıcı ajan (app/agents.py): inceleyicinin bulgularını ikinci bir model çağrısıyla koda karşı kontrol eder,
+# kanıtı olmayanları eler. Deney aşamasında, varsayılan kapalı. Açılınca inceleme süresi yaklaşık iki katına çıkar.
+VERIFIER_ENABLED = os.getenv("VERIFIER_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
 # Vektör veritabanı (docker-compose.yml: PostgreSQL + pgvector)
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost").strip()
 POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))

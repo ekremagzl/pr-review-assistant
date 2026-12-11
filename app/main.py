@@ -8,6 +8,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
 from app import config
+from app.agents import verify_findings
 from app.github_client import get_installation_token, get_pr_diff, new_http_client, post_pr_comment, post_pr_review
 from app.github_events import REVIEW_ACTIONS, PullRequestEvent, parse_pull_request_event
 from app.history import ReviewRecord, save_review
@@ -138,14 +139,22 @@ async def run_review(pr_event: PullRequestEvent) -> None:
                     "Birkaç dakika sonra PR'ı kapatıp yeniden açarak tekrar deneyebilirsiniz.",
                 )
                 return
-            duration = time.perf_counter() - started
             # Ad incelemeden SONRA okunur: ana model yoğunsa cevabı yedek model vermiş olabilir
             record.model = llm.name
             model_name = f"{llm.name} + RAG ({rag_parts} bağlam parçası)" if rag_parts is not None else llm.name
-            logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings), duration, model_name)
+            logger.info("İnceleme bitti: %d bulgu, %.1f sn (%s)", len(result.findings),
+                        time.perf_counter() - started, model_name)
 
             # 9. Doğrulama katmanı: diff'te olmayan dosya/satıra yazılan ve tekrar eden bulguları ele
             result, rejected = validate_result(result, diff)
+
+            # 9b. Doğrulayıcı ajan (açıksa): kalan bulguları koda karşı kontrol eder, kanıtı olmayanları eler
+            if config.VERIFIER_ENABLED and result.findings:
+                result, dropped = await verify_findings(diff, result, llm, context)
+                rejected += dropped
+                model_name += " + doğrulayıcı ajan"
+                logger.info("Doğrulayıcı ajan: %d bulgu elendi, %d kaldı", len(dropped), len(result.findings))
+            duration = time.perf_counter() - started
             for r in rejected:
                 logger.info("Elendi (%s): %s:%s %s", r.reason, r.finding.file, r.finding.line, r.finding.title)
             record.summary, record.rejected_count = result.summary, len(rejected)

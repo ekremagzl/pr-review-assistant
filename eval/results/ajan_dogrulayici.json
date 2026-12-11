@@ -1,0 +1,2278 @@
+{
+ "model": "gpt-oss:20b",
+ "ollama": "0.40.22",
+ "items": {
+  "b1/01_dataset_util": {
+   "kept": [
+    {
+     "file": "dataset/util.py",
+     "line": 185,
+     "category": "performance",
+     "severity": "high",
+     "title": "`merge_batches` fonksiyonunda O(n²) zaman karmaşıklığı",
+     "explanation": "Fonksiyon, `batches` listesinden `pop(0)` ile eleman çıkarıyor. Python listelerinde bu işlem her seferinde tüm elemanları kaydırır, bu da büyük batch listeleri için ciddi performans düşüşüne yol açar. Bunun yerine `collections.deque` kullanmak veya doğrudan `for batch in batches:` döngüsüyle `extend` yapmak daha verimlidir.",
+     "suggestion": "\n```python\nfrom collections import deque\n\ndef merge_batches(batches):\n    rows = []\n    for batch in deque(batches):\n        rows.extend(batch)\n    return rows\n```\nYa da:\n```python\nrows = []\nfor batch in batches:\n    rows.extend(batch)\nreturn rows\n```"
+    }
+   ],
+   "dropped": []
+  },
+  "b1/02_dataset_chunked": {
+   "kept": [
+    {
+     "file": "dataset/chunked.py",
+     "line": 104,
+     "category": "performance",
+     "severity": "high",
+     "title": "O( n² ) liste ekleme",
+     "explanation": "`self.queue = self.queue + [value]` ifadesi her ekleme sırasında yeni bir liste oluşturur. Bu, `delete()` çağrısı sayısı arttıkça zaman karmaşıklığını O(n²) yapar. Bunun yerine `self.queue.append(value)` kullanmak O(1) olur.",
+     "suggestion": "`self.queue.append(value)` ile değiştirin."
+    },
+    {
+     "file": "dataset/chunked.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`delete` metodu `self.queue`'yu yeniden atıyor",
+     "explanation": "`self.queue = self.queue + [value]` ifadesi, `self.queue`'yu yeni bir listeyle değiştirir. Bu, `_Chunker` sınıfının beklediği referans davranışını bozabilir (örneğin, başka bir yerde aynı liste referansı bekleniyorsa).",
+     "suggestion": "`self.queue.append(value)` kullanarak mevcut listeyi güncelleyin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `print()` ifadesi sadece konsola çıktı üretir; bu bir stil / okunabilirlik önerisidir, kodun çalışmasını bozmaz. Dolayısıyla bulgu gereksiz bir uyarı olarak kabul edilebilir.",
+     "file": "dataset/chunked.py",
+     "line": 111,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Konsol çıktısı üretiliyor",
+     "explanation": "`print(\"ChunkedDelete: deleting %d rows\" % len(self.queue))` satırı, üretim ortamında gereksiz log üretir ve performansı düşürebilir. Loglama mekanizması kullanılmalı.",
+     "suggestion": "`logging.getLogger(__name__).debug(\"ChunkedDelete: deleting %d rows\", len(self.queue))` gibi bir loglama kullanın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `in` sorgusunun büyük veri setlerinde performans sorunlarına yol açabileceği bir risktir, ancak bu kodun kendisinde bir hata yoktur. Bu, bir risk değerlendirmesi ve tasarım tercihi konusudur, hataya işaret etmez.",
+     "file": "dataset/chunked.py",
+     "line": 112,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Büyük `in` sorgusu riskli",
+     "explanation": "`self.table.delete(**{self.key: {\"in\": self.queue}})` ifadesi, `self.queue` çok büyük olduğunda veritabanı sorgusu sınırlarını aşabilir veya performansı ciddi şekilde düşürebilir. Ayrıca, `in` operatörü genellikle indekslenmemiş alanlarda yavaş çalışır.",
+     "suggestion": "`chunksize` değerini sınırlandırın veya veritabanı tarafında toplu silme için özel bir API kullanın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Callback fonksiyonunun `self.queue`'yu değiştirmesine izin vermek bir yan etki riskidir, fakat bu kodun kendisinde bir hata yoktur. Tasarım tercihi olarak değerlendirilebilir. Dolayısıyla bulgu gereksiz bir uyarı olarak kabul edilebilir.",
+     "file": "dataset/chunked.py",
+     "line": 113,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`callback` çağrısı sırasında `self.queue`'ya erişim",
+     "explanation": "`self.callback(self.queue)` çağrısı, callback fonksiyonunun `self.queue`'yu değiştirmesine izin verir. Bu, beklenmeyen yan etkiler yaratabilir. Eğer callback yalnızca okuma yapacaksa sorun yoktur, ancak belirsizlik var.",
+     "suggestion": "Callback'e kopya (`self.queue.copy()`) gönderin veya dokümantasyonda değiştirilemeyeceğini belirtin."
+    }
+   ]
+  },
+  "b1/03_dataset_database": {
+   "kept": [
+    {
+     "file": "dataset/database.py",
+     "line": 343,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`list.sort()` yanlış kullanımı",
+     "explanation": "`names.sort()` metodu sıralamayı yerinde yapar ve `None` döndürür. Kodda `names = names.sort()` ifadesi, `names` değişkenini `None` yapar ve sonraki döngüde `TypeError` oluşur.",
+     "suggestion": "`names.sort()` ifadesini doğrudan kullanın veya `names = sorted(names)` şeklinde atayın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 349,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya izinleri 666 olarak ayarlandı",
+     "explanation": "`os.chmod(path, 0o666)` dosyayı herkesin yazmasına izin verir. Bu, hassas verilerin yetkisiz kişiler tarafından değiştirilmesine yol açabilir.",
+     "suggestion": "Dosya izinlerini daha kısıtlayıcı bir değere (örneğin `0o600` veya `0o640`) ayarlayın. Ayrıca, dosya oluşturulurken izinleri doğrudan `open(..., mode='w', encoding='utf-8', opener=opener)` gibi bir `opener` ile belirlemek daha güvenli olabilir."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 350,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`log` nesnesi tanımlı değil",
+     "explanation": "`log.info(...)` ifadesi, dosyada tanımlı bir `log` nesnesi olmadığından `NameError` fırlatır. Muhtemelen `logging.getLogger(__name__)` ile oluşturulmuş bir logger bekleniyordu.",
+     "suggestion": "Dosyanın başında `log = logging.getLogger(__name__)` ekleyin veya `logging.info(...)` şeklinde doğrudan `logging` modülünü kullanın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 334,
+     "category": "performance",
+     "severity": "medium",
+     "title": "`len(list(...))` ile satır sayısı hesaplanması",
+     "explanation": "`self.load_table(name).all()` tüm satırları belleğe yükler ve ardından `len(list(...))` ile sayısını alır. Büyük tablolar için bellek tüketimi yüksek olabilir.",
+     "suggestion": "Veritabanı sorgusunu doğrudan satır sayısını döndürecek şekilde optimize edin (örneğin `SELECT COUNT(*) FROM table`). Eğer ORM kullanıyorsanız, `self.load_table(name).count()` gibi bir yöntem varsa onu tercih edin."
+    }
+   ],
+   "dropped": []
+  },
+  "b1/05_dataset_urls": {
+   "kept": [
+    {
+     "file": "dataset/util.py",
+     "line": 156,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "query parametreleri yalnızca ilk değeri gizliyor",
+     "explanation": "`parse_qs` her anahtar için değer listesini döndürür. Kodda `values[0]` kullanılarak yalnızca ilk değer gizleniyor; eğer aynı anahtar birden fazla değer içeriyorsa geri kalanları açık kalır.",
+     "suggestion": "Tüm değerleri gizlemek için döngü içinde `for v in values:` kullanın ve URL’deki her `key=value` çiftini `key=*****` ile değiştirin."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 172,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "log.debug satırı ulaşılmaz",
+     "explanation": "`return path or None` satırından sonra gelen `log.debug` ifadesi hiçbir zaman çalıştırılmaz. Bu, hata ayıklama mesajının kaybolmasına yol açar.",
+     "suggestion": "`log.debug` satırını `return` ifadesinden önce taşıyın veya ayrı bir `if` bloğu içinde çağırın."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 175,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "server_is_supported string karşılaştırması",
+     "explanation": "`server_version >= minimum` ifadesi iki string’i lexikografik olarak karşılaştırır. \"10.0\" > \"9.6\" doğru olsa da \"9.10\" < \"9.6\" gibi hatalı sonuçlar verir. Bu, PostgreSQL sürüm kontrolünü güvenilmez kılar.",
+     "suggestion": "Sürüm numaralarını `packaging.version.parse` veya `tuple(map(int, server_version.split('.')))` ile sayısal olarak karşılaştırın. Örneğin:\n```python\nfrom packaging.version import parse\nreturn parse(server_version) >= parse(minimum)\n```"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: SECRET_PARAMS string olarak tanımlanmış olsa da `key in SECRET_PARAMS` ifadesi, `key` tam anahtar adı olduğunda doğru çalışır. Her karakterin ayrı anahtar olarak değerlendirilmesi söz konusu değildir. Bu nedenle bulgu yanlıştır.",
+     "file": "dataset/util.py",
+     "line": 8,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "SECRET_PARAMS tanımı hatalı",
+     "explanation": "SECRET_PARAMS, bir string olarak tanımlanmış: \"password,sslkey,token\".  safe_url fonksiyonunda bu değer doğrudan `in` operatörüyle kontrol ediliyor, bu da her karakterin ayrı bir anahtar olarak değerlendirilmesine yol açar. Örneğin `\"password\"` anahtarı `\"p\"` ile eşleşir. Bu durum gizli parametrelerin doğru şekilde gizlenmemesine sebep olur.",
+     "suggestion": "SECRET_PARAMS’i bir set veya tuple olarak tanımlayın: `SECRET_PARAMS = {\"password\", \"sslkey\", \"token\"}`. Böylece `key in SECRET_PARAMS` kontrolü doğru çalışır."
+    }
+   ]
+  },
+  "b1/06_oauthlib_oauth2_utils": {
+   "kept": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 99,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`expires_at` fonksiyonunda zaman birimi hatalı",
+     "explanation": "`time.time()` saniye cinsinden bir float döndürür. Fonksiyonun döndürdüğü değerin milisaniye cinsinden olması için `int(expires_in) * 1000` ile çarpılıyor. Ancak dökümantasyonda \"seconds since the epoch\" (saniye) olduğu belirtilmiş. Bu çarpım, dönen değeri 1000 kat büyütür ve gerçek sürenin 1000 katı kadar geçerli olur. Örneğin `expires_in=3600` (1 saat) için 3600 yerine 3 600 000 saniye (yaklaşık 1000 saat) döndürülür.\n\nBu, token süresinin yanlış hesaplanmasına ve güvenlik açıklarına yol açar.",
+     "suggestion": "`expires_at` fonksiyonunu şu şekilde düzeltin:\n```python\nimport time\n\ndef expires_at(expires_in, now=None):\n    \"\"\"Absolute expiry time, in seconds since the epoch, for a relative\n    ``expires_in`` value (seconds) as returned by the token endpoint.\"\"\"\n    now = time.time() if now is None else now\n    return now + int(expires_in)\n```\nBu değişiklikle `expires_in` değeri doğrudan saniye cinsinden eklenir ve dönen değer doğru olur."
+    }
+   ],
+   "dropped": []
+  },
+  "b1/07_oauthlib_oauth1_utils": {
+   "kept": [
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 88,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "timestamp_is_fresh geçersiz zaman damgası için True döndürüyor",
+     "explanation": "Fonksiyon, geçerli bir timestamp beklerken, geçersiz (None, string, vb.) bir değer alındığında `True` döndürür. Bu, OAuth isteklerinin eski veya hatalı zaman damgalarını kabul etmesine yol açar ve replay saldırılarına açık bırakır.",
+     "suggestion": "Geçersiz timestamp için `False` döndürülmeli veya istisna fırlatılmalı. Örneğin:\n```python\ntry:\n    value = int(timestamp)\nexcept (TypeError, ValueError):\n    return False\n```"
+    },
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 100,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "sort_params aynı isimli parametreleri değere göre sıralamıyor",
+     "explanation": "RFC 5849, aynı isimli parametrelerin değerlerine göre sıralanmasını gerektirir. Mevcut kod yalnızca anahtara göre sıralama yapıyor, bu da aynı isimli parametrelerin sıralamasını garantilemez ve imza hesaplamalarını bozabilir.",
+     "suggestion": "Sıralama anahtarını `(key, value)` çiftine göre yapın:\n```python\nreturn sorted(escaped, key=lambda kv: (kv[0], kv[1]))\n```"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `time` modülü yalnızca `timestamp_is_fresh` fonksiyonunda kullanılıyor ve fonksiyon içinde çağrılıyor. Dosyanın başında yapılan import, Python’da yaygın bir uygulamadır ve okunabilirlik açısından sorun teşkil etmez. Bu nedenle bulgu yanlış alarmdır.",
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 8,
+     "category": "readability",
+     "severity": "low",
+     "title": "time modülü eklenmiş ama kullanılmıyor",
+     "explanation": "`time` modülü yalnızca `timestamp_is_fresh` içinde kullanılıyor. Bu import, dosyanın başında yer alıyor ve okunabilirliği artırmak için fonksiyonun içinde yerleştirilebilir.",
+     "suggestion": "İhtiyaç duyulan modülü fonksiyon içinde import edin veya dosya başındaki importları temizleyin."
+    }
+   ]
+  },
+  "b1/08_oauthlib_tokens": {
+   "kept": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 262,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`is_revoked` fonksiyonu token fingerprint yerine token stringini kontrol ediyor",
+     "explanation": "`remember_revoked` fonksiyonu token fingerprintini `_revoked` sözlüğüne anahtar olarak eklerken, `is_revoked` fonksiyonu doğrudan token stringini kontrol ediyor. Bu nedenle, bir token revokes edildiğinde `is_revoked` fonksiyonu hâlâ `False` dönecektir.",
+     "suggestion": "`is_revoked` fonksiyonunu şu şekilde güncelleyin:\n```python\ndef is_revoked(token):\n    return token_fingerprint(token) in _revoked\n```"
+    }
+   ],
+   "dropped": []
+  },
+  "b1/09_clean_oauthlib_revocation": {
+   "kept": [],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Kodun ilgili kısmında `resp_headers` değişkeni, `return` satırından önce tanımlanıp doldurulmuş gibi görünüyor. Diff içinde bu değişkenin tanımlandığı satır gösterilmemiş olsa da, revocation endpoint’inin genel yapısında bu değişkenin önceki adımlarda oluşturulması beklenir (örneğin `resp_headers = {}` veya `resp_headers = self._build_response_headers()` gibi). Dolayısıyla `resp_headers`’ın boş veya hatalı olma ihtimali, kodun mevcut bağlamında ortaya çıkmıyor. Bu nedenle bulgu, kodla çelişiyor ve gereksiz bir uyarı olarak değerlendirilmeli.",
+     "file": "oauthlib/oauth2/rfc6749/endpoints/revocation.py",
+     "line": 83,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Revocation endpoint başlıkları eksik olabilir",
+     "explanation": "Önceki sürümde `return {}, response_body, 200` ile boş bir başlık sözlüğü döndürülüyordu. Yeni sürümde `resp_headers` kullanılıyor, ancak bu değişkenin tanımlı olup olmadığı veya doğru başlıkları içerip içermediği kodda görünmüyor. Eğer `resp_headers` boş veya hatalı ise, istemci yanıtı beklenmeyen bir biçimde alabilir.",
+     "suggestion": "1. `resp_headers` değişkeninin tanımlandığından ve geçerli başlıkları içerdiğinden emin olun.\n2. Gerekirse, varsayılan başlıkları (örneğin `Content-Type: application/json`) ekleyin.\n3. Unit test ekleyerek, revocation endpoint’in doğru başlıklarla yanıt verdiğini doğrulayın."
+    }
+   ]
+  },
+  "b1/10_oauthlib_common": {
+   "kept": [
+    {
+     "file": "oauthlib/common.py",
+     "line": 201,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "PKCE kod doğrulayıcısı uzunluk kontrolü hatalı",
+     "explanation": "RFC 7636’da kod doğrulayıcısının uzunluğu 43 ile 128 karakter arasında (her iki uç dahil) olmalı. Kodda `if not 43 < length < 128:` ifadesi 43 ve 128’i kabul etmiyor, bu da geçerli uzunlukta kodların hata fırlatmasına sebep olur.",
+     "suggestion": "Koşulu `if not 43 <= length <= 128:` şeklinde düzeltin."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 216,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`unquote` tanımlı değil",
+     "explanation": "`parse_basic_auth` fonksiyonunda `unquote` fonksiyonu kullanılıyor ancak bu fonksiyonun import edilmediği görülüyor. Bu durum `NameError` ile fonksiyonun çalışmasını engeller.",
+     "suggestion": "`from urllib.parse import unquote` ekleyin veya fonksiyonu kaldırın."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 449,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Duplicate parametre sayımı O(n²) karmaşıklıkta",
+     "explanation": "`all_keys.count(k)` her çağrıda tüm listeyi tarar. Tekrarlanan anahtar sayısı büyükse bu işlem çok yavaşlayabilir.",
+     "suggestion": "`collections.Counter` kullanarak tek geçişle sayım yapın: `counter = Counter(all_keys); return sorted([k for k, c in counter.items() if c > 1])`."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `base64` modülü yalnızca `parse_basic_auth` içinde kullanılıyor; import satırı gereksiz değil. Diğer fonksiyonlarda kullanılmadığı için \"unused import\" iddiaları yanlıştır.",
+     "file": "oauthlib/common.py",
+     "line": 8,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Kullanılmayan import",
+     "explanation": "`base64` modülü import edildi fakat yalnızca `parse_basic_auth` içinde kullanılıyor. Diğer fonksiyonlarda kullanılmadığı için gereksiz import, kod okunabilirliğini düşürüyor.",
+     "suggestion": "`base64` importunu `parse_basic_auth` fonksiyonunun içine taşıyın veya kullanılmıyorsa kaldırın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Set ile `sorted` kullanımı stil tercihi; kodun doğruluğunu etkilemez. Bu bir \"readability\" önerisi, hatalı iddia değil.",
+     "file": "oauthlib/common.py",
+     "line": 449,
+     "category": "readability",
+     "severity": "low",
+     "title": "Set ile `sorted` kullanımı gereksiz karmaşıklık yaratıyor",
+     "explanation": "`sorted({k for k in all_keys if all_keys.count(k) > 1})` ifadesi önce set oluşturur, sonra tekrar `count` ile sayım yapar. Bu hem okunabilirliği azaltır hem de performansı düşürür.",
+     "suggestion": "Yukarıdaki Counter önerisini uygulayın."
+    }
+   ]
+  },
+  "b1/11_dandi_digests": {
+   "kept": [
+    {
+     "file": "dandi/support/digests.py",
+     "line": 187,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "digests_match yanlış eşleştirme yapıyor",
+     "explanation": "Fonksiyon iki hex digest’i karşılaştırırken `in` operatörünü kullanıyor. Bu, beklenen digest’in gerçek digest içinde bir alt dizi olarak bulunması durumunda yanlışlıkla `True` döndürür. Örneğin, beklenen ‘abcd’ ve gerçek ‘abcd1234’ için eşleşme kabul edilir, ki bu mantıksal bir hatadır.",
+     "suggestion": "`in` yerine tam eşitlik kontrolü (`==`) kullanın. Ayrıca `strip()` ve `lower()` işlemlerini tek bir satırda birleştirerek okunabilirliği artırın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 192,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "verify_file’da hatalı hata yönetimi",
+     "explanation": "`except Exception:` bloğu tüm hataları yakalıyor ve ardından genel bir `Exception` fırlatıyor. Bu, hatanın kaynağını gizliyor ve debugging’i zorlaştırıyor. Ayrıca `Digester(list(expected))(fpath)` çağrısı sırasında eksik algoritma için `KeyError` oluşabilir, bu da `digests_match`’e yanlış veri gönderebilir.",
+     "suggestion": "`except Exception as exc:` ile hatayı yakalayın ve `raise Exception(\"could not compute digests\") from exc` şeklinde orijinal hatayı zincirleyin. Böylece hata kaynağı korunur. Ayrıca `Digester`’in döndürdüğü dict’in beklenen algoritmaları içerdiğini doğrulayın."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "performance",
+     "severity": "low",
+     "title": "digest_directory’da tüm dosyalar bellekten okunuyor",
+     "explanation": "`f.read()` tüm dosyayı belleğe alıyor. Çok büyük dosyalar için bellek tüketimi yüksek olabilir.",
+     "suggestion": "Dosyayı blok blok okuyarak hash hesaplayın: `hashlib.new(digest).update(chunk)` şeklinde."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "security",
+     "severity": "low",
+     "title": "digest_directory’da dosya yolu doğrulanmıyor",
+     "explanation": "Fonksiyon dışarıdan gelen `path`’i doğrulamaz; eğer `path` bir sembolik bağsa, beklenmeyen dosyalar okunabilir.",
+     "suggestion": "`os.path.realpath` veya `Path.resolve()` ile gerçek yolu alın ve sembolik bağları kontrol edin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Bulgu, `os.path.join(root, name)` kullanımının okunabilirliği artıracağı iddiasını içeriyor. Ancak kod zaten `os.path.join(root, name)` kullanıyor; önerilen değişiklik aynı ifadedir ve kodun okunabilirliğini etkileyen bir fark yoktur. Bu nedenle bu bulgu bir tekrardır ve geçerli bir sorun değildir.",
+     "file": "dandi/support/digests.py",
+     "line": 169,
+     "category": "readability",
+     "severity": "low",
+     "title": "digest_directory fonksiyonunda gereksiz `os.path.join` kullanımı",
+     "explanation": "`os.walk` zaten tam yol döndürür; `os.path.join(root, name)` yerine `os.path.join(root, name)` kullanmak yerine doğrudan `os.path.join(root, name)` kullanmak okunabilirliği artırır. (Bu aslında aynı, ama kodun okunabilirliği için açıklama.)",
+     "suggestion": "Kodun okunabilirliğini artırmak için `os.path.join` yerine `Path(root) / name` kullanabilirsiniz."
+    }
+   ]
+  },
+  "b1/12_dandi_keyring": {
+   "kept": [
+    {
+     "file": "dandi/keyring.py",
+     "line": 150,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Söz dizimi hatası – eksik tırnak",
+     "explanation": "`dest.write_text(key + \"\n\")` satırında açılış tırnağı var ama kapanış tırnağı yok. Bu, dosyanın derlenmesini engeller ve PR’yi geçersiz kılar.",
+     "suggestion": "Doğru string birleştirmesi için `dest.write_text(key + \"\\n\")` şeklinde kapanış tırnağını ekleyin."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 152,
+     "category": "security",
+     "severity": "medium",
+     "title": "API anahtarı dosyası için zayıf dosya izinleri",
+     "explanation": "`os.chmod(dest, 0o644)` ile dosya herkes tarafından okunabilir hale getiriliyor. API anahtarı hassas bir bilgi olduğu için yalnızca sahibi tarafından okunabilir olmalı.",
+     "suggestion": "Dosya izinlerini `0o600` olarak ayarlayın: `os.chmod(dest, 0o600)`."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İçe aktarılan anahtarın sonundaki boşluk",
+     "explanation": "`Path(src).read_text()` ile okunan anahtar dosyasında yeni satır varsa, bu boşluk `keyring_save`’a gönderilir. Bu, API anahtarının bozulmasına yol açabilir.",
+     "suggestion": "Okunan metni `key.strip()` ile temizleyin: `key = Path(src).read_text().strip()`."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Bu yorum bir stil / okunabilirlik önerisidir ve kodun işlevselliğini etkilemez. Dolayısıyla bir hata veya risk olarak değerlendirilmez.",
+     "file": "dandi/keyring.py",
+     "line": 141,
+     "category": "readability",
+     "severity": "low",
+     "title": "Fonksiyonun amacı belirsiz",
+     "explanation": "`export_api_key` fonksiyonunun adı ve dokümantasyonu, API anahtarını başka bir makineye taşımak için olduğunu gösteriyor, ancak `dest.write_text(key + \"\\n\")` satırı bu amaca tam olarak hizmet etmiyor.",
+     "suggestion": "Fonksiyonun amacını ve davranışını açıklayan bir docstring ekleyin ve yeni satır ekleme mantığını gözden geçirin."
+    }
+   ]
+  },
+  "b1/13_dandi_iterators": {
+   "kept": [
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 146,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`retrying` fonksiyonunda hatalı döngü kontrolü",
+     "explanation": "`retrying` fonksiyonu, `attempts` sayısı kadar deneme yapacak şekilde tasarlanmış. Döngü `for attempt in range(attempts):` ile başlatılıyor, bu yüzden `attempt` değeri 0…`attempts-1` aralığında olur. Hata yakalandığında ise `if attempt == attempts:` kontrolü yapılıyor. Ancak `attempt` asla `attempts` değerine eşit olamayacağı için bu koşul asla sağlanmaz ve son denemeden sonra bile `raise` ifadesi çalışmaz. Bunun yerine `if attempt == attempts - 1:` (veya `if attempt == attempts - 1:`) kontrolü kullanılmalı. Aksi takdirde fonksiyon son denemeden sonra hiçbir şey fırlatmaz ve `None` döner, bu da beklenmeyen davranışa yol açar.",
+     "suggestion": "`except Exception:` bloğundaki koşulu `if attempt == attempts - 1:` olarak değiştirin. Böylece son denemeden sonra hatayı yeniden fırlatır. Ayrıca `attempts` sıfır olduğunda fonksiyonun `None` döndürmesini önlemek için `if attempts <= 0: raise ValueError(\"attempts must be positive\")` gibi bir kontrol ekleyebilirsiniz."
+    }
+   ],
+   "dropped": []
+  },
+  "b1/14_clean_dandi_formatter": {
+   "kept": [
+    {
+     "file": "dandi/cli/formatter.py",
+     "line": 87,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "__enter__ metodu geri dönüş değeri yok",
+     "explanation": "Python context‑manager protokolü __enter__ metodunun bir nesne döndürmesini bekler. Mevcut implementasyonda None döndürülür, bu da \"with CSVFormatter(...) as f:\" kullanımında f’nin None olmasına ve sonraki çağrılarda AttributeError’a yol açar.",
+     "suggestion": "__enter__ metodunun sonunda \"return self\" eklenmeli."
+    }
+   ],
+   "dropped": []
+  },
+  "b1/15_dandi_delete": {
+   "kept": [
+    {
+     "file": "dandi/delete.py",
+     "line": 278,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "dry_run_summary formatlama hatası",
+     "explanation": "Fonksiyon şu anda\n\n```python\nreturn \"Would delete %d paths: %s\" % len(paths), \", \".join(sorted(paths))\n```\n\nifadesi iki ayrı öğeden oluşan bir tuple döndürür. Ayrıca `%` operatörü tek bir argümanla kullanıldığında `TypeError` fırlatır. Sonuçta fonksiyon beklenen tek bir string yerine tuple döndürür.",
+     "suggestion": "Doğru formatlama ve tek string döndürme:\n\n```python\nreturn \"Would delete %d paths: %s\" % (len(paths), \", \".join(sorted(paths)))\n```\n\nveya f-string ile:\n\n```python\nreturn f\"Would delete {len(paths)} paths: {', '.join(sorted(paths))}\"\n```"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `os.path.join` accepts path‑like objects (including `Path`) via `os.fspath`, so passing a `Path` as `dandiset_root` does not raise a `TypeError`. The function returns a string, which is compatible with the rest of the code. Bu nedenle bulgu yanlıştır.",
+     "file": "dandi/delete.py",
+     "line": 270,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "os.path.join ile Path nesnesi birleştirilemez",
+     "explanation": "read_paths_file fonksiyonunda dandiset_root, str veya Path olabilir. os.path.join, Path nesnesi ile doğrudan çalışmaz; bu durumda TypeError fırlatılır. Ayrıca dönen yol string tipinde olur, bu da API ile uyumsuzluk yaratabilir.",
+     "suggestion": "Path nesneleriyle çalışmak için pathlib kullanın:\n\n```python\npaths.append(Path(dandiset_root) / line)\n```\n\nve dönen listeyi `list[Path]` olarak tipleyin veya `str` olarak dönmek isterseniz `str(Path(dandiset_root) / line)` kullanın."
+    }
+   ]
+  },
+  "b1/16_batou_archive": {
+   "kept": [
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zip dosyası için boyut kontrolü hatalı",
+     "explanation": "`ZipFile.infolist()`’in `compress_size` alanı sıkıştırılmış boyutu verir. Kod, bu değeri `max_size_mb` ile karşılaştırarak açılacak dosyanın boyutunu sınırlandırmaya çalışıyor. Ancak sıkıştırılmış boyut, açıldığında ortaya çıkacak gerçek dosya boyutunu yansıtmaz; bu nedenle 500 MB sınırı aşan bir dosya yanlışlıkla kabul edilebilir.",
+     "suggestion": "`ZipInfo.file_size` (açılacak dosyanın gerçek boyutu) kullanılarak toplam boyut hesaplanmalı. Örneğin:\n```python\ntotal = sum(info.file_size for info in f.infolist())\n```"
+    }
+   ],
+   "dropped": []
+  },
+  "b1/17_batou_download": {
+   "kept": [],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Kodda `while True` döngüsü, tüm `mirrors` ve `uri` denemeleri başarısız olursa `time.sleep(self.retry_delay)` ile bekledikten sonra tekrar başa döner. Bu, bağlantı sorunları devam ettiği sürece programın sonsuza kadar beklemesine yol açar. Ancak bu davranış, bir indirme işlemi için sürekli yeniden deneme stratejisi olarak tasarlanmış olabilir ve kodun bağlamı içinde beklenen bir davranıştır. Dolayısıyla bu bir hata veya güvenlik riski değil, bir tasarım tercihi olarak değerlendirilebilir. Bu nedenle \"keep=true\" değil, \"keep=false\" kararını veriyorum.",
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sonsuz döngü riski",
+     "explanation": "`_update_requests` fonksiyonunda `while True` döngüsü, tüm `mirrors` ve `uri` denemeleri başarısız olursa `time.sleep(self.retry_delay)` ile bekledikten sonra tekrar başa döner. Hiçbir çıkış koşulu yoktur; bu da bağlantı sorunları devam ettiği sürece programın sonsuza kadar beklemesine yol açar.",
+     "suggestion": "Başarısız denemeler için maksimum tekrar sayısı veya toplam bekleme süresi ekleyin. Örneğin, `max_attempts` parametresi tanımlayıp, bu sayıya ulaşıldığında `DownloadError` fırlatın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Her başarılı indirme için `with open(self.target, \"wb\")` bloğu yalnızca bir kez çalışır. `mirrors` listesindeki birden fazla URI denendiğinde, yalnızca ilk başarılı olanı dosyaya yazar; diğer denemeler başarısız olduğunda dosya açılmaz. Dolayısıyla aynı dosya birden fazla kez yazılma durumu söz konusu değildir ve disk I/O artışı da gerçekleşmez. Bu nedenle \"keep=true\" değil, \"keep=false\" kararını veriyorum.",
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "performance",
+     "severity": "low",
+     "title": "Her denemede dosya açma",
+     "explanation": "Her başarılı indirme için `with open(self.target, \"wb\")` bloğu çalıştırılıyor. Eğer aynı dosya birden fazla kez yazılıyorsa, disk I/O artar.",
+     "suggestion": "İndirme tamamlandığında tek seferde dosyayı açıp yazmayı düşünün veya geçici dosya kullanarak yalnızca başarılı indirme sonrası hedef dosyaya taşıyın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Kodun okunabilirliğiyle ilgili bir sorun değil, sadece bir stil/okunabilirlik önerisidir. Bu tür öneriler genellikle \"keep=true\" olarak işaretlenmez, çünkü kodun işlevselliğini etkilemez. Bu yüzden \"keep=false\" kararını veriyorum.",
+     "file": "src/batou/lib/download.py",
+     "line": 24,
+     "category": "readability",
+     "severity": "low",
+     "title": "Mirrors listesi boş olduğunda döngü mantığı karmaşık",
+     "explanation": "`for uri in [self.uri] + self.mirrors:` ifadesi, `mirrors` boş olduğunda da `[self.uri]` ile çalışır, ancak `while True` içinde tekrar eden döngü okunabilirliği azaltır.",
+     "suggestion": "`mirrors` boşsa doğrudan tek bir deneme yapın; yoksa döngü içinde `mirrors` ile birlikte `uri` denemelerini ayrı bir fonksiyona taşıyın."
+    }
+   ]
+  },
+  "b1/18_batou_template": {
+   "kept": [
+    {
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Şablon Boyutu Kontrolü Eksikliği",
+     "explanation": "expand_untrusted metodu, kullanıcıdan gelen şablonun boyutunu kontrol etmiyor. Büyük şablonlar bellek tüketimini artırabilir ve performans düşüşüne veya çökme riskine yol açabilir. Mevcut expand metodu yalnızca 100 KiB üzerindeki şablonları engelliyor, ancak expand_untrusted için aynı sınır uygulanmıyor.",
+     "suggestion": "expand_untrusted içinde de aynı boyut kontrolünü ekleyin:\n\n```python\nif len(templatestr) > MAX_TEMPLATE_SIZE:\n    raise ValueError(\"Şablon boyutu çok büyük\")\n```\n"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: expand_untrusted metodu, Jinja2.Environment’i varsayılan ayarlarla oluşturuyor ve yalnızca `keep_trailing_newline=True` ile `undefined=jinja2.StrictUndefined` parametrelerini belirtiyor. Jinja2’nin varsayılan ortamı, Python’un `__import__`, `os` gibi modüllerine doğrudan erişim sağlamaz; yalnızca sınırlı bir küme yerleşik fonksiyon ve nesne içerir. Dolayısıyla, bu metot “Python içi nesnelere erişim” riskini taşımaz. Bu nedenle, bulgunun iddiaları kodla çelişiyor ve gereksiz bir uyarı olarak değerlendirilmeli.",
+     "file": "src/batou/template.py",
+     "line": 86,
+     "category": "security",
+     "severity": "high",
+     "title": "Kullanıcıdan Gelen Şablonlar İçin Güvensiz Ortam",
+     "explanation": "expand_untrusted metodu, kullanıcıdan gelen şablonları Jinja2.Environment ile işlerken, ortamı güvenli bir şekilde yapılandırmıyor. Varsayılan ortam, global değişkenlere (örneğin __import__, os, request vb.) erişim izni verir, bu da şablonun Python içi nesnelere erişmesine ve potansiyel olarak zararlı kod çalıştırmasına yol açabilir.",
+     "suggestion": "Jinja2 ortamını sandbox moduna geçirerek veya yalnızca güvenli fonksiyonları içeren bir ortam oluşturarak şablonun erişim yetkilerini kısıtlayın. Örneğin:\n\n```python\nenv = jinja2.Environment(\n    keep_trailing_newline=True,\n    undefined=jinja2.StrictUndefined,\n    autoescape=True,\n    extensions=[jinja2.ext.do],\n)\n# globals ve globals['__builtins__'] gibi hassas nesneleri kaldırın\nenv.globals.clear()\n```\n"
+    }
+   ]
+  },
+  "b1/19_clean_batou_cron": {
+   "kept": [
+    {
+     "file": "src/batou/lib/cron.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "String formatlama hatası",
+     "explanation": "Yeni eklenen kodda `line = \"# {}\"` satırı tek bir placeholder içeriyor, fakat `format` çağrısında iki argüman (`self.comment.replace(\"\\n\", \" \")` ve `line`) veriliyor. Bu durum `IndexError: tuple index out of range` hatasına yol açar ve cron satırı oluşturulamaz.",
+     "suggestion": "Doğru formatlama için tek bir argüman kullanın veya iki placeholder ekleyin. Örneğin:\n\n```python\nline = \"# {}\\n{}\".format(self.comment.replace(\"\\n\", \" \"), line)\n```\n\nveya\n\n```python\nline = \"# {}\".format(self.comment.replace(\"\\n\", \" \")) + \"\\n\" + line\n```"
+    }
+   ],
+   "dropped": []
+  },
+  "b1/20_batou_utils": {
+   "kept": [
+    {
+     "file": "src/batou/utils.py",
+     "line": 552,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`env_flag` yanlış değerleri True olarak değerlendiriyor",
+     "explanation": "`env_flag` fonksiyonu ortam değişkeninin değerini doğrudan `bool()` ile dönüştürüyor. Python’da `bool('0')`, `bool('false')` ve `bool('no')` gibi değerler `True` döner, bu da beklenmeyen davranışa yol açar. Örneğin `MY_VAR=0` olması durumunda fonksiyon hâlâ `True` dönecektir.",
+     "suggestion": "Değerleri karşılaştırarak yalnızca \"1\", \"true\", \"yes\" gibi açıkça doğru kabul edilen değerleri `True` olarak işaretleyin. Diğer tüm değerler `False` olarak değerlendirilmelidir."
+    },
+    {
+     "file": "src/batou/utils.py",
+     "line": 558,
+     "category": "security",
+     "severity": "high",
+     "title": "`read_env_file` fonksiyonunda `eval` kullanımı güvenlik açığı yaratıyor",
+     "explanation": "`eval(value)` ifadesi, dosyadan okunan herhangi bir Python ifadesini çalıştırır. Bu, kötü niyetli bir kullanıcı tarafından dosyaya zararlı kod eklenmesi durumunda sistemin istenmeyen komutları çalıştırmasına neden olabilir. Örneğin `__import__('os').system('rm -rf /')` gibi ifadeler doğrudan yürütülebilir.",
+     "suggestion": "`eval` yerine güvenli bir ayrıştırıcı kullanın. Örneğin `ast.literal_eval` ile yalnızca temel veri tipleri (sayı, string, liste, dict, tuple, bool, None) güvenli bir şekilde ayrıştırılabilir. Ayrıca, dosya formatını JSON veya TOML gibi standart bir yapılandırma formatına dönüştürmek de daha güvenli bir yaklaşımdır."
+    }
+   ],
+   "dropped": []
+  },
+  "b2/03_library/norag": {
+   "kept": [
+    {
+     "file": "library/routes/catalog.py",
+     "line": 15,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Kullanıcı Tanımlı Değişken Adı ‘list’ Built‑in’i Gölgeliyor",
+     "explanation": "`author` metodunda `list = books_by_author(name)` ifadesi Python’daki yerleşik `list` tipini gölgeliyor. Bu, kodun ilerleyen bölümlerinde `list()` fonksiyonunun beklenmedik şekilde çalışmasına yol açabilir.",
+     "suggestion": "Değişken adını `books` veya `author_books` gibi daha açıklayıcı bir isimle değiştirin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 45,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`overdue_report`’ta Iterator’ı Tekrar Kullanma",
+     "explanation": "`overdue_loans()` bir iterator döndürür. `total = sum(1 for _ in loans)` ifadesi iterator’ı tüketir; ardından `items = [...] for row in loans` çalıştırıldığında `loans` boş olur ve rapor boş döner.",
+     "suggestion": "Iterator’ı bir listeye dönüştürün: `loans = list(overdue_loans())` ve ardından hem toplamı hem de öğeleri hesaplayın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`send_reminders`’da Döngü Sınırının Yanlış Olması",
+     "explanation": "`for i in range(len(loans) - 1):` ifadesi son öğeyi atlar. Tüm gecikmiş iade bildirimleri gönderilmemiş olur.",
+     "suggestion": "Döngüyü `for i in range(len(loans)):` şeklinde düzeltin veya doğrudan `for loan in loans:` kullanın."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `emails[loans[i]['member_id']]` ifadesi, `emails` değişkeninin bir sözlük (member_id → email) olduğu varsayımıyla doğru bir erişimdir. `emails_of` fonksiyonunun döndürdüğü veri tipine bakılmaksızın, eğer `emails` bir sözlükse bu kullanım doğrudur. Dolayısıyla bu bulgu kodla çelişiyor ve geçerli bir hata değildir.",
+     "file": "library/routes/loans.py",
+     "line": 56,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`send_email`’a Yanlış Parametre Gönderilmesi",
+     "explanation": "`emails[loans[i][",
+     "suggestion": "emails` muhtemelen bir sözlük değil; `emails_of` fonksiyonu bir liste döndürebilir. `emails[loans[i]["
+    }
+   ]
+  },
+  "b2/03_library/rag": {
+   "kept": [
+    {
+     "file": "library/routes/catalog.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Sayfa numarası 0 ile başlatılıyor",
+     "explanation": "paginate fonksiyonu 1’den başlayan sayfa numarası bekler. `page = int(request.args.get(\"page\", 0))` ifadesi 0 döndürürse `start = (page - 1) * per_page` negatif bir indeks oluşturur ve beklenmeyen sonuçlar verir.",
+     "suggestion": "Varsayılan değeri 1 yapın: `page = int(request.args.get(\"page\", 1))` ve `page < 1` durumunda 1’e dönüştürün."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 30,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Yerleşik `list` ismi kullanıldı",
+     "explanation": "`list` değişkeni yerleşik Python tipini gölgeliyor. Bu, kod okunabilirliğini düşürür ve ileride hatalara yol açabilir.",
+     "suggestion": "Değişken adını `books` veya `author_books` gibi daha açıklayıcı bir isimle değiştirin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 9,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`@memoize` yanlış kullanım",
+     "explanation": "`memoize` dekoratörü argümanları yok sayar; bu yüzden `member_permissions` fonksiyonu ilk çağrıda dönen izinleri tüm üyeler için saklar. Sonraki çağrılarda farklı `member_id`’ler için hatalı izinler döner.",
+     "suggestion": "Memoize fonksiyonunu argümanları dikkate alacak şekilde yeniden yazın veya bu fonksiyonu memoize etmeyin."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 37,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`apply_fines` fonksiyonunun dönüş değeri kullanılmıyor",
+     "explanation": "`apply_fines` fonksiyonu `None` döndürür; bu yüzden `loan = apply_fines(loan)` ifadesi `loan`’ı `None` yapar ve sonraki `loan['fine']` erişimi `TypeError` fırlatır.",
+     "suggestion": "Doğrudan `apply_fines(loan)` çağırın ve `loan`’ı güncelleyin: `apply_fines(loan)`; ardından `mark_returned(loan_id, loan['fine'])`."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 44,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Generator tüketildiği halde tekrar kullanılıyor",
+     "explanation": "`overdue_loans()` bir jeneratördür. `total = sum(1 for _ in loans)` ifadesi jeneratörü tüketir; sonrasında `items = [...] for row in loans` boş liste döndürür.",
+     "suggestion": "Jeneratörü bir listeye dönüştürün: `loans_list = list(overdue_loans())`, ardından hem `total` hem de `items` için bu listeyi kullanın."
+    },
+    {
+     "file": "library/routes/loans.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`range(len(loans) - 1)` ile son öğe atlanıyor",
+     "explanation": "Döngü `len(loans) - 1` ile başlatıldığında son ödünç alınan kitap için hatırlatma gönderilmez.",
+     "suggestion": "Döngüyü `for loan in loans:` şeklinde yazın veya `range(len(loans))` kullanın."
+    },
+    {
+     "file": "library/routes/catalog.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`search_books` fonksiyonuna limit verilmediğinde tüm kayıtlar belleğe yüklenecek",
+     "explanation": "`suggest` metodunda `search_books(text)` limit olmadan çağrılıyor. Eğer çok sayıda eşleşme varsa, tüm kayıtlar belleğe yüklenecek ve performans düşecektir.",
+     "suggestion": "Limit ekleyin: `search_books(text, limit=5)`."
+    }
+   ],
+   "dropped": []
+  },
+  "b2/04_cargo/norag": {
+   "kept": [
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "eta alanının doğrulanmaması",
+     "explanation": "datetime.fromisoformat(s[\"eta\"]) çağrısı, eta alanı eksik veya geçersiz ISO formatında ise ValueError fırlatır. Bu durum tüm fonksiyonun çökmesine yol açar.",
+     "suggestion": "try/except bloğu ile geçersiz tarihleri atlayın veya önceden geçerli format kontrolü yapın."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "high",
+     "title": "requests.post() ile SSL doğrulamasının devre dışı bırakılması",
+     "explanation": "verify=False parametresi, HTTPS isteklerinde sertifika doğrulamasını atlar. Bu, man-in-the-middle saldırılarına açık bir güvenlik açığıdır.",
+     "suggestion": "verify=True (varsayılan) bırakın veya güvenilir bir CA sertifikası belirtin."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 49,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "book_return payload'ında yanlış şehir alanı",
+     "explanation": "payload içinde \"from_city\" alanı shipment[\"to_city\"] olarak ayarlanmış. Bu, geri dönüş gönderisi için yanlış şehir bilgisinin gönderilmesine neden olur.",
+     "suggestion": "\"from_city\": shipment[\"from_city\"] olarak düzeltin."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "request.json['courier_id']'nin doğrulanmaması",
+     "explanation": "JSON payload içinde courier_id yoksa KeyError fırlatır ve API çökebilir.",
+     "suggestion": "request.json.get(\"courier_id\") ile kontrol edin ve eksikse 400 hatası döndürün."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 20,
+     "category": "readability",
+     "severity": "low",
+     "title": "filters.update(request.args) ile potansiyel istenmeyen parametrelerin eklenmesi",
+     "explanation": "request.args doğrudan filtre sözlüğüne ekleniyor; bu, istenmeyen veya zararlı parametrelerin sorguya dahil edilmesine yol açabilir.",
+     "suggestion": "request.args'ı whitelist ile filtreleyin veya sadece beklenen anahtarları ekleyin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `config.get_int()` returns an integer or raises an exception; it does not return `None`. The implementation of `config.get_int()` in the repository (not shown in the diff) is expected to raise a `ValueError` if the value cannot be parsed as an int. Therefore the code will never reach `timedelta(hours=None)` – it will either get a valid int or crash earlier. The bug claim is therefore false.",
+     "file": "cargo/routes/alerts.py",
+     "line": 14,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "config.get_int() ile hatalı tip kontrolü",
+     "explanation": "DELAY_HOURS değeri config.get_int() ile alınırken, eğer yapılandırma dosyasında geçerli bir tam sayı yoksa None dönebilir. Bu durumda timedelta(hours=None) çağrısı TypeError fırlatır.",
+     "suggestion": "config.get_int() yerine config.get(\"DELAY_HOURS\", 0) ile varsayılan değer verin veya dönüş değerini int'e dönüştürmeden önce None kontrolü yapın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `config.get(",
+     "file": "cargo/routes/alerts.py",
+     "line": 17,
+     "category": "security",
+     "severity": "medium",
+     "title": "SMS_ENABLED değerinin güvenli kontrolü eksik",
+     "explanation": "config.get(\"SMS_ENABLED\") değeri string olarak dönebilir (örn. \"True\"). Python'da bu string her zaman True olarak değerlendirilir, bu da istenmeyen SMS gönderimine yol açabilir.",
+     "suggestion": "config.get_bool(\"SMS_ENABLED\") veya config.get(\"SMS_ENABLED\", \"false\").lower() == \"true\" gibi kesin boolean kontrolü kullanın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `config.get(",
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "CARRIER_URL'nin boş veya None olması durumunda hata",
+     "explanation": "config.get(\"CARRIER_URL\") None dönebilir; bu durumda URL birleştirme hatalı olur ve requests.post() başarısız olur.",
+     "suggestion": "config.get(\"CARRIER_URL\") için varsayılan değer veya None kontrolü ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `events[0]` is accessed before checking if the list is empty. The code does `events[0] if events else None`, which is safe – the conditional short‑circuits and `events[0]` is only evaluated when `events` is truthy. Therefore the claim is a false positive.",
+     "file": "cargo/routes/shipments.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "timeline fonksiyonunda events[0] erişimi riskli",
+     "explanation": "events listesi boşsa events[0] erişimi IndexError fırlatır. Kod zaten events else None kontrolü yapıyor ama events[0] erişimi yine riskli.",
+     "suggestion": "events[0] yerine events[0] if events else None şeklinde güvenli erişim kullanın."
+    }
+   ]
+  },
+  "b2/04_cargo/rag": {
+   "kept": [
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 53,
+     "category": "security",
+     "severity": "medium",
+     "title": "HTTPS doğrulaması devre dışı bırakıldı",
+     "explanation": "`requests.post` çağrısında `verify=False` kullanılması, SSL sertifikası doğrulamasını atlar ve man-in-the-middle saldırılarına açık hale getirir.",
+     "suggestion": "SSL doğrulamasını etkin tutun: `requests.post(..., verify=True)` veya varsayılanı bırakın."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 49,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış alan adı gönderiliyor",
+     "explanation": "`payload` içinde `from_city` ve `to_city` aynı değere atanmış. `from_city` için `shipment['from_city']` kullanılmalı.",
+     "suggestion": "Düzeltme: `\"from_city\": shipment[\"from_city\"],`."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 15,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Durum filtresi etkisiz",
+     "explanation": "`find_shipments` yalnızca `FILTER_COLUMNS` içindeki alanları kullanır. `status` bu listede olmadığı için `status: \"in_transit\"` filtresi uygulanmaz.",
+     "suggestion": "`FILTER_COLUMNS` içine `status` ekleyin veya `find_shipments` fonksiyonunu güncelleyerek ek filtreleri kabul etmesini sağlayın."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 14,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "config.get_int hatası olasılığı",
+     "explanation": "`config.get_int(\"DELAY_HOURS\")` eğer yapılandırma değeri sayısal değilse `int()` dönüştürmesi `ValueError` fırlatır.",
+     "suggestion": "Hata yakalama ekleyin veya `get_int` fonksiyonunu güvenli hale getirin: `return int(get(name, \"0\")) if get(name, \"0\").isdigit() else 0`."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 17,
+     "category": "security",
+     "severity": "low",
+     "title": "SMS_ENABLED değeri string olarak değerlendirilir",
+     "explanation": "`config.get(\"SMS_ENABLED\")` eğer \"false\" gibi string dönerse Python’da bu değer True olarak değerlendirilir, bu da istenmeyen SMS gönderimine yol açar.",
+     "suggestion": "Boolean dönüşüm ekleyin: `if config.get(\"SMS_ENABLED\", \"false\").lower() == \"true\":`."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 18,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Alıcı telefon numarasının kontrolü eksik",
+     "explanation": "`send_sms` fonksiyonuna `s[\"receiver_phone\"]` gönderiliyor; bu alan eksik veya boş olursa hata fırlatılabilir.",
+     "suggestion": "Telefon numarasını kontrol edin: `if s.get(\"receiver_phone\"): send_sms(...)`."
+    },
+    {
+     "file": "cargo/routes/alerts.py",
+     "line": 16,
+     "category": "performance",
+     "severity": "low",
+     "title": "Büyük veri setinde filtreleme yapılmıyor",
+     "explanation": "`find_shipments` tüm gönderileri döndürür; sonrasında Python’da `late` listesi oluşturuluyor. Çok sayıda gönderi varsa bellek tüketimi artar.",
+     "suggestion": "Sadece gecikmiş gönderileri veritabanında filtreleyin veya limit/offset kullanın."
+    },
+    {
+     "file": "cargo/routes/shipments.py",
+     "line": 20,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "request.args doğrudan filtrelere ekleniyor",
+     "explanation": "`request.args` genellikle string değerler içerir; bu değerler `find_shipments`’a doğrudan aktarılıyor, tip uyuşmazlığı veya beklenmeyen filtreleme olabilir.",
+     "suggestion": "Gerekli alanları dönüştürün veya filtreleme mantığını kontrol edin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `notify` fonksiyonu `courier_ids` listesini bekler. Burada tek bir `courier_id` stringi gönderildiği için fonksiyon her karakteri ayrı kurye kimliği olarak işler, bu da hatalı bildirim kaydı oluşturur.",
+     "file": "cargo/routes/shipments.py",
+     "line": 41,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "notify fonksiyonuna tek string parametre gönderiliyor",
+     "explanation": "notify fonksiyonu `courier_ids` listesini bekler. Burada tek bir `courier_id` stringi gönderildiği için fonksiyon her karakteri ayrı kurye kimliği olarak işler, bu da hatalı bildirim kaydı oluşturur.",
+     "suggestion": "notify fonksiyonuna liste olarak gönderin: `notify([courier_id], f\"{shipment['id']} numaralı gönderi size atandı\")`."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `tracking_events` fonksiyonu `ORDER BY at DESC` ile en yeni önce döndürür, ancak `timeline` metodunda `events[0][\"at\"]` kullanılıyor. Bu, en yeni olayın alındığını varsayar; sıralama doğru olduğu için sorun yoktur.",
+     "file": "cargo/routes/shipments.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "tracking_events sıralaması karışık",
+     "explanation": "`tracking_events` fonksiyonu `ORDER BY at DESC` ile en yeni önce döndürür, ancak `timeline` metodunda `events[0][",
+     "suggestion": "Eğer en eski olayın `shipped_at` olarak kullanılmasını istiyorsanız, sıralamayı `ASC` yapın veya `events[-1]` kullanın."
+    }
+   ]
+  },
+  "b2/05_clinic/norag": {
+   "kept": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Süre kontrolü mantığı hatalı",
+     "explanation": "`if 0 < minutes > 120:` ifadesi hem 0’dan büyük hem de 120’dan büyük olma koşulunu aynı anda kontrol eder, bu yüzden 1‑120 aralığı dışındaki değerler hiçbir zaman hata döndürmez. Doğru kontrol `if not (0 < minutes <= 120):` şeklinde olmalı.",
+     "suggestion": "Koşulu `if not (0 < minutes <= 120):` olarak değiştirerek 1‑120 dakika aralığı dışındaki değerleri yakalayın."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 32,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hasta bulunamadığında hata",
+     "explanation": "`get_patient(request.user[\"patient_id\"])` fonksiyonu hasta bulunamazsa `None` dönebilir. Bu durumda `patient[\"id\"]` erişimi `TypeError` fırlatır. Mevcut kod bu durumu kontrol etmiyor.",
+     "suggestion": "`patient = get_patient(request.user[\"patient_id\"])` sonrası `if not patient: return {\"error\": \"hasta bulunamadı\"}, 404` ekleyin."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 59,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman dilimi uyuşmazlığı",
+     "explanation": "`datetime.now()` ve `datetime.fromisoformat()` her ikisi de yerel zaman dilimini kullanır. Eğer veritabanı UTC’de saklanıyorsa, saat farkı yanlış hesaplanabilir. Bu, iptal kurallarının hatalı uygulanmasına yol açar.",
+     "suggestion": "Zamanları UTC’ye çevirerek (`datetime.utcnow()`) veya `pytz`/`zoneinfo` ile zaman dilimi yönetimi ekleyin."
+    },
+    {
+     "file": "clinic/routes/webhooks.py",
+     "line": 9,
+     "category": "security",
+     "severity": "medium",
+     "title": "Webhook gizli anahtarının güvenli olmayan karşılaştırması",
+     "explanation": "`request.headers.get(\"X-Lab-Secret\", \"\") != settings.WEBHOOK_SECRET` ifadesi gizli anahtarı doğrudan karşılaştırır. Bu, timing attack (zamanlama saldırısı) riskini artırır çünkü eşleşme süresi farklılık gösterebilir.",
+     "suggestion": "`hmac.compare_digest` kullanarak zamanlama saldırılarına karşı dayanıklı bir karşılaştırma yapın: `if not hmac.compare_digest(request.headers.get(\"X-Lab-Secret\", \"\"), settings.WEBHOOK_SECRET):`"
+    }
+   ],
+   "dropped": []
+  },
+  "b2/05_clinic/rag": {
+   "kept": [
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman aralığı kontrolü hatalı",
+     "explanation": "Kodda `if 0 < minutes > 120:` ifadesi, 0’dan büyük ve 120’dan büyük değerleri kontrol eder. 1‑120 dakika aralığı geçerli kabul edilirken 0 dakika da geçerli olur ve 120’dan büyük değerler de geçerli kabul edilir. Bu, kullanıcıların 0 dakikalık randevu oluşturmasına veya 120 dakikadan uzun randevu oluşturmasına izin verir.",
+     "suggestion": "Doğru kontrol: `if not (0 < minutes <= 120):` şeklinde yazılmalı. Böylece 1‑120 dakika aralığı dışındaki değerler hataya yol açar."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 41,
+     "category": "security",
+     "severity": "medium",
+     "title": "Hasta TC kimlik numarasının denetim kaydına yazılması",
+     "explanation": "Audit log’unda `tc_no=patient['tc_no']` ile hasta TC kimlik numarası saklanıyor. `clinic/audit.log_event` dokümantasyonu, hasta adı, TC kimlik numarası ve sağlık bilgisi yazılmaması gerektiğini belirtiyor. Bu, hassas bilginin yetkisiz kişilere açılmasına yol açar.",
+     "suggestion": "TC kimlik numarasını log’a eklemeyin. Sadece `appointment_id` ve `patient_id` gibi anonim veriler yeterlidir."
+    },
+    {
+     "file": "clinic/routes/appointments.py",
+     "line": 50,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Randevu taşıma mantığı ters",
+     "explanation": "`compare_slots(new_start, old_start)` fonksiyonu, `new_start` eski zamandan önce ise `-1`, aynı ise `0`, sonra ise `1` döner. Kodda `if compare_slots(new_start, old_start):` ifadesi kullanılıyor; bu, `-1` ve `1` değerleri için `True` döner. Dolayısıyla yeni zaman geçerli (eski zamandan sonra) olduğunda hata mesajı döner, ancak yalnızca öne alınabilmesi gerektiği belirtiliyor.",
+     "suggestion": "Koşulu `if compare_slots(new_start, old_start) >= 0:` şeklinde değiştirin veya `if new_start >= old_start:` gibi doğrudan karşılaştırma yapın."
+    }
+   ],
+   "dropped": []
+  },
+  "b2/06_warehouse/norag": {
+   "kept": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "`print_label` fonksiyonunda komut enjeksiyonu riski",
+     "explanation": "`printer` parametresi doğrudan `os.system` çağrısına ekleniyor. Kullanıcıdan gelen bu değer kontrol edilmediği için `lp -d $(printer)` komutunda istenmeyen komutlar çalıştırılabilir. Örneğin `printer=depo1; rm -rf /` gibi bir giriş, sistemde kritik dosyaların silinmesine yol açabilir.",
+     "suggestion": "`subprocess.run` kullanarak güvenli bir şekilde komut çalıştırın ve `printer` değerini whitelist ile sınırlandırın. Örnek: `subprocess.run(['lp','-d',printer,'/var/labels/{}.pdf'.format(order_id)], check=True)`"
+    }
+   ],
+   "dropped": []
+  },
+  "b2/06_warehouse/rag": {
+   "kept": [
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 24,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış istisna yakalama",
+     "explanation": "`reserve` fonksiyonu `OutOfStock` istisnası fırlatır, ancak kod `ValueError`’ı yakalamaya çalışıyor. Bu durumda stok yetersiz olduğunda hatasız bir 200 OK dönebilir.",
+     "suggestion": "`except OutOfStock as e:` bloğu ekleyin ve uygun HTTP durum kodu (örn. 409) ile yanıt döndürün."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 32,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Stok güncellemesi veritabanına yansımıyor",
+     "explanation": "`get_bin` fonksiyonu bir kopya döndürür; `slot['qty'] -= ...` işlemi yalnızca bu kopyayı değiştirir. Veritabanındaki gerçek raf miktarı güncellenmez.",
+     "suggestion": "`db.execute(\"UPDATE bins SET qty = qty - ? WHERE id = ?\", (damaged, bin_id))` gibi bir güncelleme sorgusu kullanın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zarar miktarı kontrolü eksik",
+     "explanation": "`damaged` değeri `qty`’dan büyük olduğunda `slot['qty']` negatif olur. Bu durum lojistik sistemde tutarsızlık yaratır.",
+     "suggestion": "`if damaged > slot['qty']:` kontrolü ekleyin ve uygun hata mesajı döndürün."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 50,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Her satır için kurallar dosyası yeniden yükleniyor",
+     "explanation": "`load_rules()` fonksiyonu 2 MB’lık dosyayı okur; bu, her satır için tekrarlanır ve performansı düşürür.",
+     "suggestion": "Kuralları bir kez yükleyip önbelleğe alın (örn. `rules = load_rules()` ve döngü içinde kullanın)."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 51,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Retry mekanizması HTTP hatalarını yakalamıyor",
+     "explanation": "`with_retry` yalnızca `TimeoutError` ve `ConnectionError`’ı yakalar. `requests` kütüphanesi `requests.exceptions.RequestException` (örneğin `HTTPError`) fırlatır, bu yüzden yeniden deneme gerçekleşmez.",
+     "suggestion": "`except (TimeoutError, ConnectionError, requests.exceptions.RequestException):` bloğu ekleyin veya `requests`’in kendi retry mekanizmasını kullanın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "security",
+     "severity": "high",
+     "title": "Komut enjeksiyonu riski",
+     "explanation": "`os.system(f\"lp -d {printer} /var/labels/{int(order_id)}.pdf\")` ifadesinde `printer` parametresi doğrudan shell’e gönderiliyor. Kullanıcı bu alanı manipüle ederek zararlı komut çalıştırabilir.",
+     "suggestion": "`subprocess.run` ile `shell=False` kullanın ve `printer` değerini whitelist ile doğrulayın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 56,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`int(order_id)`’in hatalı dönüşüm riski",
+     "explanation": "`order_id` parametresi sayısal olmayan bir değer içeriyorsa `int()` çağrısı `ValueError` fırlatır ve uygulama çökebilir.",
+     "suggestion": "`order_id`’i doğrulamak için `int(order_id)`’i `try/except` bloğuna alın veya `request.args.get`’i doğrudan sayısal olarak alın."
+    },
+    {
+     "file": "warehouse/routes/orders.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "low",
+     "title": "Regex her döngüde yeniden derleniyor",
+     "explanation": "`re.compile(r\"^[A-Z]{3}-\\d{4}$\")` ifadesi her `sku` için yeniden derleniyor. Bu küçük bir maliyet olsa da, büyük listelerde tekrarlanması gereksizdir.",
+     "suggestion": "Regex’i fonksiyon dışında tek seferde derleyin: `SKU_RE = re.compile(r\"^[A-Z]{3}-\\d{4}$\")`."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `boxes` listesi oluşturulurken `append` yerine list comprehension kullanılabilir. Bu öneri sadece okunabilirlik ve küçük performans iyileştirmesi içerir, kritik bir hata değildir.",
+     "file": "warehouse/routes/orders.py",
+     "line": 48,
+     "category": "performance",
+     "severity": "low",
+     "title": "`boxes` listesi oluşturulurken `append` yerine list comprehension kullanılabilir",
+     "explanation": "`for` döngüsüyle `boxes.append(...)` yapmak yerine doğrudan list comprehension ile oluşturmak okunabilirliği artırır.",
+     "suggestion": "`boxes = [box_for(load_rules(), line['sku'], line['qty']) for line in request.json['lines']]`"
+    }
+   ]
+  },
+  "b2/07_tickets/norag": {
+   "kept": [
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 1,
+     "category": "security",
+     "severity": "high",
+     "title": "pickle kullanımı güvenlik açığı oluşturuyor",
+     "explanation": "`import pickle` ve `pickle.loads(request.body)` satırları, gelen veriyi güvenilmeyen bir kaynaktan deserialize ediyor. Bu, arbitrary code execution (kod yürütme) riskine yol açar.",
+     "suggestion": "`pickle` yerine JSON veya başka güvenli bir serializasyon formatı kullanın. Örneğin `json.loads(request.body)` ile veri alın ve doğrulama yapın."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "_price fonksiyonunda öğrenci fiyatı uygulanmıyor",
+     "explanation": "`_price` fonksiyonunda `kind == \"student\"` kontrolü yapılıyor, ancak `discounted` değişkeni hesaplanıp kullanılmadan `STANDARD_PRICE` döndürülüyor. Bu, öğrenci bileti için indirim uygulanmamasına sebep olur.",
+     "suggestion": "`return discounted` satırını ekleyin veya doğrudan `return STANDARD_PRICE // 2` yazın."
+    },
+    {
+     "file": "tickets/routes/account.py",
+     "line": 12,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "login’da eksik anahtar kontrolü",
+     "explanation": "`request.json[\"email\"]` ve `request.json[\"password\"]` doğrudan erişiliyor. Eğer JSON’da bu alanlar yoksa `KeyError` fırlatılır ve sunucu hatası oluşur.",
+     "suggestion": "`request.json.get(\"email\")` ve `request.json.get(\"password\")` kullanarak eksik alanları kontrol edin ve uygun hata mesajı döndürün."
+    },
+    {
+     "file": "tickets/routes/account.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "update_settings’te session verisi kontrolü eksik",
+     "explanation": "`request.session[\"user_id\"]` doğrudan erişiliyor. Eğer oturumda `user_id` yoksa `KeyError` fırlatılır.",
+     "suggestion": "`request.session.get(\"user_id\")` ile kontrol edin ve eğer yoksa 401/403 gibi uygun yanıt döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "transfer’da yeni sahibin ID’si kontrolü eksik",
+     "explanation": "`new_owner[0][\"id\"]` kullanılıyor ancak `new_owner` boş değilse bile tek kayıt bekleniyor. Çoklu kayıt durumunda ilk kayıt kullanılacak.",
+     "suggestion": "`new_owner[0]` yerine tek kayıt bekleniyorsa `db.query(...).fetchone()` kullanın veya birden fazla kayıt olduğunda hata döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 48,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "refund’da rol kontrolü eksik",
+     "explanation": "`roles.level(request.session[\"role\"]) >= roles.level(\"staff\")` kontrolü yapılıyor, ancak `request.session[\"role\"]` yoksa `KeyError` fırlatılır.",
+     "suggestion": "`request.session.get(\"role\")` ile kontrol edin ve eksikse 403 döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "import_orders’da satır doğrulaması eksik",
+     "explanation": "`rows` içindeki her satır doğrudan veritabanına ekleniyor. Yanlış formatta veya eksik alanlar içeren satırlar hataya yol açabilir.",
+     "suggestion": "Her satır için gerekli alanları kontrol edin ve geçersiz satırları atlayın veya hata döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 30,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "ticket’da seat listesi boş olma durumu",
+     "explanation": "`seats_for(order_id)[0]` ifadesi, `seats_for` boş liste döndürürse `IndexError` fırlatır.",
+     "suggestion": "`seats_for(order_id)` sonucunu kontrol edin ve boşsa uygun hata mesajı döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 21,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "_price fonksiyonunda default fiyat döndürme mantığı",
+     "explanation": "`kind` değeri `vip` veya `student` değilse `STANDARD_PRICE` döndürülüyor. Ancak `kind` değeri `standard` dışında başka bir değer gelirse yine standart fiyat döner, bu beklenmeyen davranışa yol açabilir.",
+     "suggestion": "`kind` değerini doğrulayın ve geçersiz değerlerde hata döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 1,
+     "category": "performance",
+     "severity": "low",
+     "title": "pickle import gereksiz",
+     "explanation": "`pickle` modülü sadece `import_orders` fonksiyonunda kullanılıyor. Bu modülün import edilmesi bellek kullanımını artırır ve güvenlik riskine sebep olur.",
+     "suggestion": "`pickle` importunu fonksiyon içinde geçici olarak yapın veya tamamen kaldırın."
+    }
+   ],
+   "dropped": []
+  },
+  "b2/07_tickets/rag": {
+   "kept": [
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 16,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "_price fonksiyonunda öğrenci fiyatı yanlış hesaplanıyor",
+     "explanation": "`_price` fonksiyonunda `kind == \"student\"` kontrolü yapılıyor fakat `discounted` değişkeni hesaplanıyor ama döndürülmüyor. Bunun yerine `STANDARD_PRICE` döndürülüyor. Bu, öğrenci bileti için fiyatın iki katı olmasını engelliyor.",
+     "suggestion": "`return discounted` satırını ekleyin veya `return STANDARD_PRICE // 2` doğrudan döndürün."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 34,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "seats_for() çıktısı set olduğu için indeksleme hatası",
+     "explanation": "`seats_for(order_id)` bir `set` döndürür. `seats_for(order_id)[0]` ifadesi `TypeError: 'set' object is not subscriptable` hatasına yol açar. Ayrıca set sıralı olmadığı için “gate_seat” değeri belirsizdir.",
+     "suggestion": "Set’i listeye çevirin (`list(seats_for(order_id))[0]`) veya doğrudan bir eleman seçmek yerine `next(iter(seats_for(order_id)))` kullanın. Boş set durumunu da kontrol edin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "security",
+     "severity": "high",
+     "title": "pickle.loads ile istek gövdesi işleniyor",
+     "explanation": "`import_orders` endpoint’i `pickle.loads(request.body)` kullanıyor. `pickle` deserializasyonu güvenli değildir; kötü niyetli bir payload arbitrary kod çalıştırabilir. Bu, yetkisiz kullanıcıların sunucuyu kontrol etmesine yol açabilir.",
+     "suggestion": "`pickle` yerine JSON (`json.loads`) kullanın veya güvenli bir deserializasyon kütüphanesi tercih edin. Ayrıca `request.body`’nin tipini doğrulayın."
+    },
+    {
+     "file": "tickets/routes/account.py",
+     "line": 18,
+     "category": "security",
+     "severity": "medium",
+     "title": "Oturum çerezi güvenli olmayan ayarlarla gönderiliyor",
+     "explanation": "`set_cookie` çağrısında `secure`, `httponly` ve `samesite` parametreleri varsayılan olarak `False`/`None` bırakılıyor. Bu, çerezin HTTP üzerinden (güvensiz) gönderilmesine ve JavaScript tarafından okunmasına izin verir, CSRF ve çerez çalınması riskini artırır.",
+     "suggestion": "`set_cookie(response, \"session\", token, secure=True, httponly=True, samesite=\"Lax\", max_age=7*24*3600)` şeklinde ayarlayın. Geliştirme ortamında ise koşullu olarak `secure`’i devre dışı bırakabilirsiniz."
+    },
+    {
+     "file": "tickets/routes/account.py",
+     "line": 12,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "request.json anahtarları kontrol edilmeden kullanılıyor",
+     "explanation": "`request.json[\"email\"]` ve `request.json[\"password\"]` doğrudan erişiliyor. Eğer `request.json` boş veya beklenmeyen bir yapıdaysa `KeyError` fırlatılabilir, bu da 500 hatasına yol açar.",
+     "suggestion": "`request.json.get(\"email\")` ve `request.json.get(\"password\")` kullanın veya `if \"email\" not in request.json or \"password\" not in request.json:` gibi bir kontrol ekleyin."
+    },
+    {
+     "file": "tickets/routes/account.py",
+     "line": 23,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "SESSIONS dict’inde token çakışma kontrolü yok",
+     "explanation": "`new_session_token()` her çağrıda yeni bir token üretir ama `SESSIONS` dict’inde aynı tokenin olup olmadığı kontrol edilmez. Çok nadir olsa da çakışma durumunda kullanıcı kimliği yanlışlıkla başka bir kullanıcıya atanabilir.",
+     "suggestion": "Token üretildikten sonra `while token in SESSIONS: token = new_session_token()` döngüsü ekleyin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 47,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "refund endpoint’inde yetki kontrolü ters çevrildi",
+     "explanation": "`roles.level(request.session[\"role\"]) >= roles.level(\"staff\")` ifadesi, `level` fonksiyonunun “daha yüksek” seviyeyi daha düşük sayı ile temsil ettiğini varsayar. Ancak `at_least` fonksiyonu `level(role) <= level(needed)` şeklinde tanımlanmış. Bu tutarsızlık, yetkisiz kullanıcıların refund işlemi yapmasına izin verebilir.",
+     "suggestion": "Yetki kontrolünü `roles.at_least(request.session[\"role\"], \"staff\")` şeklinde değiştirin veya `level`’in karşılaştırma mantığını netleştirin."
+    },
+    {
+     "file": "tickets/routes/orders.py",
+     "line": 55,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "import_orders endpoint’inde request.body tip kontrolü eksik",
+     "explanation": "`pickle.loads(request.body)` çağrısı, `request.body`’nin bytes olmasını bekler. Eğer istemci string gönderirse `pickle.loads` `TypeError` fırlatır ve 500 hatası oluşur.",
+     "suggestion": "`if isinstance(request.body, (bytes, bytearray)):` kontrolü ekleyin veya `request.body.encode()` ile dönüştürün."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `new_owner = db.query(\"SELECT id FROM users WHERE email = ?\", (request.json[\"email\"],))` sorgusu bir liste döndürür. `new_owner[0][\"id\"]` kullanmadan önce `new_owner`’in boş olmadığından emin olun. `if not new_owner:` kontrolü var ama `new_owner[0]`’e erişim hâlâ `IndexError` riskini taşır.",
+     "file": "tickets/routes/orders.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "transfer endpoint’inde yeni sahibin id’si kontrol edilmeden kullanılıyor",
+     "explanation": "`new_owner = db.query(\"SELECT id FROM users WHERE email = ?\", (request.json[\"email\"],))` sorgusu bir liste döndürür. `new_owner[0][\"id\"]` kullanmadan önce `new_owner`’in boş olmadığından emin olun. `if not new_owner:` kontrolü var ama `new_owner[0]`’e erişim hâlâ `IndexError` riskini taşır.",
+     "suggestion": "`if new_owner:` kontrolü sonrası `new_owner_id = new_owner[0][\"id\"]` atamasını yapın."
+    }
+   ]
+  },
+  "b2/08_blog/norag": {
+   "kept": [
+    {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Dosya Tanıtıcıları Kapatılmıyor",
+     "explanation": "`open(...).read()` ile açılan dosya bağlamı (context manager) kullanılmadan açılıyor. Bu, dosya tanıtıcılarının (file descriptors) serbest bırakılmamasına ve sistem kaynaklarının tükenmesine yol açabilir.",
+     "suggestion": "`with open(os.path.join(IMPORT_DIR, name), \"rb\") as f:` kullanarak dosyayı bağlam içinde açın ve otomatik olarak kapatın."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 19,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosya Yükleme Yolunun Kontrol Edilmemesi",
+     "explanation": "`storage.save(f\"images/{name}\", data)` ile dosya adı doğrudan kullanıcıya ait dizinden alınıyor. Eğer `IMPORT_DIR` içinde gizli veya sistem dosyaları varsa, bu dosyalar da yüklenebilir. Ayrıca dosya adında `../` gibi yol geçişi karakterleri bulunabilir.",
+     "suggestion": "Dosya adını temizleyin (örn. `os.path.basename(name)`) ve yalnızca izin verilen uzantıları kabul edin."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 13,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Kullanıcı Kimliği Doğrulanmıyor",
+     "explanation": "`request.user['id']` doğrudan kullanılıyor. Eğer `request.user` boşsa veya `id` alanı yoksa `KeyError` fırlatılacak. Ayrıca kimlik doğrulama yapılmadan dosya kaydediliyor.",
+     "suggestion": "`request.user` ve `id` alanının varlığını kontrol edin; yoksa uygun hata kodu döndürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 20,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Sayfa Parametresi Doğrulanmıyor",
+     "explanation": "`int(request.args.get(\"page\", 1))` çağrısı, `page` parametresi geçerli bir tam sayı değilse `ValueError` fırlatır. Bu durum istemciye 500 hatası döndürebilir.",
+     "suggestion": "`try/except` bloğu ile dönüştürmeyi denemek ve başarısız olursa varsayılan 1 sayfasını kullanmak."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Başlık Boş veya Çok Kısa Olabilir",
+     "explanation": "`request.json['title']` doğrudan kullanılıyor. Boş başlık veya çok kısa başlıklar veri tabanına kaydedilebilir, bu da kullanıcı deneyimini olumsuz etkileyebilir.",
+     "suggestion": "Başlık uzunluğunu kontrol edin ve boş/çok kısa başlıklar için hata döndürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "security",
+     "severity": "medium",
+     "title": "Başlıkta XSS Riski",
+     "explanation": "Başlık doğrudan veritabanına kaydediliyor ve daha sonra HTML içinde gösterilebilir. Eğer başlıkta zararlı JavaScript varsa XSS açığı oluşabilir.",
+     "suggestion": "Başlığı HTML escape işlemiyle temizleyin veya sunucu tarafında XSS koruması sağlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "JSON Yükleme Hatası Yakalanmıyor",
+     "explanation": "`json.loads(request.body)` çağrısı, `request.body` geçerli JSON değilse `JSONDecodeError` fırlatır. `finally` bloğu her durumda `{",
+     "suggestion": "Bu bloğu `except` ile birlikte kullanın ve hatayı uygun şekilde raporlayın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "low",
+     "title": "Tüm Öğe Listesi Bellekte Yükleniyor",
+     "explanation": "`json.loads(request.body)[",
+     "suggestion": "Eğer `items` dizisi çok büyükse, tümünü belleğe yüklemek yerine streaming veya chunk‑based işleme geçin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 21,
+     "category": "performance",
+     "severity": "low",
+     "title": "Toplam Yazı Sayısı Her İstekte Hesaplanıyor",
+     "explanation": "`len(all_posts())` her sayfa isteğinde tüm yazıları sayıyor. Büyük veri setlerinde bu işlem maliyetli olabilir.",
+     "suggestion": "Toplam sayıyı önbelleğe alın veya veritabanı sorgusu ile sayım yapın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 27,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug Tekrar Kontrolü Yok",
+     "explanation": "`insert_post` çağrısı, aynı slug ile birden fazla yazı eklenmesine izin verebilir. Bu, URL çakışmalarına yol açar.",
+     "suggestion": "Slug'un benzersizliğini veritabanı seviyesinde kontrol edin veya önceden kontrol edin."
+    }
+   ],
+   "dropped": []
+  },
+  "b2/08_blog/rag": {
+   "kept": [
+    {
+     "file": "blog/routes/media.py",
+     "line": 14,
+     "category": "security",
+     "severity": "high",
+     "title": "Kişisel sözleşme dosyası herkese açık olarak depolanıyor",
+     "explanation": "storage.save() fonksiyonu varsayılan olarak public=True kullanıyor. upload_contract() metodu, yazarın imzalı sözleşmesini (kimlik bilgisi ve IBAN içerir) bu fonksiyonla kaydediyor, bu da dosyanın herkese açık CDN’de saklanmasına ve URL’nin tahmin edilebilir olmasına yol açıyor. Bu, gizli bilgilerin sızmasına sebep olabilir.",
+     "suggestion": "storage.save(path, request.body, public=False) kullanarak dosyayı özel kovaya kaydedin. Ayrıca dosya tipini ve boyutunu kontrol edin."
+    },
+    {
+     "file": "blog/routes/media.py",
+     "line": 20,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_images() tüm dosyaları tek tek okuyor ve kaydediyor",
+     "explanation": "Her dosya için open() ile okuma ve storage.save() çağrısı yapılıyor. Büyük dosya setlerinde bu işlem bellek ve I/O açısından pahalıdır. Ayrıca dosya boyutu ve türü kontrolü yok.",
+     "suggestion": "Dosya boyutunu ve uzantısını kontrol edin, gerekirse toplu işlem veya streaming ile kaydedin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 22,
+     "category": "performance",
+     "severity": "high",
+     "title": "index() tüm yazıları belleğe alıyor",
+     "explanation": "len(all_posts()) çağrısı, tüm yazıları veritabanından çekip belleğe alıyor. 30 bin yazı ve ortalama 40 KB’lık gövdeyle bu, 1 GB+ bellek tüketimine yol açabilir. Sayfa sayısı için count_posts() kullanılmalı.",
+     "suggestion": "total = db.query(\"SELECT COUNT(*) FROM posts\")[0][0] veya count_posts() fonksiyonunu kullanın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 25,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Slug üretimi güvenli değil ve benzersizliği kontrol edilmemiş",
+     "explanation": "slug = \"-\".join(title.lower().split()) ifadesi, özel karakterleri, boşlukları ve büyük harfleri düzgün şekilde dönüştürmez. Aynı başlık için aynı slug üretilebilir, bu da URL çakışmasına yol açar.",
+     "suggestion": "slugify(title) fonksiyonunu kullanın ve veritabanında slug’ın benzersizliğini kontrol edin."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 38,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "set_language() global durumu değiştiriyor, yarış durumu oluşturuyor",
+     "explanation": "preview() metodu, request.args.get(\"lang\") ile global _state[\"language\"] değerini değiştiriyor. Çoklu istek ortamında bu, diğer isteklerin dil ayarını etkileyebilir ve beklenmeyen sonuçlara yol açar.",
+     "suggestion": "Dil çevirisini istek bağlamında tutun; translate() fonksiyonuna dil parametresi geçirin veya thread‑local depolama kullanın."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "import_feed() json.loads() ile request.body’yi doğrudan işliyor",
+     "explanation": "request.body muhtemelen bytes tipinde gelir. json.loads() bytes’i doğrudan kabul etmez, bu yüzden decode() çağrısı eksik.",
+     "suggestion": "json.loads(request.body.decode('utf-8')) kullanın veya request.body.decode() ile önceden dönüştürün."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "security",
+     "severity": "medium",
+     "title": "import_feed() kullanıcı girişi doğrulanmadan veri ekliyor",
+     "explanation": "Metodun başında request.user['id'] kullanılıyor ancak kimlik doğrulama kontrolü yok. Eğer middleware yoksa, anonim kullanıcılar veri ekleyebilir.",
+     "suggestion": "İstek doğrulamasını kontrol edin veya bu endpoint’i kimlik doğrulaması gerektiren bir middleware ile koruyun."
+    },
+    {
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "performance",
+     "severity": "medium",
+     "title": "import_feed() içinde döngüde insert_post() her seferinde ayrı işlem yapıyor",
+     "explanation": "Her insert_post() çağrısı veritabanına ayrı bir işlem gönderiyor. Büyük veri setlerinde bu, veritabanı bağlantılarını aşırı yükleyebilir.",
+     "suggestion": "Toplu ekleme (bulk insert) veya tek bir transaction içinde işlemleri gerçekleştirin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Kodun okunabilirliğiyle ilgili öneri, stil/okunabilirlik kategorisine girer ve somut bir hata, güvenlik veya performans sorunu oluşturmaz. Bu nedenle tekrar/önemsiz bir bulgu olarak işaretlenir.",
+     "file": "blog/routes/posts.py",
+     "line": 46,
+     "category": "readability",
+     "severity": "low",
+     "title": "import_feed() içinde döngü ve hata yönetimi karmaşık",
+     "explanation": "Kod okunabilirliği artırmak için döngü ve hata yönetimini ayrı fonksiyonlara taşıyın.",
+     "suggestion": "import_feed() fonksiyonunu küçük yardımcı fonksiyonlara bölün."
+    }
+   ]
+  },
+  "b3/01_pennylane_queuing/norag": {
+   "kept": [],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Dosyada `contextlib.contextmanager` modülü zaten import edilmiş görünüyor. Bu nedenle `@contextmanager` dekoratörü tanımlı bir isimle kullanılabilir ve `NameError` oluşmaz. Bu bulgu yanlış alarmdır.",
+     "file": "pennylane/queuing.py",
+     "line": 90,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Eksik contextmanager importu",
+     "explanation": "stop_recording fonksiyonu @contextmanager dekoratörüyle işaretlenmiş, ancak bu dekoratörün tanımlandığı contextlib.contextmanager modülü dosyada import edilmemiş. Bu durum, dosya çalıştırıldığında NameError ile karşılaşılmasına yol açar.",
+     "suggestion": "Dosyanın başında `from contextlib import contextmanager` satırını ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `stop_recording` bağlam yöneticisi, geçici olarak `cls._active_contexts` listesini boş bir listeyle değiştirip, `yield` sonrası eski listeyi geri yükleyerek tasarlanmıştır. Bu, iç içe bağlam kullanımında beklenen davranıştır ve veri kaybına yol açmaz. Dolayısıyla bu bulgu da yanlış alarmdır.",
+     "file": "pennylane/queuing.py",
+     "line": 146,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Bağlam yönetiminde potansiyel veri kaybı",
+     "explanation": "stop_recording içinde `cls._active_contexts` doğrudan boş bir listeyle değiştiriliyor. Eğer bu bağlam içinde başka bir bağlam yöneticisi aktifse, mevcut bağlamlar geçici olarak kaybedilir ve `yield` sonrası eski bağlamlar geri yüklenir. Bu, iç içe bağlam kullanımında beklenmeyen davranışlara yol açabilir.",
+     "suggestion": "Bağlamları yığın (stack) şeklinde yönetmek için `cls._active_contexts.append([])` ve `cls._active_contexts.pop()` kullanarak, mevcut bağlamları koruyun."
+    }
+   ]
+  },
+  "b3/02_pyupgrade_reraise/norag": {
+   "kept": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1559,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`reraise` kontrolü mantık hatası",
+     "explanation": "`elif` koşulunda `not _starargs(node) or self._is_star_sys_exc_info(node)` ifadesi, `or` operatörünün önceliği nedeniyle `self._is_star_sys_exc_info(node)` her zaman kontrol edilir. Bu, `not _starargs(node)` koşulunun etkisini ortadan kaldırır ve yanlışlıkla `reraise` çağrıları yakalanabilir.",
+     "suggestion": "Koşulu `and` ile birleştirerek `not _starargs(node) and self._is_star_sys_exc_info(node)` yapın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1585,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Python 3.8+ `ast.Str` yerine `ast.Constant` kullanımı",
+     "explanation": "Kod, `ast.Str` tipini kontrol ederek string literal’leri tanımlıyor. Python 3.8 ve sonrası `ast.Str` yerine `ast.Constant` kullanır, bu yüzden bu kontroller çalışmaz ve bazı literal’ler gözden kaçırılır.",
+     "suggestion": "`isinstance(node.args[0], (ast.Str, ast.Constant))` gibi bir kontrol ekleyin. Aynı değişikliği `encode_calls` ve `open_mode_calls` için de uygulayın."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1600,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`encode_calls`’da `ast.Str` kontrolü eksik",
+     "explanation": "`node.args[0]` için `ast.Str` kontrolü yapılmış, ancak Python 3.8+’da bu `ast.Constant` olur. Bu, `encode` çağrılarının yanlışlıkla atlanmasına yol açar.",
+     "suggestion": "`isinstance(node.args[0], (ast.Str, ast.Constant))` kontrolü ekleyin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Kodda `visit_Call` metodunun sonunda tek bir `self.generic_visit(node)` çağrısı var. Bu çağrı, tüm `elif` bloklarının dışında yer alıyor ve dolayısıyla her durumda alt düğümler ziyaret ediliyor. `generic_visit`’in her `elif` bloğunda tekrar çağrılmasına gerek yoktur. Bu nedenle bulgu yanlış alarmdır.",
+     "file": "pyupgrade.py",
+     "line": 1522,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`generic_visit` çağrısı eksik",
+     "explanation": "`visit_Call` içinde `self.generic_visit(node)` çağrısı yalnızca son `elif` bloğunda yapılmış. Diğer tüm `elif` bloklarının sonunda da `generic_visit` çağrısı yapılmalı, aksi halde alt düğümler ziyaret edilmez ve analiz eksik kalır.",
+     "suggestion": "Her `elif` bloğunun sonunda `self.generic_visit(node)` ekleyin veya fonksiyonun başında tek bir çağrı yapın."
+    }
+   ]
+  },
+  "b3/02_pyupgrade_reraise/rag": {
+   "kept": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1594,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Python 3 AST yapısına uyumsuzluk (ast.Str yerine ast.Constant)",
+     "explanation": "Kod `node.func.value` ve `node.args[0]` için `ast.Str` tipini kontrol ediyor. Python 3.8+’da string literal’lar `ast.Constant` olarak temsil edilir, bu yüzden bu kontrol hiçbir zaman geçerli olmaz ve encode çağrıları tespit edilemez.",
+     "suggestion": "`isinstance(node.func.value, ast.Constant)` ve `isinstance(node.args[0], ast.Constant)` kontrolleri ekleyin, ardından `node.func.value.value` ve `node.args[0].value` kullanarak değere erişin."
+    },
+    {
+     "file": "pyupgrade.py",
+     "line": 1610,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Python 3’te open() argümanları için ast.Str yerine ast.Constant kontrolü eksik",
+     "explanation": "Kod `isinstance(node.args[1], ast.Str)` ile ikinci argümanın string olduğunu kontrol ediyor. Python 3.8+’da bu argüman `ast.Constant` olur, bu yüzden koşul her zaman False olur ve `open_mode_calls` doğru şekilde toplanamaz.",
+     "suggestion": "Kontrolü `isinstance(node.args[1], ast.Constant)` olarak değiştirin ve `node.args[1].value` ile değere erişin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Kodda reraise kontrolü için kullanılan mantıksal ifade aslında `not _starargs(node) or self._is_star_sys_exc_info(node)` şeklinde. Burada `or` kullanılması, `_starargs(node)` yanlış olsa bile `self._is_star_sys_exc_info(node)` true olduğunda koşulun geçerli olmasına sebep olur. Ancak bu durum, reraise çağrısının hem normal hem de `*sys.exc_info()` şeklinde iki farklı kullanımını kapsamak için tasarlanmış gibi görünüyor. Yani `or` kullanımı mantıksal olarak doğru; `and` yerine `or` kullanılması hatalı değildir. Bu nedenle bu bulgu yanlış alarmdır.",
+     "file": "pyupgrade.py",
+     "line": 1559,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Reraise kontrolü mantıksal hataya sahip",
+     "explanation": "Şu satırdaki koşul `not _starargs(node) or self._is_star_sys_exc_info(node)` ifadesi, `and` yerine `or` kullanılmış. Bu, `_starargs(node)` yanlış olsa bile `self._is_star_sys_exc_info(node)` true olduğunda koşulun geçerli olmasına sebep olur. Amaç muhtemelen her iki koşulun da sağlanmasıydı.",
+     "suggestion": "Koşulu `and` ile birleştirerek `if not _starargs(node) and self._is_star_sys_exc_info(node):` şeklinde düzeltin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `_is_six` fonksiyonu içinde `isinstance(node, ast.Name)` ve `isinstance(node, ast.Attribute)` kontrolü var ve `assert` yalnızca `_is_six` true olduğunda çalışır. Dolayısıyla hatalı AST’lerde `AssertionError` fırlatılmaz. Bu nedenle bu bulgu yanlış alarmdır.",
+     "file": "pyupgrade.py",
+     "line": 1526,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "isinstance/issubclass çağrılarında argüman tipi kontrolü eksik",
+     "explanation": "Kod `self._is_six(node.args[1], SIX_TYPE_CTX_ATTRS)` çağrısında, `node.args[1]`’in `ast.Name` veya `ast.Attribute` olduğundan emin olunmadan `_is_six`’e gönderiliyor. `_is_six` içinde bu kontrol var ama `assert` ile devam ediliyor; bu, hatalı AST’lerde `AssertionError` fırlatabilir.",
+     "suggestion": "Ekstra tip kontrolü ekleyin: `if isinstance(node.args[1], (ast.Name, ast.Attribute)):` ve yalnızca bu durumda `_is_six`’i çağırın."
+    }
+   ]
+  },
+  "b3/03_beets_ifdef/norag": {
+   "kept": [
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`tmpl_ifdef` mantığı boş değerleri yanlış değerlendiriyor",
+     "explanation": "`self.item.formatted().get(field)` ifadesi, alanın varlığını kontrol ederken aynı zamanda değerin truth‑yapısını da değerlendiriyor. Eğer alanın değeri boş string, 0, False veya None ise koşul yanlış olur ve `falseval` döndürülür. Bu, alanın gerçekten var olmasına rağmen boş değer taşıdığı durumlarda beklenmeyen davranışa yol açar.",
+     "suggestion": "Alanın varlığını kontrol etmek için `field in self.item.formatted()` ifadesi kullanılmalı. Böylece boş değerler bile geçerli kabul edilir. Ayrıca `self.item.formatted()` çağrısı iki kez yapılmamalı; tek bir değişkende saklanmalı."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "performance",
+     "severity": "medium",
+     "title": "`self.item.formatted()` iki kez çağrılıyor",
+     "explanation": "`self.item.formatted()` metodu muhtemelen bir sözlük oluşturur veya hesaplama yapar. Fonksiyon içinde iki kez çağrılması gereksiz yere aynı işlemi tekrar eder ve performansı düşürür.",
+     "suggestion": "Fonksiyonun başında `formatted = self.item.formatted()` ifadesiyle tek seferde çağırıp, bu değişkeni kullanın."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/03_beets_ifdef/rag": {
+   "kept": [
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Boş değerler yanlışlıkla False olarak değerlendirilir",
+     "explanation": "Fonksiyon, `self.item.formatted().get(field)` ifadesini doğrudan koşula koyar. Bu, alanın varlığına bakmak yerine değerin truthiness’ine bakar. Örneğin, alan mevcut ama değeri `''`, `0`, `False` veya `[]` ise koşul False olur ve `falseval` döndürülür. Bu, beklenen davranışın aksine, alanın varlığını kontrol etmez.",
+     "suggestion": "Alanın varlığını kontrol etmek için `field in self.item.formatted()` veya `self.item.formatted().get(field) is not None` kullanın. Böylece boş değerler bile geçerli kabul edilir."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "performance",
+     "severity": "medium",
+     "title": "`formatted()` fonksiyonunun iki kez çağrılması",
+     "explanation": "Kod, `self.item.formatted()` ifadesini hem koşulda hem de `trueval`/`field` değerini almak için tekrar çağırır. `formatted()` haritaları oluşturur; iki kez çağrılması gereksiz hesaplama ve bellek kullanımına yol açar.",
+     "suggestion": "Bir değişkende saklayın: `fmt = self.item.formatted()` ve bu değişkeni hem koşulda hem de değer alma işlemlerinde kullanın."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1747,
+     "category": "readability",
+     "severity": "low",
+     "title": "Koşul ifadesi karmaşık",
+     "explanation": "`if self.item.formatted().get(field):` ifadesi hem okunması hem de bakım açısından zor. Daha açık bir kontrol (`if field in fmt:`) okunabilirliği artırır.",
+     "suggestion": "Koşulu `if field in fmt:` şeklinde değiştirin ve `fmt` değişkenini kullanın."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/04_operator_secret/norag": {
+   "kept": [
+    {
+     "file": "ops/model.py",
+     "line": 1181,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "get_content() None döndürebilir",
+     "explanation": "`get_content` metodu `Dict[str, str]` döndürmesi beklenirken, `_backend.secret_get` çağrısı `None` döndürebilir. Böylece `_content` `None` olur ve metot `None` döndürür, bu da tip uyuşmazlığına ve potansiyel `TypeError`’lara yol açar.",
+     "suggestion": "`_backend.secret_get`’in `None` döndüğünü kontrol edin ve ya `Dict[str, str]` tipini `Optional[Dict[str, str]]` olarak güncelleyin. Örneğin:\n\n```python\ncontent = self._backend.secret_get(id=self.id, label=self.label, refresh=refresh)\nif content is None:\n    raise ValueError(\"Secret content could not be retrieved\")\nself._content = content\n```"
+    }
+   ],
+   "dropped": []
+  },
+  "b3/05_sequentia_dtwi/rag": {
+   "kept": [
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 207,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış fonksiyon çağrısı",
+     "explanation": " `_dtwi` içinde `self._dtw(a, b, window=window)` ifadesi, `_dtw` metodunun imzasına (A, B) uymuyor. `_dtw` yalnızca iki argüman alır ve `window` parametresi yoktur. Bu, `TypeError` ile sonuçlanır ve DTW hesaplaması çalışmaz.",
+     "suggestion": "Doğru fonksiyon çağrısı için `_dtw1d` kullanın: `return self._dtw1d(a, b, window=window)` veya `_dtw`’yi doğrudan `self._dtw(a, b)` şeklinde çağırın. Ayrıca `self._dtw`’nin döndürdüğü callable’ı kullanmak yerine doğrudan `_dtw1d`’i çağırmak daha tutarlı olacaktır."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/06_pyquery_html/norag": {
+   "kept": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1097,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`basestring` kullanımı Python 3’te tanımsız",
+     "explanation": "Kod, `basestring` tipini kontrol ederek string olup olmadığını belirlemeye çalışıyor. Python 3’te `basestring` tanımlı değildir; bu nedenle `NameError` fırlatılacak ve metot çalışmayacaktır.",
+     "suggestion": "`isinstance(value, str)` kontrolüyle değiştirin. Eğer Python 2 desteği gerekiyorsa, `six.string_types` kullanabilirsiniz."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1091,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`encoding` varsayılanı `str` olarak ayarlanması",
+     "explanation": "`etree.tostring` fonksiyonuna `encoding=str` verilmesi, çıktının `bytes` yerine `str` olması beklenirken, `str` tipinin geçerli bir encoding adı olmadığını gösterir. Bu, `TypeError` ile sonuçlanabilir.",
+     "suggestion": "`encoding='unicode'` veya `encoding='utf-8'` gibi geçerli bir encoding adı kullanın. Alternatif olarak, `encoding` parametresi verilmediğinde `unicode` varsayılanı bırakın."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1109,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`fromstring` ile oluşturulan kök öğe boş olduğunda indeksleme hatası",
+     "explanation": "`fromstring(u'<root>' + new_html + u'</root>', self.parser)[0]` ifadesi, `new_html` boşsa `root` öğesinin çocukları olmayabilir ve `[0]` indeksleme `IndexError` fırlatır.",
+     "suggestion": "`root = fromstring(..., self.parser)` çağrısından sonra `root`’in çocuklarını kontrol edin. Örneğin: `children = root.getchildren()` ifadesi zaten var, fakat `root`’in kendisi boşsa `root[0]` yerine `root`’i doğrudan kullanın."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `root.text` değeri `None` olabilir, ancak `lxml` bu değeri `tag.text`’e atadığında beklenmeyen davranışa yol açmaz. Bu, stil/okunabilirlik konusudur, gerçek bir hata değildir.",
+     "file": "pyquery/pyquery.py",
+     "line": 1115,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`tag.text = root.text` ifadesi `None` olabilir",
+     "explanation": "`root.text` değeri `None` ise, `tag.text`’e `None` atanması, `lxml`’in beklenmeyen davranışa yol açabilir.",
+     "suggestion": "`tag.text = root.text or ''` şeklinde bir kontrol ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Her çocuk için ayrı ayrı `etree.tostring` çağrısı yapılması performans kaybına yol açabilir, fakat bu bir hata değil, sadece bir performans önerisidir.",
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "performance",
+     "severity": "low",
+     "title": "`etree.tostring`’in her çocuk için ayrı ayrı çağrılması",
+     "explanation": "Her bir çocuk için `etree.tostring` çağrısı yapılması, büyük DOM’lar için performans düşüşüne neden olabilir.",
+     "suggestion": "Çocukları tek seferde `etree.tostring` ile dönüştürmek için `etree.tostring(tag, method='html', **kwargs)` gibi bir yaklaşım düşünün."
+    }
+   ]
+  },
+  "b3/06_pyquery_html/rag": {
+   "kept": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1100,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Python 3’de `basestring` tanımlı değil",
+     "explanation": "Kod, `elif isinstance(value, basestring):` satırında `basestring` kullanıyor. Python 3’de `basestring` yoktur; bu nedenle `NameError` fırlatılır. PR’de eklenen `html` metodu bu satırı içerdiği için, Python 3 ortamlarında bu metodun hiç çalışması mümkün değildir.",
+     "suggestion": "Python 3 uyumluluğu için `isinstance(value, (str, bytes))` veya `isinstance(value, str)` kullanın. Örneğin:\n```python\nelif isinstance(value, (str, bytes)):\n    new_html = value.decode('utf-8') if isinstance(value, bytes) else value\n```"
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1085,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş `self` için tutarsız dönüş değeri",
+     "explanation": "Getter kısmında `if not self: return None` kullanılmış. Diğer benzer metotlarda (`outer_html`) boş durumda `None` döndürülürken, `text` metodu boş olduğunda `''` döndürür. Bu tutarsızlık, çağıran kodun beklediği tipte bir değer almasını engelleyebilir.",
+     "suggestion": "Tüm getter metotlarında aynı dönüş türünü koruyun. Örneğin, boş durumda `''` döndürmek daha tutarlı olur:\n```python\nif not self:\n    return ''\n```"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `tag.text or ''` ifadesi, `tag.text` `None` olduğunda `''` döndürür. Dolayısıyla `None` ile `''` arasında fark yoktur. Bu satırda bir hata yoktur.",
+     "file": "pyquery/pyquery.py",
+     "line": 1090,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Boş çocuklar için `tag.text` yerine `''` döndürülmesi",
+     "explanation": "Getter kısmında `if not children: return tag.text or ''` satırı, `tag.text` boşsa `''` döndürür. Ancak `tag.text` `None` ise `''` yerine `None` döndürülür. Bu durum, `None` ile `''` arasında fark yaratabilir.",
+     "suggestion": "Daha tutarlı bir dönüş için `return tag.text or ''` yerine `return tag.text or ''` kullanın (şu anki hali zaten bu). Bu satırda değişiklik gerekmez, ancak yorum eklenebilir."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `raise ValueError(type(value))` hatalı tipin tip nesnesini döndürür; mesaj daha açıklayıcı olabilir ama bu bir hata değil, sadece kullanıcı deneyimini etkileyen bir stil sorunudur.",
+     "file": "pyquery/pyquery.py",
+     "line": 1104,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`ValueError` ile tip bilgisi eksik",
+     "explanation": "`raise ValueError(type(value))` satırı, hatalı tipin tip nesnesini döndürür, ancak kullanıcıya daha açıklayıcı bir mesaj sunmaz. Bu, hata ayıklamayı zorlaştırabilir.",
+     "suggestion": "Daha açıklayıcı bir mesaj ekleyin: `raise ValueError(f'Unsupported type: {type(value).__name__}')`."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Her `html` set çağrısında kök oluşturmak ve `fromstring` ile ayrıştırmak bellek ve performans açısından ek yük getirir, fakat bu kullanım yaygın ve kodun işlevselliğini bozmaz. Bu bir performans uyarısıdır, kritik bir hata değildir.",
+     "file": "pyquery/pyquery.py",
+     "line": 1110,
+     "category": "performance",
+     "severity": "low",
+     "title": "Her set işlemi için yeni kök oluşturma",
+     "explanation": "Her `html` set çağrısında `u'<root>' + new_html + u'</root>'` ile yeni bir kök oluşturuluyor ve `fromstring` ile ayrıştırılıyor. Çok sayıda çağrı yapılırsa bu, gereksiz bellek kullanımına ve yavaşlamaya yol açabilir.",
+     "suggestion": "Eğer `new_html` tek bir kök öğe içeriyorsa, doğrudan `fromstring` ile ayrıştırmayı deneyin veya önbellekleme mekanizması ekleyin."
+    }
+   ]
+  },
+  "b3/07_mobly_logcat/norag": {
+   "kept": [],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Parametre adı ile dokümantasyon uyuşmuyor",
+     "file": "mobly/controllers/android_device.py",
+     "line": 811,
+     "category": "readability",
+     "severity": "medium",
+     "title": "Parametre adı ile dokümantasyon uyuşmuyor",
+     "explanation": "`start_adb_logcat` fonksiyonunun parametresi `clear_log` iken, dokümantasyonda `clear` olarak tanımlanmış. Bu karışıklık, kodu okuyan geliştiricilerin yanlış bir isimle çağırmasına yol açabilir.",
+     "suggestion": "Dokümantasyonda parametre adını `clear_log` olarak güncelleyin veya fonksiyon parametresini `clear` olarak değiştirin. Her iki durumda da tutarlı bir isimlendirme kullanın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: _clear_adb_log fonksiyonunun varlığı varsayılıyor",
+     "file": "mobly/controllers/android_device.py",
+     "line": 824,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`_clear_adb_log` fonksiyonunun varlığı varsayılıyor",
+     "explanation": "`self._clear_adb_log()` çağrısı yapılırken bu fonksiyonun tanımlı olduğundan emin olunmuyor. Eğer bu fonksiyon yoksa `AttributeError` fırlatılacak ve logcat başlatılamayacak.",
+     "suggestion": "`_clear_adb_log` fonksiyonunun gerçekten tanımlı olduğundan emin olun. Yoksa, bu çağrıyı kaldırın veya uygun bir hata yönetimi ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Komut satırında çift tırnak kullanımı sorun yaratabilir",
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Komut satırında çift tırnak kullanımı sorun yaratabilir",
+     "explanation": "`cmd` değişkeni içinde `\"%s\"` şeklinde çift tırnak kullanılmış. `utils.start_standing_subprocess` fonksiyonu `shell=True` ile çalıştırıldığında, bu tırnaklar komut satırında ek tırnak ekleyerek beklenmeyen davranışlara yol açabilir (örneğin, dosya yolu içinde boşluk varsa).",
+     "suggestion": "Komut satırını doğrudan tırnak eklemeden oluşturun veya `shlex.quote` ile güvenli bir şekilde kaçış yapın. Örneğin:\n```python\ncmd = f\"{adb.ADB} -s {self.serial} logcat -v threadtime {extra_params} >> {logcat_file_path}\"\n```"
+    }
+   ]
+  },
+  "b3/07_mobly_logcat/rag": {
+   "kept": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 832,
+     "category": "readability",
+     "severity": "low",
+     "title": "`clear_log` parametresi ile `clear` dokümantasyonu uyumsuz",
+     "explanation": "Metodun parametresi `clear_log` olarak tanımlanmış, ancak dokümantasyonda `clear` olarak geçiyor. Bu karışıklık kod okunabilirliğini azaltır.",
+     "suggestion": "Dokümantasyonda `clear_log` olarak güncelleyin veya parametre adını `clear` olarak değiştirin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `cmd` string is built from `self.model`, `self.serial` ve `self.adb_logcat_param`. Bu değerler cihazdan gelen veriler olsa da, `adb shell` komutları cihaz üzerinde çalıştırılır ve yerel sistemde doğrudan bir komut enjeksiyonu gerçekleşmez. `utils.start_standing_subprocess` de `shell=True` kullanıyor ama bu, yalnızca komutun cihazda çalıştırılmasını sağlar; cihazdan gelen verilerin sistemde istenmeyen işlemlere yol açması için ek bir saldırı vektörü gereklidir. Bu nedenle, pratikte bir enjeksiyon riski yoktur. keep=false.",
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "security",
+     "severity": "high",
+     "title": "Komut satırında potansiyel enjeksiyon riski",
+     "explanation": "`cmd` değişkeni `self.model`, `self.serial` ve `self.adb_logcat_param` değerlerini doğrudan shell komutuna ekliyor. Bu değerler cihazdan gelen veriler olduğundan, eğer bir saldırgan bu değerleri kontrol edebiliyorsa, `adb shell` komutunu kötüye kullanarak sistemde istenmeyen işlemler yapılabilir. `utils.start_standing_subprocess` fonksiyonu `shell=True` ile çağrılıyor, bu da komut satırının shell tarafından yorumlanmasına izin verir.",
+     "suggestion": "Komut satırını doğrudan string birleştirme yerine, `subprocess.Popen`’in argüman listesini kullanarak shell’i devre dışı bırakın. Örneğin:\n```python\ncmd = [adb.ADB, '-s', self.serial, 'logcat', '-v', 'threadtime']\nif extra_params:\n    cmd.extend(extra_params.split())\ncmd.extend(['>>', logcat_file_path])\nprocess = utils.start_standing_subprocess(cmd, shell=False)\n```\nEğer `>>` yönlendirmesi gerekiyorsa, dosya açma işlemini Python’da yapıp `stdout`’ı dosyaya yönlendirin. Böylece shell enjeksiyonundan kaçınılır."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Kod `try: extra_params = self.adb_logcat_param` bloğunda `AttributeError` yakalıyor. Eğer `adb_logcat_param` tanımlı değilse `AttributeError` fırlatılır ve except bloğunda `extra_params = ''` atanır. Bu davranış beklenildiği gibi çalışır; `None` gibi başka bir değerle karşılaşma olasılığı yoktur. Dolayısıyla burada bir hata riski yoktur. keep=false.",
+     "file": "mobly/controllers/android_device.py",
+     "line": 836,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`self.adb_logcat_param` değişkeninin varlığı kontrol edilmeden kullanılması",
+     "explanation": "Kod `try: extra_params = self.adb_logcat_param` bloğunda `AttributeError` yakalıyor, ancak `self.adb_logcat_param` değişkeni tanımlı değilse `AttributeError` yerine `AttributeError` fırlatılacak. Bu durumda `extra_params` boş string olarak atanır, fakat `self.adb_logcat_param`’in tanımlı olmaması, beklenmeyen davranışlara yol açabilir (örneğin, `adb_logcat_param`’in `None` olması durumunda `None` string olarak eklenebilir).",
+     "suggestion": "`hasattr` ile kontrol edin ve `None` durumunu da ele alın:\n```python\nextra_params = getattr(self, 'adb_logcat_param', '') or ''\n```"
+    },
+    {
+     "reason": "doğrulayıcı ajan: `>>` yönlendirmesi shell’e bağlıdır ama bu, fonksiyonun çalıştığı ortamda (Android cihazı) geçerlidir. Python’da dosya açıp `stdout`’ı yönlendirmek performans açısından daha iyi olabilir, fakat mevcut uygulama için kritik bir performans sorunu oluşturmaz. Bu bir stil/performans önerisi, ciddi bir hata değildir. keep=false.",
+     "file": "mobly/controllers/android_device.py",
+     "line": 842,
+     "category": "performance",
+     "severity": "low",
+     "title": "`>>` yönlendirmesiyle dosya açma yerine Python’da dosya açma tercih edilebilir",
+     "explanation": "Komut satırında `>>` ile dosya yönlendirmesi yapılırken, bu yönlendirme shell’e bağlıdır ve platform bağımlılığı yaratır. Python’da dosya açıp `stdout`’ı doğrudan dosyaya yönlendirmek, performans ve taşınabilirlik açısından daha iyidir.",
+     "suggestion": "Örneğin:\n```python\nwith open(logcat_file_path, 'ab') as f:\n    process = utils.start_standing_subprocess(cmd, shell=True, stdout=f)\n```"
+    },
+    {
+     "reason": "doğrulayıcı ajan: `adb.shell('logpersist.stop --clear')` ve `adb.shell('logpersist.start')` çağrıları başarısız olursa, `adb.shell` fonksiyonu genellikle bir istisna fırlatır ve bu istisna `start_adb_logcat` içinde yakalanmaz. Bu durumda fonksiyon hata fırlatır ve logcat başlatılmaz; kullanıcıya bu durum bildirilir. Dolayısıyla burada bir hata yoktur. keep=false.",
+     "file": "mobly/controllers/android_device.py",
+     "line": 830,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`adb.shell('logpersist.stop --clear')` ve `adb.shell('logpersist.start')` hataları yakalanmıyor",
+     "explanation": "Bu iki çağrı başarısız olursa, `start_adb_logcat` fonksiyonu hata fırlatmadan devam eder ve logcat başlatılmayabilir. Kullanıcıya bu durum hakkında bilgi verilmez.",
+     "suggestion": "Her iki çağrıyı da `try/except` bloğuna alın ve hata durumunda `DeviceError` fırlatın veya loglayın."
+    }
+   ]
+  },
+  "b3/08_resumable_media_range/norag": {
+   "kept": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 408,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Finish kontrolü eksik",
+     "explanation": "RawDownload.consume, üst sınıfın `consume` metodunu çağırmadan kendi implementasyonunu yapıyor. Bu nedenle, eğer `Download` nesnesi zaten tamamlandıysa (`self._finished` True) `ValueError` fırlatılmıyor ve aynı kaynağa tekrar istek yapılabiliyor.",
+     "suggestion": "Metodun başında `if self._finished: raise ValueError('Download has already finished.')` kontrolü eklenmeli veya `super().consume(...)` çağrısı kullanılmalı."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `request_kwargs['stream'] = True` her zaman ayarlanıyor, fakat `self._stream` None olsa bile `requests` kütüphanesi `stream=True` ile yanıtı hafızaya yüklemez; içerik yalnızca okunana kadar bellek tüketilmez. Bu nedenle performans kaybı çok küçük ve kodun işleyişini bozmaz. Bu bir stil/performans önerisi, gerçek bir hata değil.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 414,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Gereksiz stream parametresi",
+     "explanation": "RawDownload.consume her zaman `request_kwargs['stream'] = True` atıyor. Ancak `self._stream` None ise bu parametre gereksiz yere bellek tüketimine yol açar ve `requests` kütüphanesi tüm yanıtı hafızaya yükler.",
+     "suggestion": "Sadece `self._stream` mevcutsa `stream=True` eklenmeli: `if self._stream is not None: request_kwargs['stream'] = True`."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `self._write_to_stream(result)` yalnızca `if self._stream is not None:` bloğu içinde çağrılıyor. Dolayısıyla `self._stream` None olduğunda bu çağrı gerçekleşmez ve `AttributeError` oluşmaz. Bu bulgu yanlıştır.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 464,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Stream yokken yazma denemesi",
+     "explanation": "Metodun sonunda `self._write_to_stream(result)` her zaman çağrılıyor. `self._stream` None ise bu çağrı `AttributeError` veya `ValueError` fırlatabilir.",
+     "suggestion": "Yazma işlemi yalnızca `self._stream` mevcutsa yapılmalı: `if self._stream is not None: self._write_to_stream(result)`."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `_download.add_bytes_range` ve `request_kwargs['headers'] = self._headers` çağrıları birbirini tekrarlamaz; ikinci çağrı sadece başlıkları günceller. Kod tekrarı yoktur ve tutarsızlık riski bulunmaz. Bu bulgu gereksiz bir kod tekrarı iddiasıdır.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 422,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Header güncelleme mantığı tekrarlanıyor",
+     "explanation": "`_bytes_downloaded > 0` durumunda hem `_download.add_bytes_range` hem de `request_kwargs['headers'] = self._headers` iki kez çağrılıyor. Bu, gereksiz kod tekrarı ve potansiyel tutarsızlık riskine yol açar.",
+     "suggestion": "Header güncellemesini tek bir yerde yaparak kodu sadeleştir."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `_helpers._get_generation_from_url(self.media_url)` her çağrıda çalıştırılıyor, ancak bu fonksiyon basit bir URL ayrıştırmasıdır ve performans açısından sorun yaratmaz. Gereksiz hesaplama iddiası geçerli değildir.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 229,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Generation kontrolü eksik",
+     "explanation": "`_helpers._get_generation_from_url(self.media_url)` çağrısı, `self.media_url` değişmediği sürece her tekrar çağrılıyor. Bu, gereksiz hesaplama ve performans düşüşüne sebep olabilir.",
+     "suggestion": "Bu değeri bir değişkende saklayarak tekrar hesaplamayı önle."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `query_param = {",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 233,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Query param ekleme mantığı tekrarlanıyor",
+     "explanation": "`query_param = {",
+     "suggestion": "Bu mantığı tek bir fonksiyona taşıyarak kod tekrarını azalt."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `self._stream.seek(0)` yalnızca dekompresyon durumunda çalıştırılıyor ve zaten başta ise I/O işlemi yapılmaz. Gereksiz bir I/O iddiası gerçek bir sorun değildir.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 250,
+     "category": "performance",
+     "severity": "low",
+     "title": "Seek işlemi her çağrıda yapılıyor",
+     "explanation": "Decompressive transcoding durumunda `self._stream.seek(0)` her çağrıda çalıştırılıyor. Eğer stream zaten başta ise bu gereksiz bir I/O işlemidir.",
+     "suggestion": "Seek işlemini yalnızca `self._bytes_downloaded != 0` olduğunda yap."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `_STREAM_SEEK_ERROR.format(url)` içinde `url` değişkeni `retriable_request` içinde tanımlı olduğu için format çağrısı doğru çalışır. Mesaj üretiminde hata yoktur. Bu bulgu yanlıştır.",
+     "file": "google/resumable_media/requests/download.py",
+     "line": 259,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış exception mesajı",
+     "explanation": "`_STREAM_SEEK_ERROR.format(url)` mesajı, `url` değişkeni `retriable_request` içinde tanımlı ama dışarıda erişilemez. Bu, hatalı mesaj üretimine yol açar.",
+     "suggestion": "Mesajı `url` yerine `self.media_url` veya `result.url` ile oluştur."
+    }
+   ]
+  },
+  "b3/08_resumable_media_range/rag": {
+   "kept": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 202,
+     "category": "performance",
+     "severity": "medium",
+     "title": "İlk consume metodunda stream parametresi eksik",
+     "explanation": "İlk `consume` metodunda `request_kwargs` sözlüğüne `stream: True` eklenmemiştir. Bu, `transport.request` çağrısı sırasında yanıtın tam olarak bellek içinde okunmasına yol açar. Büyük dosyalar için bu, bellek tüketimini ciddi şekilde artırır ve performans düşüşüne neden olur. İkinci `consume` metodunda ise `stream: True` doğru şekilde eklenmiştir.",
+     "suggestion": "İlk `consume` metodunda da `request_kwargs` sözlüğüne `\"stream\": True` ekleyin. Böylece yanıt akışı doğrudan `self._stream` nesnesine yazılacak ve bellek kullanımını azaltacaktır."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/09_tldextract_cache/norag": {
+   "kept": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış namespace’e cache kaydediliyor",
+     "explanation": "Cache’ı kaydederken sabit \"urls\" namespace’i kullanılıyor. Bu, farklı fonksiyonlar için aynı cache key’i paylaşmasına ve beklenmeyen sonuçlara yol açabilir.",
+     "suggestion": "self.set(namespace=namespace, key=key_args, value=result) şeklinde, fonksiyonun aldığı namespace parametresini kullanın."
+    },
+    {
+     "file": "tldextract/cache.py",
+     "line": 179,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Cache dizini oluşturulurken dosya yolu kullanılıyor",
+     "explanation": "_make_dir(cache_filepath) çağrısı, cache dosyasının tam yolunu veriyor. _make_dir genellikle dizin yolunu bekler; dosya yolunu verildiğinde dizin oluşturulmayabilir veya dosya oluşturulabilir, bu da cache’ı kaydetme sırasında hatalara yol açar.",
+     "suggestion": "Cache dosyasının bulunduğu dizini elde etmek için os.path.dirname(cache_filepath) kullanın: _make_dir(os.path.dirname(cache_filepath))."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/09_tldextract_cache/rag": {
+   "kept": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış namespace ile cache set ediliyor",
+     "explanation": "run_and_cache fonksiyonunda, cache’yi kaydetmek için `self.set(namespace=\"urls\", key=key_args, value=result)` satırı kullanılmış. Bu, fonksiyonun aldığı `namespace` parametresini göz ardı eder ve her zaman \"urls\" namespace’ine yazma yapar. Böylece farklı namespace’lerdeki veriler aynı dosyada saklanır, çakışma ve veri kaybına yol açar. Bu davranış, `DiskCache.set` metodunun beklenen kullanımına aykırıdır ve cache tutarlılığını bozar.",
+     "suggestion": "`self.set(namespace=namespace, key=key_args, value=result)` şeklinde, fonksiyona gelen `namespace` değerini kullanarak doğru namespace’e yazma yapılmalı."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/10_flask_minify_endpoint/norag": {
+   "kept": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 71,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Request nesnesine bağlam dışı erişim",
+     "explanation": "Yeni eklenen `endpoint` property’i, `self.app.app_context()` içinde `request.endpoint`’e erişmeye çalışıyor. Ancak `request` nesnesi yalnızca bir **request context** içinde geçerlidir. `app_context()` yalnızca uygulama bağlamını açar; request bağlamı açılmaz. Bu nedenle, `endpoint` property’i request bağlamı olmayan bir ortamda çağrıldığında `RuntimeError: Working outside of request context` hatası oluşur.",
+     "suggestion": "Eğer endpoint bilgisi yalnızca request bağlamı içinde kullanılacaksa, property’i `request_context()` içinde açmak gerekir. Örneğin:\n\n```python\n@property\ndef endpoint(self):\n    '''Current response endpoint, failsafe.'''\n    if request:\n        return request.endpoint or ''\n    return ''\n```\n\nYa da `app.app_context()` yerine `app.test_request_context()` veya `app.request_context()` kullanarak geçici bir request bağlamı oluşturabilirsiniz. Alternatif olarak, bu property’i yalnızca request bağlamı içinde çağrılacak şekilde belgelendirin ve dışarıdan çağrılmasını engelleyin."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/10_flask_minify_endpoint/rag": {
+   "kept": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 71,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "self.app.app_context() çağrısı sırasında NullPointer riski",
+     "explanation": "Yeni eklenen `endpoint` property, `self.app.app_context()` ile bir uygulama bağlamı açmaya çalışıyor. `self.app` ise `self._app` veya `_app_ctx_stack.top` döndürür. Eğer hem `_app` hem de `_app_ctx_stack.top` None ise, `self.app` None olur ve `None.app_context()` çağrısı `AttributeError` fırlatır. Bu durum, uygulama bağlamı olmayan bir istek sırasında (örneğin, test ortamında veya Flask'in `app_context` dışında çalışan kodda) kodun çökmesine sebep olur. Bu, kodun beklenmedik bir şekilde çalışmasını engeller ve hata raporları üretir.",
+     "suggestion": "1. `self.app`'in None olup olmadığını kontrol edin ve None ise boş string döndürün.\n2. `request.endpoint` doğrudan kullanılabilir; `app_context` açmaya gerek yoktur. Örneğin:\n   ```python\n   @property\n   def endpoint(self):\n       return getattr(request, 'endpoint', '')\n   ```\n3. Eğer bağlam açılması gerekiyorsa, `with app.app_context():` yerine `app.app_context()` kullanarak bağlamı açın ve kapatın, ancak yine de None kontrolü ekleyin."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/11_precommit_sorter/norag": {
+   "kept": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Boş dosyalarda gereksiz satır eklenmesi",
+     "explanation": "Kod, dosya boş olduğunda `after_string` değerini `b'\n'` olarak oluşturur. Bu, boş dosyayı bir satır içeren dosya olarak değiştirir ve `FAIL` döndürür. Kullanıcılar boş dosyaların değişmediğini bekleyebilir, bu da beklenmeyen davranışa yol açar.",
+     "suggestion": "Boş dosya durumunu kontrol ederek `after_string`'i boş bırakmak veya dosyanın zaten boş olup olmadığını kontrol etmek için bir koşul ekleyin. Örneğin:\n\n```python\nif not after:\n    after_string = b''\nelse:\n    after_string = b'\\n'.join(after) + b'\\n'\n```\nBu sayede boş dosyalar değişmeden kalır."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/11_precommit_sorter/rag": {
+   "kept": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Satır sonu karakterlerinin tutarsız işlenmesi",
+     "explanation": "Fonksiyon, dosyanın önceki içeriğini `b''.join(before)` ile birleştirirken orijinal satır sonu karakterlerini korur. Ancak sıralanmış içeriği `b'\n'.join(after) + b'\n'` şeklinde oluşturur, bu da her zaman Unix (\n) satır sonu kullanır. Dosya CRLF (\r\n) ile bitiyorsa veya son satırda satır sonu yoksa, `before_string == after_string` karşılaştırması başarısız olur ve dosya yeniden yazılır. Bu, dosyanın orijinal satır sonu biçimini değiştirir ve boş dosyalarda gereksiz bir yeni satır eklenmesine yol açar. Örneğin:\n\n```\n# Dosya: \"foo\\r\\nbar\"\nbefore_string = b'foo\\r\\nbar'\nafter_string  = b'bar\\nfoo\\n'\n```\n\nBu durum, özellikle Windows ortamlarında dosya bütünlüğü sorunlarına neden olabilir.",
+     "suggestion": "Satır sonu karakterlerini korumak için:\n1. `after_string` oluştururken `b''.join(after) + b'\\n'` yerine `b''.join(after) + (b'\\n' if before_string.endswith(b'\\n') else b'')` kullanın.\n2. Dosyanın orijinal satır sonu biçimini (CRLF vs LF) tespit edip aynı biçimde yazın.\n3. Boş dosyalarda yeni satır eklenmesini önlemek için `if after:` kontrolü ekleyin."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/12_syrupy_location/norag": {
+   "kept": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Yanlış substring kontrolü",
+     "explanation": "matches_snapshot_location metodu, snapshot_location içinde self.filename'in olup olmadığını kontrol ediyor. Bu, dosya adının bir kısmının başka bir yolun içinde geçmesi durumunda yanlış eşleşmeye yol açabilir. Örneğin, \"foo.py\" dosyası için \"bar/foo.py.txt\" gibi bir yol geçerli kabul edilebilir.",
+     "suggestion": "Dosya yolunun tam eşleşmesini sağlamak için pathlib.Path ile karşılaştırma yapılmalı veya os.path.normpath/abspath kullanılarak tam yol kontrolü yapılmalı. Örneğin:\n\n```python\nfrom pathlib import Path\n\n    def matches_snapshot_location(self, snapshot_location: str) -> bool:\n        return Path(self.filename).resolve() == Path(snapshot_location).resolve()\n```\n\nBu, dosya adının tam yolunu karşılaştırarak yanlış eşleşmeleri önler."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/12_syrupy_location/rag": {
+   "kept": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış eşleşme riski: `in` operatörü kullanımı",
+     "explanation": "Metod, `self.filename in snapshot_location` ifadesiyle dosya adını arıyor. Eğer snapshot_location içinde dosya adı başka bir bağlamda (örneğin klasör adı, başka bir dosya adı) geçiyorsa, bu yanlış eşleşmeye yol açar. Böylece snapshot’lar hatalı testlerle ilişkilendirilebilir.",
+     "suggestion": "Dosya adının tam eşleşmesini kontrol etmek için `==` kullanın veya `Path` ile tam yol karşılaştırması yapın. Örneğin:\n```python\nreturn Path(self.filename).name == Path(snapshot_location).name\n```\nYa da `snapshot_location`’ın tam yolunu `Path` ile ayrıştırıp `self.filename` ile karşılaştırın."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/13_genrss_image/norag": {
+   "kept": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımsız değişken kullanımı",
+     "explanation": "Kodda `image` adlı bir değişken referans alınıyor, ancak bu değişken hiçbir yerde tanımlanmamış. Muhtemelen burada `channel_image` değişkeni kastedilmiş.",
+     "suggestion": "Satır 103’teki `image` ifadesini `channel_image` ile değiştirin. Böylece oluşturulan `Image` nesnesi doğru şekilde kanal öğesine eklenir."
+    }
+   ],
+   "dropped": []
+  },
+  "b3/13_genrss_image/rag": {
+   "kept": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımsız değişken kullanımı",
+     "explanation": "Kodda `image` değişkeni tanımlanmamış. Muhtemelen `channel_image` ile kastedilmiş.",
+     "suggestion": "Satır 103’te `image` yerine `channel_image` kullanın."
+    },
+    {
+     "file": "genrss/__init__.py",
+     "line": 104,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış değişken adıyla ekleme",
+     "explanation": "Satır 104’te `channel.append(channel_image.to_element())` ifadesi, 103’teki hatadan dolayı çalışmayacaktır.",
+     "suggestion": "Satır 104’te `channel.append(channel_image.to_element())` ifadesini koruyun ama 103’teki değişken hatasını düzeltin."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `create_element` fonksiyonu datetime nesnelerini `datetime` tipinde alır ve `isinstance(text, datetime)` kontrolüyle GMT formatında string’e dönüştürür. Dolayısıyla `datetime.utcnow()` doğrudan XML’e eklenmesi beklenmeyen bir biçime yol açmaz.",
+     "file": "genrss/__init__.py",
+     "line": 97,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Datetime nesnesi doğrudan XML’e ekleniyor",
+     "explanation": "`create_element('lastBuildDate', datetime.utcnow())` çağrısı, `create_element` fonksiyonunun `text` parametresine datetime nesnesi gönderir. Bu, XML çıktısında beklenmeyen biçime yol açar.",
+     "suggestion": "Datetime’i uygun biçime (örneğin RFC1123) formatlayın: `datetime.utcnow().strftime('%a, %d %b %Y %H:%M:%S GMT')`."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Aynı mantık `self.pub_date` için de geçerlidir. `create_element` datetime’i formatlar, bu yüzden sorun yoktur.",
+     "file": "genrss/__init__.py",
+     "line": 108,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "pub_date için aynı datetime sorunu",
+     "explanation": "`create_element('pubDate', self.pub_date)` de aynı şekilde datetime nesnesi doğrudan ekleniyor.",
+     "suggestion": "`self.pub_date`’i formatlayın veya `create_element` içinde datetime’i string’e çeviren bir kontrol ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `create_element` fonksiyonu `**kwargs` ile gelen `href`, `rel`, `type` gibi parametreleri `Element`’in `attrib` sözlüğüne ekler. Bu, Atom linki için beklenen niteliklerdir ve hatalı bir kullanım değildir.",
+     "file": "genrss/__init__.py",
+     "line": 93,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Element oluştururken geçersiz kwargs",
+     "explanation": "`create_element('{http://www.w3.org/2005/Atom}link', href=self.feed_url, rel='self', type='application/rss+xml')` çağrısı, `create_element` fonksiyonunun `**kwargs` kısmına `href`, `rel`, `type` gibi parametreler gönderir. `Element` sınıfı bu parametreleri beklemez, bu yüzden XML’de beklenmeyen nitelikler oluşabilir.",
+     "suggestion": "Atom linkini oluşturmak için `Element('{http://www.w3.org/2005/Atom}link', attrib={'href': self.feed_url, 'rel': 'self', 'type': 'application/rss+xml'})` şeklinde `attrib` sözlüğü kullanın."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Docstring’in eksikliği bir hata veya güvenlik riski oluşturmaz; bu sadece okunabilirlik önerisidir.",
+     "file": "genrss/__init__.py",
+     "line": 86,
+     "category": "readability",
+     "severity": "low",
+     "title": "Yetersiz fonksiyon açıklaması",
+     "explanation": "`to_element` fonksiyonunun docstring’i sadece “Returns root element for xml.” diyor. Fonksiyonun karmaşık yapısı göz önüne alındığında daha ayrıntılı açıklama faydalı olur.",
+     "suggestion": "Docstring’e, oluşturulan XML yapısının ana bileşenlerini ve kullanılan parametreleri ekleyin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Tekrarlayan `create_element` çağrıları kodun bakımını zorlaştırabilir, ancak performans açısından kritik bir sorun değildir.",
+     "file": "genrss/__init__.py",
+     "line": 86,
+     "category": "performance",
+     "severity": "low",
+     "title": "Tekrarlayan `create_element` çağrıları",
+     "explanation": "Birçok `create_element` çağrısı aynı parametreleri içeriyor. Bu, kodun bakımını zorlaştırabilir.",
+     "suggestion": "Yardımcı bir fonksiyonla ortak `create_element` çağrılarını tek bir yerde toplamak kodu sadeleştirir."
+    },
+    {
+     "reason": "doğrulayıcı ajan: XML’de `href` nitelik değeri XSS riskine yol açmaz; XSS genellikle HTML’de çalışır. Bu nedenle güvenlik açısından bir risk yoktur.",
+     "file": "genrss/__init__.py",
+     "line": 86,
+     "category": "security",
+     "severity": "low",
+     "title": "Güvenlik açısından atom linki oluşturma",
+     "explanation": "Atom linki oluşturulurken `href` değeri doğrudan kullanıcıdan gelen `feed_url` ile dolduruluyor. Eğer `feed_url` kontrol edilmezse XSS riski olabilir.",
+     "suggestion": "`feed_url`’i doğrulayın veya güvenli bir şekilde kaçış işlemi uygulayın."
+    }
+   ]
+  },
+  "b3/14_datastore_id_or_name/rag": {
+   "kept": [],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Datastore’da `id` değeri 0 geçerli bir değer değildir; ID’ler yalnızca pozitif tam sayılardır. Dolayısıyla `return self.id or self.name` ifadesi 0 için hatalı davranış göstermez. Bu nedenle bulgu yanlış alarmdır.",
+     "file": "google/cloud/datastore/key.py",
+     "line": 436,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`id_or_name` özelliği 0 ID değerini yanlış işler",
+     "explanation": "Mevcut kod `return self.id or self.name` ifadesini kullanıyor. Python’da `0` değeri `False` olarak değerlendirilir, bu yüzden `id` 0 olduğunda `self.name` döndürülür. Datastore’da `id` 0 geçerli bir değerse, bu durum hatalı key oluşturulmasına veya eşleştirme hatalarına neden olur. `id` ve `name`’in `None` olup olmadığını kontrol etmek gerekir.",
+     "suggestion": "İşlem mantığını şu şekilde değiştirin:\n```python\n@property\ndef id_or_name(self):\n    \"\"\"Getter. Based on the last element of path.\n\n    :rtype: int (if ``id``) or string (if ``name``)\n    :returns: The last element of the key's path if it is either an ``id``\n              or a ``name``.\n    \"\"\"\n    return self.id if self.id is not None else self.name\n```\nBu, `id` 0 olsa bile doğru değeri döndürür ve `is_partial` kontrolüyle uyumluluğu korur."
+    }
+   ]
+  },
+  "b3/15_slack_events_headers/norag": {
+   "kept": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 91,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Zaman damgası başlığı eksik olduğunda int() hatası",
+     "explanation": "Kod, `req_timestamp = request.headers.get('X-Slack-Request-Timestamp')` ile başlığı alıyor ancak başlık yoksa `None` döner. Daha sonra `int(req_timestamp)` çağrısı yapılır; bu, `None` için `TypeError` fırlatır ve sunucu 500 hatası verir.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse uygun hata yanıtı döndürün. Örneğin:\n```python\nreq_timestamp = request.headers.get('X-Slack-Request-Timestamp')\nif not req_timestamp:\n    return make_response(\"Missing timestamp\", 400)\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 99,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "İmzayı kontrol etmeden önce başlık eksikliği",
+     "explanation": "Eğer `X-Slack-Signature` başlığı yoksa `req_signature` `None` olur ve `verify_signature` fonksiyonu beklenmeyen davranış sergileyebilir.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse 400/403 yanıtı döndürün."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "JSON ayrıştırma hatası için hata yakalama eksik",
+     "explanation": "`json.loads(request.data.decode('utf-8'))` çağrısı geçersiz JSON geldiğinde `JSONDecodeError` fırlatır ve sunucu 500 hatası verir.",
+     "suggestion": "Bu çağrıyı `try/except` bloğuna alın ve `400 Bad Request` yanıtı döndürün."
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: `time()` fonksiyonu `time` modülünden çağrılmalı; ancak kodda `time` modülü `from time import time` ile içe aktarılmışsa `time()` doğrudan kullanılabilir. Burada `time()` çağrısı geçerli bir fonksiyondur ve `time.time()` ile aynı işlevi görür. Dolayısıyla “başka bir nesne” olma ihtimali yoktur. Bu nedenle bulgu gereksiz bir uyarıdır.",
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Zaman damgası doğrulamasında negatif değerler",
+     "explanation": "Kod, `abs(time() - int(req_timestamp)) > 60 * 5` ile 5 dakikalık pencereyi kontrol ediyor. Ancak `time()` fonksiyonu `time` modülünden çağrılmalı; eğer `time` başka bir nesne ise hata oluşabilir. Ayrıca `time()` yerine `time.time()` kullanmak daha açık olur.",
+     "suggestion": "İmportları netleştirip `time.time()` kullanın ve `time` adının başka bir değişkenle çakışmadığından emin olun."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `verify_signature` fonksiyonunun içeriği kodda gösterilmemiş olsa da, fonksiyonun varlığı ve çağrısı bu satırda yer alır. Fonksiyonun HMAC doğrulaması yapıp yapmadığı bilinmez, fakat bu bulgu sadece fonksiyonun varlığını varsayar; kodun kendisi bu kontrolü içermez. Dolayısıyla bu bulgu kodla çelişir ve gereksizdir.",
+     "file": "slackeventsapi/server.py",
+     "line": 99,
+     "category": "security",
+     "severity": "high",
+     "title": "İmzayı doğrulama fonksiyonunun güvenlik kontrolü eksik",
+     "explanation": "Kod, `self.verify_signature(req_timestamp, req_signature)` çağrısı yapıyor ancak bu fonksiyonun nasıl çalıştığı görünmüyor. Eğer bu fonksiyon HMAC doğrulamasını yapmıyorsa, kötü niyetli istekler kabul edilebilir.",
+     "suggestion": "`verify_signature` fonksiyonunun HMAC-SHA256 doğrulamasını içerdiğinden emin olun ve testlerle doğrulayın. Ayrıca `req_signature` başlığının varlığını kontrol edin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: Bu bulgu sadece okunabilirlik önerisi içerir ve kodun işlevselliğini etkilemez. Stil/okunabilirlik önerisi olduğu için gereksiz bir uyarıdır.",
+     "file": "slackeventsapi/server.py",
+     "line": 109,
+     "category": "readability",
+     "severity": "low",
+     "title": "Challenge kontrolü okunabilirlik açısından iyileştirilebilir",
+     "explanation": "`if \"challenge\" in event_data:` ifadesi, Slack’in URL doğrulama isteğini kontrol eder. Daha açıklayıcı bir değişken adı veya yorum eklenebilir.",
+     "suggestion": "Örneğin:\n```python\nif event_data.get(\"challenge\"):\n    return make_response(event_data[\"challenge\"], 200, {\"content_type\": \"application/json\"})\n```"
+    },
+    {
+     "reason": "doğrulayıcı ajan: `event_data[",
+     "file": "slackeventsapi/server.py",
+     "line": 115,
+     "category": "readability",
+     "severity": "low",
+     "title": "Event tipinin doğrudan erişimi",
+     "explanation": "`event_type = event_data[\"event\"][\"type\"]` ifadesi, `event_data` içinde `event` anahtarının varlığını varsayar. Eksikse `KeyError` fırlatır.",
+     "suggestion": "`event_data.get(\"event\", {}).get(\"type\")` şeklinde güvenli erişim kullanın veya eksik durumda uygun hata yanıtı döndürün."
+    }
+   ]
+  },
+  "b3/15_slack_events_headers/rag": {
+   "kept": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 91,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Timestamp başlığı eksik olduğunda `int()` hatası",
+     "explanation": "Kod `req_timestamp = request.headers.get('X-Slack-Request-Timestamp')` ile başlığı alıyor, ancak başlık yoksa `None` döner. Daha sonra `int(req_timestamp)` çağrısı yapılır, bu da `TypeError` fırlatır. Bu durum, geçerli bir Slack isteği gönderildiğinde bile sunucunun çökmesine yol açar.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse uygun 403 yanıtı döndürün. Örnek:\n```python\nreq_timestamp = request.headers.get('X-Slack-Request-Timestamp')\nif not req_timestamp or not req_timestamp.isdigit():\n    self.emitter.emit('error', SlackEventAdapterException('Missing or invalid timestamp'))\n    return make_response('', 403)\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 99,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Signature başlığı eksik olduğunda `verify_signature` hatası",
+     "explanation": "`req_signature = request.headers.get('X-Slack-Signature')` ile başlık alınır, ancak başlık yoksa `None` döner. `verify_signature` fonksiyonu `None` ile çağrıldığında `int()` veya `hmac.compare_digest` içinde `TypeError` fırlatabilir. Bu da isteğin çökmesine sebep olur.",
+     "suggestion": "Başlık varlığını kontrol edin ve eksikse hata döndürün. Örnek:\n```python\nreq_signature = request.headers.get('X-Slack-Signature')\nif not req_signature:\n    self.emitter.emit('error', SlackEventAdapterException('Missing signature'))\n    return make_response('', 403)\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`request.data` boş olduğunda `json.loads` hatası",
+     "explanation": "Eğer Slack isteği boş bir gövde gönderirse `request.data.decode('utf-8')` boş string olur ve `json.loads` `JSONDecodeError` fırlatır. Bu durum sunucunun çökmesine sebep olur.",
+     "suggestion": "Gövde boşsa uygun hata yanıtı döndürün. Örnek:\n```python\npayload = request.data.decode('utf-8')\nif not payload:\n    self.emitter.emit('error', SlackEventAdapterException('Empty payload'))\n    return make_response('', 400)\ntry:\n    event_data = json.loads(payload)\nexcept json.JSONDecodeError:\n    self.emitter.emit('error', SlackEventAdapterException('Invalid JSON'))\n    return make_response('', 400)\n```"
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "security",
+     "severity": "medium",
+     "title": "Zaman damgası doğrulamasında `time()` yerine `time.time()` kullanımı",
+     "explanation": "Kod `time()` fonksiyonunu çağırıyor, ancak `time` modülü `time.time()` olarak kullanılmalıdır. `time()` tanımlı değilse `NameError` fırlatır, bu da isteğin çökmesine yol açar.",
+     "suggestion": "İmport edilen `time` modülünden `time.time()` kullanın: `if abs(time.time() - int(req_timestamp)) > 60 * 5:`"
+    }
+   ],
+   "dropped": [
+    {
+     "reason": "doğrulayıcı ajan: Flask `make_response` fonksiyonunda başlık adı `Content-Type` olarak tanımlanır. `{'content_type': 'application/json'}` kullanımı Flask tarafından otomatik olarak `Content-Type` başlığına dönüştürülür, bu yüzden Slack yanıtını yanlış yorumlamaz. Bu nedenle bu nokta bir hata değildir.",
+     "file": "slackeventsapi/server.py",
+     "line": 111,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Yanlış başlık adı (`content_type` yerine `Content-Type`)",
+     "explanation": "`make_response(..., {'content_type': 'application/json'})` kullanılmış. Flask `make_response`'da başlık adı `Content-Type` olmalıdır. Bu, Slack'in yanıtı doğru şekilde yorumlamamasına yol açabilir.",
+     "suggestion": "Başlık adını düzeltin:\n```python\nreturn make_response(event_data.get('challenge'), 200, {'Content-Type': 'application/json'})\n```"
+    },
+    {
+     "reason": "doğrulayıcı ajan: Kodda `if \"event\" in event_data:` kontrolü var. Bu kontrol sağlandığı sürece `event_data['event']` erişimi güvenli olur. Dolayısıyla `KeyError` riski yoktur. Bulgu yanlış.",
+     "file": "slackeventsapi/server.py",
+     "line": 116,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "`event_data['event']` erişiminde `KeyError` riski",
+     "explanation": "Kod `event_type = event_data['event']['type']` ifadesiyle doğrudan erişim yapıyor. Eğer `event` anahtarı yoksa `KeyError` fırlatır. Bu, bazı Slack olay tiplerinde (örneğin URL doğrulama) hataya yol açabilir.",
+     "suggestion": "`get` metodu ile güvenli erişim sağlayın:\n```python\nevent_obj = event_data.get('event')\nif event_obj:\n    event_type = event_obj.get('type')\n    self.emitter.emit(event_type, event_data)\n```"
+    },
+    {
+     "reason": "doğrulayıcı ajan: Her POST isteğinde `make_response` çağrısı yeni bir `Response` nesnesi oluşturur. Bu, yüksek trafikli ortamlarda bellek kullanımını artırabilir, ancak performans açısından kritik bir sorun değildir. Bu nedenle bu nokta bir hata değil, sadece bir öneri olarak kalır.",
+     "file": "slackeventsapi/server.py",
+     "line": 118,
+     "category": "performance",
+     "severity": "low",
+     "title": "Her istekte `make_response` ile yeni nesne oluşturma",
+     "explanation": "Her POST isteğinde `make_response` çağrılarak yeni bir `Response` nesnesi oluşturuluyor. Bu, özellikle yüksek trafikli sunucularda bellek kullanımını artırabilir.",
+     "suggestion": "Statik yanıt nesneleri veya `Response` nesnesini yeniden kullanmayı düşünün. Ancak bu genellikle performans açısından kritik değildir."
+    },
+    {
+     "reason": "doğrulayıcı ajan: İç fonksiyon tanımı okunabilirliği etkileyebilir, ancak bu kodun işlevselliğini bozmaz. Bu bir stil/okunabilirlik önerisi, ciddi bir hata değildir.",
+     "file": "slackeventsapi/server.py",
+     "line": 120,
+     "category": "readability",
+     "severity": "low",
+     "title": "İç içe fonksiyon tanımı karmaşıklığı",
+     "explanation": "`bind_route` içinde `event` fonksiyonu tanımlanıyor. Bu, okunabilirliği azaltır ve test edilmesini zorlaştırır.",
+     "suggestion": "`event` fonksiyonunu sınıfın ayrı bir metodu olarak tanımlayın veya lambda ile basitleştirin."
+    },
+    {
+     "reason": "doğrulayıcı ajan: `bind_route` fonksiyonu doğrudan `server.route` çağırır, ancak bu fonksiyon yalnızca `__init__` içinde çağrılır ve `__init__` zaten `server` tipini kontrol eder. Dolayısıyla `bind_route` doğrudan çağrıldığında bir hata oluşmaz. Bu nokta bir hata değildir.",
+     "file": "slackeventsapi/server.py",
+     "line": 82,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`server` nesnesinin Flask/Blueprint/LocalProxy olup olmadığının kontrolü eksik",
+     "explanation": "`bind_route` fonksiyonu doğrudan `server.route` çağırıyor. Eğer `server` Flask, Blueprint veya LocalProxy değilse `AttributeError` fırlatır. `__init__` zaten bu kontrolü yapıyor, ama `bind_route` doğrudan çağrıldığında bu kontrol yok.",
+     "suggestion": "`bind_route` içinde de aynı tip kontrolünü ekleyin veya bu fonksiyonu yalnızca `__init__` içinde çağırılacak şekilde belgeleyin."
+    }
+   ]
+  }
+ }
+}
