@@ -32,6 +32,12 @@ if PANEL_DIST.is_dir():
     app.mount("/panel", StaticFiles(directory=PANEL_DIST, html=True), name="panel")
 
 
+@app.get("/health")
+async def health():
+    """Docker ve sunucu kontrolü için: uygulama ayakta mı. Gizli bilgi döndürmez."""
+    return {"ok": True}
+
+
 def verify_signature(body: bytes, signature: str) -> bool:
     expected = "sha256=" + hmac.new(config.GITHUB_WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature)

@@ -1,0 +1,64 @@
+# GPU'lu sunucu (AWS g4dn.xlarge) için ek dosya: modeli de konteynerde çalıştırır ve dışarıya HTTPS açar.
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Gerekenler: NVIDIA sürücüsü + NVIDIA Container Toolkit, .env'de PUBLIC_HOST (ör. 3-91-10-20.sslip.io).
+services:
+  ollama:
+    # Model seçimi ölçümündeki sürüm (Kaggle, 10 Aralık 2026)
+    image: ollama/ollama:0.40.21
+    container_name: pr-review-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h          # model her istekte yeniden yüklenmesin
+      OLLAMA_MAX_LOADED_MODELS: "2"   # gpt-oss + embedding modeli birlikte bellekte
+    volumes:
+      - ollama:/root/.ollama          # indirilen modeller makine yeniden başlayınca kaybolmaz
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Modelleri bir kez indirir (sonraki açılışlarda zaten var, hızlı geçer) ve çıkar
+  ollama-pull:
+    image: ollama/ollama:0.40.21
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull gpt-oss:20b && ollama pull nomic-embed-text"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  bot:
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+
+  # HTTPS: Let's Encrypt sertifikasını kendisi alır. Yalnızca botun dış adresleri açılır.
+  caddy:
+    image: caddy:2
+    container_name: pr-review-caddy
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?PUBLIC_HOST .env dosyasında tanımlı değil}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - bot
+
+volumes:
+  ollama:
+  caddy_data:

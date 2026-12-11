@@ -1,0 +1,10 @@
+# Dışarıya yalnızca webhook, panel ve panel API'si açılır; FastAPI'nin /docs sayfası gibi diğer adresler 404 döner.
+{$PUBLIC_HOST} {
+	@bot path /webhook /health /api/* /panel /panel/*
+	handle @bot {
+		reverse_proxy bot:8000
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,16 +1,51 @@
-   services:
-     db:
-       image: pgvector/pgvector:pg16
-       container_name: pr-review-db
-       restart: unless-stopped
-       environment:
-         POSTGRES_USER: ${POSTGRES_USER}
-         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-         POSTGRES_DB: ${POSTGRES_DB}
-       ports:
-         - "5432:5432"
-       volumes:
-         - pgdata:/var/lib/postgresql/data
+# Bot + veritabanı. Dizüstünde:   docker compose up -d --build
+# GPU'lu sunucuda (model de konteynerde): docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Ayrıntı: docs/kurulum-docker.md
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: pr-review-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5432:5432"   # yalnızca bu bilgisayardan erişilir (sunucuda dışarı açılmaz)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-   volumes:
-     pgdata:
+  bot:
+    build: .
+    image: pr-review-bot
+    container_name: pr-review-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # .env'deki localhost değerleri konteynerde geçersiz; burada konteyner adlarıyla değiştirilir
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      # Dizüstünde Ollama Windows'ta çalışır (host.docker.internal). GPU dosyası bunu ollama konteynerine çevirir.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux sunucuda da aynı ad çalışsın
+    volumes:
+      - ./keys:/app/keys:ro   # GitHub App anahtarı imaja girmez, salt okunur verilir
+    ports:
+      - "127.0.0.1:8000:8000"   # dizüstünde smee buraya yönlendirir; sunucuda dışarıya Caddy açılır
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

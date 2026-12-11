@@ -1,0 +1,9 @@
+# İmaja yalnızca app/, panel/ ve requirements.txt girer. Gizli dosyalar (.env, keys/) asla girmez;
+# çalışırken docker-compose.yml verir (env_file ve salt okunur klasör).
+*
+!app/
+!panel/
+!requirements.txt
+panel/node_modules/
+panel/dist/
+**/__pycache__/

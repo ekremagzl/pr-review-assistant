@@ -69,6 +69,9 @@ npm run build
 ```
 Uygulamayı yeniden başlatıp http://localhost:8000/panel/ adresini açın ve anahtarla girin. Arayüzü geliştirirken `npm run dev` kullanılabilir.
 
+### 6. Docker ile (tek komut)
+Bot, panel ve veritabanı birlikte: `docker compose up -d --build`. GPU'lu sunucuda model de konteynerde çalışır; ayrıntılar [docs/kurulum-docker.md](docs/kurulum-docker.md).
+
 ## Proje yapısı
 
 ```
@@ -85,7 +88,8 @@ panel/               Web paneli (React + Vite)
 docs/                Mimari doküman, veri seti planı
 eval/                Değerlendirme scriptleri (İP2–İP3)
 tests/               Testler
-docker-compose.yml   PostgreSQL + pgvector (İP2'de RAG için)
+Dockerfile           Bot + panel imajı (docs/kurulum-docker.md)
+docker-compose.yml   Bot + PostgreSQL/pgvector; docker-compose.gpu.yml: GPU'lu sunucuda Ollama + HTTPS
 ```
 
 ## Yol haritası
