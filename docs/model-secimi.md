@@ -34,14 +34,17 @@ Aday ancak **üç şartı birden** sağlarsa ana model olur:
 - Tek çalıştırma: küçük farklar anlamlı sayılmaz.
 - Bu modeller geliştirme laptopunda (15,4 GB RAM) çalışmaz; ekran kartlı sunucu gerekir.
 
-## Sunucu fiyatı (AWS EC2, Frankfurt, Linux, isteğe bağlı; AWS fiyat dosyası, 1 Aralık 2026)
+## Sunucu fiyatı (AWS EC2, Linux, isteğe bağlı; AWS fiyat dosyası)
 
-| Makine | GPU belleği | Saatlik |
-|---|---|---|
-| `g4dn.xlarge` | 16 GB (T4) | 0,658 $ |
-| `g6.xlarge` | 24 GB (L4) | 1,006 $ |
-| `g5.xlarge` | 24 GB (A10G) | 1,258 $ |
-| `t3.medium` (GPU yok; bot, veritabanı, panel) | - | 0,048 $ |
+Önce Frankfurt düşünülmüştü (1 Aralık fiyatları). Sunucu sonunda `us-east-1`'de kuruldu (GPU kotası orada onaylandı,
+fiyatı da daha düşük); geçerli fiyatlar sağdaki sütun.
+
+| Makine | GPU belleği | Frankfurt (1 Aralık 2026) | **us-east-1 (11 Aralık 2026)** |
+|---|---|---|---|
+| `g4dn.xlarge` | 16 GB (T4) | 0,658 $ | **0,526 $** |
+| `g6.xlarge` | 24 GB (L4) | 1,006 $ | 0,805 $ |
+| `g5.xlarge` | 24 GB (A10G) | 1,258 $ | 1,006 $ |
+| `t3.medium` (GPU yok; bot, veritabanı, panel) | - | 0,048 $ | 0,042 $ |
 
 Disk, trafik ve vergi dahil değil. GPU belleği sütunu makine türünün bilinen özelliğidir, fiyat dosyasından okunmadı. Yeni hesapta GPU kotası
 açık olmayabilir; kontrol edilmedi.
@@ -65,7 +68,7 @@ Dört modelin dördü de tamamen ekran kartı belleğine sığdı (`ollama ps`, 
 
 **Kurala göre:** Hiçbir aday üç şartı birden sağlamadı. `qwen3-coder:30b` 1. şartı geçiyor, 2. (3/10) ve 3. (6 yanlış alarm) şartları geçmiyor. `gpt-oss:20b` 2. ve 3. şartları geçiyor, 1. şartı (0,571) geçmiyor. `mistral-small3.2:24b` 1. ve 2. şartı geçmiyor. Kural "hiçbiri geçmezse v5" diyor. Karar kullanıcıda; kural değiştirilirse raporda açıkça yazılacak.
 
-**Ek bilgi (kural dışı):** İP2'de `gpt-oss:20b`'nin 22 yanlış alarmının 10'u, `qwen3-coder:30b`'nin 12'sinin 5'i doğru satırda ama farklı kategoride. Temiz iki PR'da `qwen3-coder:30b` hiç yanlış alarm vermedi. Sunucu: 13,4 GB'lık `gpt-oss:20b` 16 GB'lık T4'e (`g4dn.xlarge`, 0,658 $/saat) sığar; 19,8 GB'lık `qwen3-coder:30b` 24 GB'lık karta (`g6.xlarge`, 1,006 $/saat) ihtiyaç duyar.
+**Ek bilgi (kural dışı):** İP2'de `gpt-oss:20b`'nin 22 yanlış alarmının 10'u, `qwen3-coder:30b`'nin 12'sinin 5'i doğru satırda ama farklı kategoride. Temiz iki PR'da `qwen3-coder:30b` hiç yanlış alarm vermedi. Sunucu: 13,4 GB'lık `gpt-oss:20b` 16 GB'lık T4'e (`g4dn.xlarge`, Frankfurt 0,658 $/saat) sığar; 19,8 GB'lık `qwen3-coder:30b` 24 GB'lık karta (`g6.xlarge`, Frankfurt 1,006 $/saat) ihtiyaç duyar. (O günkü fiyatlar; kurulan sunucunun bölgesi ve fiyatı yukarıdaki tabloda.)
 
 ## Kural değişikliği (4 Aralık 2026, yeni set hazırlanmadan ve hiçbir model çalıştırılmadan yazıldı)
 
@@ -138,10 +141,22 @@ geçmezse daha çok şartı geçen seçilir." **Ana model: `gpt-oss:20b`.**
 - Bölüm 3'te (seçimden etkilenmeyen gerçek hatalar) iki modelin F1'i aynı düzeyde (~0,35); RAG F1'i değiştirmedi, qwen3-coder'da
   bulunan hata arttı (11 → 14 / 17), yanlış alarm da arttı (35 → 48).
 - Elle doğrulamayı tek kişi (Claude) yaptı; gerekçeler dosyada, ikinci kişi tarafından kontrol edilebilir.
-- Sunucu: `gpt-oss:20b` (13,4 GB) 16 GB'lık T4'e sığar → `g4dn.xlarge` (0,658 $/saat).
+- Sunucu: `gpt-oss:20b` (13,4 GB) 16 GB'lık T4'e sığar → `g4dn.xlarge`, `us-east-1`'de 0,526 $/saat (kurulum: `docs/kurulum-docker.md`).
 
 **Bot ayarları (11 Aralık 2026):** Bot artık ölçümdeki ayarlarla çalışıyor (`app/llm.py` `ollama_settings`):
 - `LLM_PROVIDER=ollama` seçilince varsayılan model `gpt-oss:20b`. Eski deneyler `LLM_MODEL` ile tekrarlanabilir.
 - `gpt-oss` modellerinde düşünme seviyesi `low`, cevap sınırı 4096 token. Diğer modeller İP2'deki gibi düşünmeden, 2048 token.
 - İkisi de `.env`'den değiştirilebilir: `OLLAMA_THINK` (off/low/medium/high), `OLLAMA_NUM_PREDICT`.
-- Testler (`tests/test_llm_format.py`) Ollama'ya giden isteğin gövdesini ağa çıkmadan kontrol ediyor. Gerçek bir sunucuda denenmedi; ilk canlı test AWS'de.
+- Testler (`tests/test_llm_format.py`) Ollama'ya giden isteğin gövdesini ağa çıkmadan kontrol ediyor. İlk canlı test 11 Aralık'ta AWS'de yapıldı (`docs/kurulum-docker.md`).
+
+**Daha büyük model? (12 Aralık 2026, karar: `gpt-oss:20b`'de kalınır)**
+- Sunucuda çalışabilecek modelin sınırını ekran kartının belleği belirler. `g4dn.xlarge`'ın T4 kartında 15 GB var;
+  `gpt-oss:20b` bunun 12 GB'ını kullanıyor.
+- Daha büyük kartlar (`us-east-1`, 11 Aralık fiyatları):
+  - `g6e.xlarge`: 48 GB, 1,861 $/saat; ~40 GB'lık modeller sığar.
+  - `g6.12xlarge`: 4 × 24 GB, 4,602 $/saat; `gpt-oss:120b` sığar ama yeni kota ister (48 vCPU).
+- Kalınma nedenleri:
+  - Daha büyük bir aday (`qwen3-coder:30b`) aynı kuralla ölçüldü ve bağlam hatalarında belirgin biçimde zayıf kaldı.
+  - Yeni bir model ancak aynı setle ve kuralla ölçülerek seçilebilir; 32 GB'ı aşan modeller Kaggle'da ölçülemiyor.
+  - Teslime kalan süre buna yetmiyor.
+- Gelecek çalışma: daha büyük GPU ile `gpt-oss:120b` gibi modellerin aynı kuralla denenmesi.
