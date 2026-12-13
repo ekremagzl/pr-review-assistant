@@ -272,9 +272,9 @@ def export():
 
 
 # ------------------------------------------------------------------------------------------------ içe aktar
-def run_of(model: str, items: dict, ids: dict[str, str]) -> tuple[dict, int]:
+def run_of(model: str, items: dict, ids: dict[str, str], provider: str = "kaggle-ollama") -> tuple[dict, int]:
     """ids: {vaka: istem kimliği}. score.py biçiminde çalıştırma ve hata sayısı."""
-    run, errors = {"name": PREFIX + model, "provider": "kaggle-ollama", "model": model, "results": {}}, 0
+    run, errors = {"name": PREFIX + model, "provider": provider, "model": model, "results": {}}, 0
     for cid, iid in ids.items():
         it = items.get(iid)
         result, err = parse(it)
@@ -293,7 +293,8 @@ def any_category(testset: dict) -> dict:
                               for b in c["bugs"]]} for k, c in testset.items()}
 
 
-def import_results(path: str):
+def import_results(path: str, prefix: str = PREFIX):
+    """prefix: sonuç dosyalarının ön eki; elle doğrulama sayfası elle_dogrulama_<önek>.md olur (Gemini: G2_)."""
     from compare_rag import load_case, render_html, score
     from score import score_run, validated_run
 
@@ -312,9 +313,10 @@ def import_results(path: str):
         if m.get("error") or not m["items"]:
             print(f"{model}: ÇALIŞMADI {m.get('error', 'sonuç yok')[:120]}")
             continue
-        name, items, errors = PREFIX + model.replace(":", "_").replace("/", "_"), m["items"], 0
+        name, items, errors = prefix + model.replace(":", "_").replace("/", "_"), m["items"], 0
+        provider = raw.get("provider", "kaggle-ollama")
         # Bölüm 1
-        run, e = run_of(model, items, {cid: f"b1/{cid}" for cid in b1})
+        run, e = run_of(model, items, {cid: f"b1/{cid}" for cid in b1}, provider)
         errors += e
         run = {**run, "name": name}
         (ROOT / "eval/results" / f"{name}.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -323,7 +325,7 @@ def import_results(path: str):
         # Bölüm 3
         s3 = {}
         for mode in ("norag", "rag"):
-            run3, e = run_of(model, items, {cid: f"b3/{cid}/{mode}" for cid in b3})
+            run3, e = run_of(model, items, {cid: f"b3/{cid}/{mode}" for cid in b3}, provider)
             errors += e
             run3 = {**run3, "name": f"{name}_{mode}"}
             (ROOT / "eval/real_cases/results" / f"{name}_{mode}.json").write_text(
@@ -342,7 +344,7 @@ def import_results(path: str):
             n_ctx += len(ctx_bugs)
             c = raw["contexts"].get(f"b2/{case}", {})
             data = {"case": case, "description": info["description"], "budget": raw["budget"],
-                    "model": f"{model} (Kaggle, Ollama {raw['ollama']})", "bugs": bugs, "modes": {},
+                    "model": f"{model} ({raw.get('source') or 'Kaggle, Ollama ' + raw['ollama']})", "bugs": bugs, "modes": {},
                     "context": {"tokens": c.get("tokens", 0), "seconds": c.get("seconds", 0),
                                 "rendered": c.get("rendered", ""), "items": c.get("items", [])}}
             for mode in ("norag", "rag"):
@@ -374,7 +376,8 @@ def import_results(path: str):
                 sheet.append("\n- [ ] bulundu\n")
         rows.append((model, s1, s1_any, tot, n_ctx, s3, errors))
 
-    (ROOT / "eval/rag_cases/elle_dogrulama_K2.md").write_text("\n".join(sheet), encoding="utf-8")
+    sheet_path = ROOT / "eval/rag_cases" / f"elle_dogrulama_{prefix.rstrip('_')}.md"
+    sheet_path.write_text("\n".join(sheet), encoding="utf-8")
     print(f"\n{'model':18} | B1 F1 (P/R, FP) | B1 kategorisiz F1 | B2 RAG'sız: hata, bağlam, FP | B2 RAG'lı: hata, bağlam, FP "
           f"| B3 F1 RAG'sız → RAG'lı | hata")
     for model, s1, s1a, tot, n_ctx, s3, errors in rows:
@@ -385,7 +388,7 @@ def import_results(path: str):
         c1, c2, c3 = s1["f1"] >= 0.65, b["ctx"] >= 0.4 * n_ctx, b["fp"] <= len(B2_CASES)
         print(f"   şartlar (2. şart puanlayıcıya göre, elle doğrulanacak): 1 {'✓' if c1 else '✗'}  2 {'✓' if c2 else '✗'}  "
               f"3 {'✓' if c3 else '✗'}")
-    print("elle doğrulama sayfası -> eval/rag_cases/elle_dogrulama_K2.md")
+    print(f"elle doğrulama sayfası -> {sheet_path.relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":
