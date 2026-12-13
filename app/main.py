@@ -19,6 +19,9 @@ from app.validate import validate_result
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 logger = logging.getLogger("pr-review")
+# httpx her isteği INFO seviyesinde adresiyle loglar. GitHub'ın repo arşivi için yönlendirdiği indirme adresi
+# (codeload) kısa ömürlü bir token içerdiği için bu loglar kapatılır; hatalar yine görünür.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 # Proje kapsamı: en fazla 500 satır değişiklik içeren PR'lar incelenir.
 MAX_CHANGED_LINES = 500

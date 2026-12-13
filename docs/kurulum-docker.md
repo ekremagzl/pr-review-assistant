@@ -121,7 +121,8 @@ Test PR'ı: `test/aws-canli` dalı, bilerek dört hata içeren tek dosya; birle�
 - Makine açılır açılmaz internet tarayıcıları `/api/...` adreslerini denedi; hepsi 404 aldı. Panel açılacaksa
   `PANEL_TOKEN` uzun ve rastgele olmalı.
 - `httpx` logları, GitHub'ın repo arşivi için verdiği kısa ömürlü indirme bağlantısını yazıyor. Bağlantı dakikalar
-  içinde geçersiz olur ama loga düşmemesi daha iyi.
+  içinde geçersiz olur ama loga düşmemesi daha iyi. **Düzeltildi (13 Aralık):** `httpx` logları WARNING seviyesine
+  çekildi (`app/main.py`).
 
 ## Dizüstü denemesi (11 Aralık 2026)
 
