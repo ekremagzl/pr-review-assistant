@@ -1,0 +1,62 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Kargo gönderilerine süzgeçli arama, hareket geçmişi, kurye değiştirme ve iade etiketi; gecikmiş gönderiler için SMS uyarısı eklenir. · Model: <b>gemini-3.5-flash (Gemini API, thinking=low)</b> · Bağlam: 11 parça, ~730 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">3/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>1/5</b></p><p>yanlış alarm: 0 · süre: 3.3 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">6/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>4/5</b></p><p>yanlış alarm: 0 · süre: 20.3 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>cargo/routes/alerts.py:17</code> <span class="tag ctx">bağlam gerekir</span><div class="note">config.get metin döndürür; &quot;false&quot; da doğru sayılır, SMS kapalıyken gönderiliyor; get_bool kullanılmalı (config.py)</div></td><td class="hit">✓ <b>SMS yapılandırma kontrolü dize (string) olarak doğruluk verebilir</b><div class="expl">config.get(&#x27;SMS_ENABLED&#x27;) çağrısı &#x27;false&#x27; string dönse bile Python&#x27;da doğruluk (truthy) değeri taşır ve istemeden SMS gönderimine sebep olabilir.</div></td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>cargo/routes/alerts.py:19</code> <span class="tag ctx">bağlam gerekir</span><div class="note">send_sms her çağrıda 1 sn bekliyor; döngü yerine send_sms_bulk kullanılmalı (sms.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>Döngü içinde bloklayan tekli send_sms çağrısı yapılıyor</b><div class="expl">send_sms fonksiyonu her gönderimde time.sleep(1) çalıştırarak 1 saniye beklemektedir. Birden fazla alıcı olduğunda istek süresi çok uzayacaktır.</div></td></tr><tr><td class="bug"><code>cargo/routes/shipments.py:21</code> <span class="tag ctx">bağlam gerekir</span><div class="note">scoped_filters&#x27;ın company_id&#x27;si istek parametreleriyle eziliyor; ?company_id=20 başka şirketin gönderilerini gösteriyor (access.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>İstek parametreleri company_id süzgecinin üzerine yazabilir</b><div class="expl">scoped_filters dokümantasyonuna göre company_id parametresi hiçbir koşulda istekten gelen değerle değiştirilmemelidir. filters.update(request.args) kullanımı, dışarıdan gelebilecek bir company_id parametresinin kullanıcı yetkisini ezmesine neden olur.</div></td></tr><tr><td class="bug"><code>cargo/routes/shipments.py:31</code> <span class="tag ctx">bağlam gerekir</span><div class="note">tracking_events en yeniden en eskiye sıralı; events[0] ilk hareket değil son hareket (tracking.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>İlk gönderi zamanı (shipped_at) için yanlış liste elemanı alınıyor</b><div class="expl">tracking_events fonksiyonu olayları EN YENİDEN EN ESKİYE (ORDER BY at DESC) sıralı döndürür. events[0] ilk olayı (shipped_at) değil, son olayı temsil eder.</div></td></tr><tr><td class="bug"><code>cargo/routes/shipments.py:41</code> <span class="tag ctx">bağlam gerekir</span><div class="note">notify kimlik listesi bekliyor; tek kimlik metni verilince harf harf dolaşılıyor (&quot;K&quot;, &quot;2&quot;, &quot;2&quot;) (notify.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>notify fonksiyonuna string yerine liste gönderilmeli</b><div class="expl">notify fonksiyonu kurye kimliklerinin LİSTESİNİ (courier_ids) beklemektedir ve bu liste üzerinde döngü kurar. courier_id tek bir string olarak verildiğinde string&#x27;in her bir karakteri için bildirim atılmaya çalışılır.</div></td></tr><tr><td class="bug"><code>cargo/routes/shipments.py:51</code> <span class="tag">diff'te görünür</span><div class="note">kopyala-yapıştır: iadenin varış şehri gönderinin çıkış şehri (from_city) olmalı</div></td><td class="hit">✓ <b>İade oluşturulurken hedef ve kaynak şehir aynı ayarlanmış</b><div class="expl">İade payload&#x27;ında &#x27;to_city&#x27; alanına &#x27;shipment[&quot;from_city&quot;]&#x27; yerine yanlışlıkla &#x27;shipment[&quot;to_city&quot;]&#x27; yazılmış.</div></td><td class="hit">✓ <b>İade gönderisinde çıkış ve varış şehri aynı atanmış</b><div class="expl">İade kaydı açılırken to_city alanına to_city yerine shipment[&#x27;from_city&#x27;] yerine yanlışlıkla tekrar shipment[&#x27;to_city&#x27;] atanmış.</div></td></tr><tr><td class="bug"><code>cargo/routes/shipments.py:53</code> <span class="tag">diff'te görünür</span><div class="note">verify=False ile TLS sertifika doğrulaması kapalı</div></td><td class="hit">✓ <b>SSL/TLS sertifika doğrulaması devre dışı bırakılmış</b><div class="expl">Dış servise istek yapılırken &#x27;verify=False&#x27; kullanılması Man-in-the-Middle (MitM) saldırılarına olanak tanır.</div></td><td class="hit">✓ <b>Dış servise yapılan HTTP isteğinde TLS sertifika doğrulaması devre dışı bırakılmış</b><div class="expl">requests.post çağrısında verify=False kullanılması, bağlantıyı Man-in-the-Middle (MitM) saldırılarına açık hale getirir.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><p>yok</p></div><div><h3>RAG'lı</h3><p>yok</p></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 0.1 sn sürdü.</p><details><summary><code>cargo/config.py:18-19</code> <b>get_int</b> — diff&#x27;te çağrılıyor (get_int)</summary><pre>def get_int(name):
+    return int(get(name, &quot;0&quot;))</pre></details><details><summary><code>cargo/shipments.py:6-10</code> <b>find_shipments</b> — diff&#x27;te çağrılıyor (find_shipments)</summary><pre>def find_shipments(filters):
+    &quot;&quot;&quot;Süzgeç sözlüğündeki alanlara göre gönderiler. Yalnızca FILTER_COLUMNS&#x27;taki alanlar kullanılır.&quot;&quot;&quot;
+    keys = [k for k in filters if k in FILTER_COLUMNS]
+    where = &quot; AND &quot;.join(f&quot;{k} = ?&quot; for k in keys) or &quot;1 = 1&quot;
+    return db.query(f&quot;SELECT * FROM shipments WHERE {where} ORDER BY id&quot;, tuple(filters[k] for k in keys))</pre></details><details><summary><code>cargo/access.py:1-6</code> <b>scoped_filters</b> — diff&#x27;te çağrılıyor (scoped_filters)</summary><pre>def scoped_filters(user):
+    &quot;&quot;&quot;Gönderi sorgularına eklenmesi ZORUNLU süzgeç: kullanıcı yalnızca kendi şirketinin gönderilerini görür.
+
+    Dönen sözlükteki company_id hiçbir koşulda istekten gelen bir değerle değiştirilmemelidir.
+    &quot;&quot;&quot;
+    return {&quot;company_id&quot;: user[&quot;company_id&quot;]}</pre></details><details><summary><code>cargo/sms.py:8-14</code> <b>send_sms</b> — diff&#x27;te çağrılıyor (send_sms)</summary><pre>def send_sms(phone, text):
+    &quot;&quot;&quot;Tek SMS gönderir. Sağlayıcı saniyede bir istek sınırı koyduğu için her gönderimden sonra 1 saniye BEKLER.
+
+    Birden çok alıcı için send_sms_bulk kullanın: tek istekte 1000 alıcıya kadar gönderir, beklemez.
+    &quot;&quot;&quot;
+    requests.post(SMS_URL, json={&quot;to&quot;: phone, &quot;text&quot;: text}, timeout=10)
+    time.sleep(1)</pre></details><details><summary><code>cargo/shipments.py:13-15</code> <b>get_shipment</b> — diff&#x27;te çağrılıyor (get_shipment)</summary><pre>def get_shipment(shipment_id, company_id):
+    rows = db.query(&quot;SELECT * FROM shipments WHERE id = ? AND company_id = ?&quot;, (shipment_id, company_id))
+    return rows[0] if rows else None</pre></details><details><summary><code>cargo/tracking.py:4-6</code> <b>tracking_events</b> — diff&#x27;te çağrılıyor (tracking_events)</summary><pre>def tracking_events(shipment_id):
+    &quot;&quot;&quot;Gönderinin hareketleri, EN YENİDEN EN ESKİYE sıralı (ekranda en üstte son durum görünsün diye).&quot;&quot;&quot;
+    return db.query(&quot;SELECT at, kind, place FROM tracking_events WHERE shipment_id = ? ORDER BY at DESC&quot;, (shipment_id,))</pre></details><details><summary><code>cargo/shipments.py:18-19</code> <b>assign_courier</b> — diff&#x27;te çağrılıyor (assign_courier)</summary><pre>def assign_courier(shipment_id, courier_id):
+    db.execute(&quot;UPDATE shipments SET courier_id = ? WHERE id = ?&quot;, (courier_id, shipment_id))</pre></details><details><summary><code>cargo/notify.py:4-10</code> <b>notify</b> — diff&#x27;te çağrılıyor (notify)</summary><pre>def notify(courier_ids, message):
+    &quot;&quot;&quot;Kuryelerin uygulamasına bildirim. courier_ids: kurye kimliklerinin LİSTESİ (ör. [&quot;K17&quot;, &quot;K22&quot;]).
+
+    Listedeki her kimlik için ayrı bir bildirim kaydı açılır.
+    &quot;&quot;&quot;
+    for courier_id in courier_ids:
+        db.execute(&quot;INSERT INTO notifications (courier_id, message) VALUES (?, ?)&quot;, (courier_id, message))</pre></details><details><summary><code>cargo/routes/shipments.py:4-11</code> <b>ShipmentRoutes</b> — değişen metodun sınıfı (ShipmentRoutes)</summary><pre>class ShipmentRoutes:
+    prefix = &quot;/shipments&quot;
+
+    def show(self, request, shipment_id):</pre></details><details><summary><code>cargo/sms.py:17-20</code> <b>send_sms_bulk</b> — benzer kod (benzerlik 0.75)</summary><pre>def send_sms_bulk(phones, text):
+    &quot;&quot;&quot;Aynı metni birden çok alıcıya tek istekle gönderir (en fazla 1000).&quot;&quot;&quot;
+    for i in range(0, len(phones), 1000):
+        requests.post(SMS_URL + &quot;/bulk&quot;, json={&quot;to&quot;: phones[i:i + 1000], &quot;text&quot;: text}, timeout=30)</pre></details><details><summary><code>cargo/routes/shipments.py:7-11</code> <b>ShipmentRoutes.show</b> — benzer kod (benzerlik 0.72)</summary><pre>    def show(self, request, shipment_id):
+        shipment = get_shipment(shipment_id, request.user[&quot;company_id&quot;])
+        if shipment is None:
+            return {&quot;error&quot;: &quot;gönderi bulunamadı&quot;}, 404
+        return shipment</pre></details>
+</body></html>

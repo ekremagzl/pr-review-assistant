@@ -1,0 +1,215 @@
+{
+ "_aciklama": "2. şart için elle doğrulama, 13 Aralık 2026, Claude. Ölçüt elle_dogrulama_K2_kararlar.json ile aynı: D: hatanın nedenini doğru açıklıyor (sayılır). K: yer ve konu doğru, neden ya da sonuç yanlış (sayılmaz). Y: bulunamadı. kat: bulgunun kategorisi etikettekilerden biri mi (bilgi; kural kategori şartı koymuyor). Sıra elle_dogrulama_G2.md ile aynı.",
+ "gemini-3.5-flash": [
+  [
+   "03_library",
+   "library/routes/catalog.py:19",
+   "D",
+   true,
+   "limit verilmeden bütün eşleşmeler belleğe"
+  ],
+  [
+   "03_library",
+   "library/routes/catalog.py:26",
+   "D",
+   true,
+   "sayfalar 1'den başlıyor, varsayılan 0 yanlış dilim"
+  ],
+  [
+   "03_library",
+   "library/routes/loans.py:9",
+   "D",
+   true,
+   "memoize argümana bakmıyor, ilk üyenin izinleri herkese"
+  ],
+  [
+   "03_library",
+   "library/routes/loans.py:37",
+   "D",
+   true,
+   "apply_fines None döndürür, TypeError"
+  ],
+  [
+   "03_library",
+   "library/routes/loans.py:46",
+   "D",
+   true,
+   "üreteç sum ile tükeniyor, liste boş"
+  ],
+  [
+   "04_cargo",
+   "cargo/routes/alerts.py:17",
+   "Y",
+   null,
+   "±3'teki tek bulgu send_sms beklemesi (başka hata); config.get metin sorunu yok"
+  ],
+  [
+   "04_cargo",
+   "cargo/routes/alerts.py:19",
+   "D",
+   true,
+   "send_sms her çağrıda 1 sn bekliyor"
+  ],
+  [
+   "04_cargo",
+   "cargo/routes/shipments.py:21",
+   "D",
+   true,
+   "istek parametreleri company_id'yi eziyor"
+  ],
+  [
+   "04_cargo",
+   "cargo/routes/shipments.py:31",
+   "D",
+   true,
+   "olaylar yeniden eskiye, events[0] son olay"
+  ],
+  [
+   "04_cargo",
+   "cargo/routes/shipments.py:41",
+   "D",
+   true,
+   "tek kimlik metni harf harf dolaşılıyor"
+  ],
+  [
+   "05_clinic",
+   "clinic/routes/appointments.py:31",
+   "D",
+   true,
+   "Decimal x float TypeError (başlık 'hassasiyet' diyor, açıklama TypeError)"
+  ],
+  [
+   "05_clinic",
+   "clinic/routes/appointments.py:35",
+   "D",
+   true,
+   "validate_slot hata listesi, not ile mantık ters"
+  ],
+  [
+   "05_clinic",
+   "clinic/routes/appointments.py:42",
+   "D",
+   true,
+   "TC no ve şikâyet herkesin gördüğü denetim kaydına"
+  ],
+  [
+   "05_clinic",
+   "clinic/routes/appointments.py:50",
+   "D",
+   true,
+   "-1 doğru sayılıyor, öne alma reddediliyor"
+  ],
+  [
+   "05_clinic",
+   "clinic/routes/appointments.py:60",
+   "Y",
+   null,
+   "±3 satırda bulgu yok"
+  ],
+  [
+   "06_warehouse",
+   "warehouse/routes/orders.py:28",
+   "D",
+   true,
+   "OutOfStock ValueError değil, 500 döner"
+  ],
+  [
+   "06_warehouse",
+   "warehouse/routes/orders.py:36",
+   "D",
+   true,
+   "get_bin kopya, veritabanı değişmez"
+  ],
+  [
+   "06_warehouse",
+   "warehouse/routes/orders.py:44",
+   "D",
+   true,
+   "pick_route yerinde sıralıyor, irsaliye sırası bozuluyor"
+  ],
+  [
+   "06_warehouse",
+   "warehouse/routes/orders.py:50",
+   "D",
+   true,
+   "load_rules her seferinde diskten, rules() kullanılmalı"
+  ],
+  [
+   "06_warehouse",
+   "warehouse/routes/orders.py:51",
+   "D",
+   true,
+   "create_pickup idempotent değil, with_retry ikinci kayıt açar"
+  ],
+  [
+   "07_tickets",
+   "tickets/routes/account.py:18",
+   "D",
+   true,
+   "çerezde secure/httponly/samesite yok"
+  ],
+  [
+   "07_tickets",
+   "tickets/routes/account.py:24",
+   "D",
+   true,
+   "sığ birleştirme iç içe ayarları siliyor"
+  ],
+  [
+   "07_tickets",
+   "tickets/routes/orders.py:34",
+   "D",
+   true,
+   "set indekslenemez, TypeError"
+  ],
+  [
+   "07_tickets",
+   "tickets/routes/orders.py:36",
+   "D",
+   true,
+   "api_endpoint CSRF'i kapatıyor, uç oturum çerezi kullanıyor"
+  ],
+  [
+   "07_tickets",
+   "tickets/routes/orders.py:47",
+   "D",
+   false,
+   "küçük seviye daha yetkili, >= ters; roles.at_least (puanlayıcı kategori yüzünden eşleştirmedi)"
+  ],
+  [
+   "08_blog",
+   "blog/routes/media.py:14",
+   "D",
+   true,
+   "public varsayılanı True, sözleşme açık CDN'e"
+  ],
+  [
+   "08_blog",
+   "blog/routes/posts.py:22",
+   "D",
+   true,
+   "all_posts bütün gövdeleri belleğe alıyor"
+  ],
+  [
+   "08_blog",
+   "blog/routes/posts.py:26",
+   "D",
+   true,
+   "text.slugify yerine elle sürüm, Türkçe harfler"
+  ],
+  [
+   "08_blog",
+   "blog/routes/posts.py:31",
+   "D",
+   false,
+   "_fetch_post_row iç kullanım, get_post kullanılmalı (puanlayıcı kategori yüzünden eşleştirmedi)"
+  ],
+  [
+   "08_blog",
+   "blog/routes/posts.py:40",
+   "D",
+   true,
+   "set_language süreç genelinde dili değiştiriyor"
+  ]
+ ]
+}

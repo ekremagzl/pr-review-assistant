@@ -143,7 +143,9 @@ LLM çıktısı ve veri setindeki doğru cevaplar **aynı alanları** kullanır;
 | | RAG'sız | RAG'lı |
 |---|---|---|
 | **API modeli** (Gemini) | Y1 | Y2 |
-| **Yerel model** (Ollama, Qwen2.5-Coder) | Y3 | Y4 |
+| **Yerel model** (Ollama, `gpt-oss:20b`; planda Qwen2.5-Coder) | Y3 | Y4 |
+
+Sonuçlar: `docs/dortlu-deney.md` (14 Aralık 2026).
 
 **Veri seti:** 3–5 açık kaynak Python deposundan 40–50 PR, içlerine bilerek eklenmiş ~100 hata. Her PR için diff ve doğru cevap JSON'u:
 

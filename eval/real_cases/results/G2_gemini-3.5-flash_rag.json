@@ -1,0 +1,333 @@
+{
+ "name": "G2_gemini-3.5-flash_rag",
+ "provider": "gemini-api",
+ "model": "gemini-3.5-flash",
+ "results": {
+  "01_pennylane_queuing": {
+   "seconds": 3.5,
+   "findings": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 148,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Hata durumunda aktif bağlamların geri yüklenememesi (Missing try...finally)",
+     "explanation": "`stop_recording` context manager'ında `yield` ifadesi `try...finally` bloğuna alınmamıştır. Eğer `with` bloğu içerisinde bir istisna (exception) fırlatılırsa, `cls._active_contexts = previously_active_contexts` satırı çalışmaz ve sistemin kuyruk bağlamı kalıcı olarak bozulur.",
+     "suggestion": "`yield` satırını `try` bloğu içine alıp `cls._active_contexts = previously_active_contexts` atamasını `finally` bloğuna taşıyın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3951,
+    "output_tokens": 221
+   }
+  },
+  "02_pyupgrade_reraise": {
+   "seconds": 2.7,
+   "findings": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Mantıksal 'or' ve 'and' operatör önceliği hatası",
+     "explanation": "1559-1562 satırları arasındaki koşulda 'and' operatörü 'or' operatörüne göre daha yüksek önceliğe sahiptir. Bu durum, 'self._is_star_sys_exc_info(node)' ifadesinin diğer koşullardan bağımsız olarak değerlendirilmesine ve istemeden 'six_reraise' kümesine eklenmesine neden olur.",
+     "suggestion": "İfadeyi doğru parantezleme ile güncelleyin: `(isinstance(...) and self._is_six(...) and (not _starargs(node) or self._is_star_sys_exc_info(node)))`."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 5158,
+    "output_tokens": 310
+   }
+  },
+  "03_beets_ifdef": {
+   "seconds": 18.0,
+   "findings": [
+    {
+     "file": "beets/library.py",
+     "line": 1756,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`self.item` Nesnesinin `None` Olma Durumu Kontrol Edilmiyor",
+     "explanation": "`DefaultTemplateFunctions` sınıfının `__init__` metodunda `item=None` varsayılan değeri alabildiği görülmektedir. `self.item` `None` olduğunda `self.item.formatted()` çağrısı `AttributeError` hatasına yol açacaktır.",
+     "suggestion": "Metodun başında `if not self.item:` kontrolü ekleyin veya `self.item` erişimini güvenli hale getirin."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1757,
+     "category": "performance",
+     "severity": "low",
+     "title": "`self.item.formatted()` Metodu Gereksiz Yere İki Kez Çağrılıyor",
+     "explanation": "`self.item.formatted()` maliyetli bir sözlük/biçimlendirme oluşturma metodudur. Hem koşul kontrolünde hem de `trueval` boş olduğunda değer dönerken 156 ve 157. satırlarda iki ayrı kez çalıştırılmaktadır.",
+     "suggestion": "`formatted_item = self.item.formatted()` şeklinde sonucu bir değişkene atayarak tekrar kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1950,
+    "output_tokens": 411
+   }
+  },
+  "04_operator_secret": {
+   "seconds": 2.5,
+   "findings": [
+    {
+     "file": "ops/model.py",
+     "line": 1190,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`get_content` üzerinde yetersiz veya hatalı önbellekleme (caching) mantığı",
+     "explanation": "`self._content` özniteliği `refresh=False` olsa bile bir kere doldurulduktan sonra aynı örnek üzerinde önbellekte kalır. Ancak diğer metodlar (örneğin `peek_content` veya `set_content`) ya da süreç içi/dışı güncellemeler sonucunda içeriğin değişmesi durumunda `refresh=False` ile yapılan sonraki `get_content` çağrıları `_backend.secret_get` çağrısı yapmak yerine eski önbellekteki veriyi dönecektir.",
+     "suggestion": "İçeriği sınıf örneğinde `self._content` olarak önbelleklemek yerine `peek_content` metoduna benzer şekilde her çağrıda doğrudan `self._backend.secret_get(id=self.id, label=self.label, refresh=refresh)` değerini döndürün."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 2719,
+    "output_tokens": 327
+   }
+  },
+  "05_sequentia_dtwi": {
+   "seconds": 37.8,
+   "findings": [
+    {
+     "file": "sequentia/models/knn/base.py",
+     "line": 209,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`self._dtw` yerine `self._dtw1d` çağrılmalıydı",
+     "explanation": "209. satırda `self._dtw(a, b, window=window)` şeklinde çağrı yapılmış. Ancak depodaki `_dtw(self)` metodu herhangi bir positional argüman (a, b) veya `window` parametresi almaz ve bir callable döner. Tek boyutlu diziler için `self._dtw1d` metodunun çağrılması gerekmektedir.",
+     "suggestion": "`return self._dtw(a, b, window=window)` satırını `return self._dtw1d(a, b, window=window)` olarak değiştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 2415,
+    "output_tokens": 278
+   }
+  },
+  "06_pyquery_html": {
+   "seconds": 7.6,
+   "findings": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "etree.tostring çıktısının u'' unicode string ile birleştirilmesi TypeError veya UnicodeDecodeError riski taşıyor",
+     "explanation": "Python 3 ortamında veya encoding belirtilmediğinde etree.tostring bytes dönebilir (veya encoding=str durumunda str döner). unicode (u'') ile etree.tostring çıktısının tipi uyuşmadığında Python 2/3 farklılıklarına göre TypeError veya UnicodeDecodeError oluşabilir.",
+     "suggestion": "etree.tostring çıktısının string (str) olduğundan emin olun veya uygun encoding dönüşümünü sağlayan yardımcı metodları tercih edin."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1099,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Python 3 ile uyumsuz `basestring` kullanımı",
+     "explanation": "Python 3'te `basestring` dahili tipi kaldırılmıştır (`str` kullanılmaktadır). Bu satır Python 3 ortamında çalıştırıldığında `NameError: name 'basestring' is not defined` hatasına yol açar.",
+     "suggestion": "`isinstance(value, (str, bytes))` veya projenin Python 2/3 uyumluluk katmanındaki alt string tiplerini (six.string_types vb.) kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3388,
+    "output_tokens": 445
+   }
+  },
+  "07_mobly_logcat": {
+   "seconds": 2.7,
+   "findings": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 839,
+     "category": "security",
+     "severity": "high",
+     "title": "Shell injection ve hatalı tırnak kullanımı riski",
+     "explanation": "Komut `shell=True` ile çalıştırılıyor ve `self.serial`, `extra_params` ile `logcat_file_path` değişkenleri doğrudan string birleştirme ile komuta ekleniyor. Eğer dosya yolunda veya cihaz seri numarasında tırnak işareti, boşluk veya özel karakterler bulunursa komut çalıştırma hatası verebilir veya güvenlik zafiyetine (command injection) yol açabilir.",
+     "suggestion": "Tüm parametrelerin güvenli bir şekilde tırnak içine alındığından emin olun veya komutu liste biçiminde yapılandırarak `shell=False` kullanmayı değerlendirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3497,
+    "output_tokens": 274
+   }
+  },
+  "08_resumable_media_range": {
+   "seconds": 17.5,
+   "findings": [
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 223,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`_headers` doğrudan güncelleniyor ancak `request_kwargs['headers']` referansı ilk istek öncesinde ayarlanmış",
+     "explanation": "İlk istek öncesinde `request_kwargs['headers'] = headers` yapılmaktadır (`headers` ve `self._headers` aynı sözlük referansıdır). Yeniden deneme (retry) döngüsünde `self._headers` güncelleniyor ve tekrar `request_kwargs['headers'] = self._headers` atanıyor. Ancak `self._headers` sözlüğünün mutable yapısı nedeniyle ilk istekte `self._prepare_request()` çağrısından dönen `headers` ile retriable_request içerisindeki değişiklikler yan etkilere yol açabilir.",
+     "suggestion": "Header işlemlerinde yan etkileri ve beklenmeyen mutasyonları önlemek için header kopyası üzerinden çalışılması veya `_prepare_request` ile uyumlu kalınması önerilir."
+    },
+    {
+     "file": "google/resumable_media/requests/download.py",
+     "line": 428,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "RawDownload sınıfında da `_headers` doğrudan mutable olarak güncelleniyor",
+     "explanation": "Yeniden deneme sırasında `_download.add_bytes_range` doğrudan `self._headers` nesnesini değiştiriyor ve `request_kwargs['headers']` referansına atıyor.",
+     "suggestion": "Header güncellemelerinin güvenli bir şekilde yapıldığından ve nesne durumunu beklenmedik şekilde bozmadığından emin olun."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 5809,
+    "output_tokens": 478
+   }
+  },
+  "09_tldextract_cache": {
+   "seconds": 2.8,
+   "findings": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Önbellek kaydında sabit `namespace=\"urls\"` kullanımı",
+     "explanation": "`run_and_cache` metoduna parametre olarak `namespace` (örneğin `suffix_list.py` içinden gelen `publicsuffix.org-tlds`) geçilmesine rağmen `self.set` çağrısında sabit olarak `namespace=\"urls\"` yazılmıştır. Bu durum, 'urls' dışındaki namespace değerlerinin yanlış yere yazılmasına ve okuma (get) / yazma (set) tutarsızlığına yol açar.",
+     "suggestion": "`self.set(namespace=\"urls\", key=key_args, value=result)` yerine `self.set(namespace=namespace, key=key_args, value=result)` kullanarak parametre olarak gelen `namespace` değişkenini kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3145,
+    "output_tokens": 321
+   }
+  },
+  "10_flask_minify_endpoint": {
+   "seconds": 4.4,
+   "findings": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 74,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "`self.app` bir Flask uygulaması olmayabilir veya `app_context` kullanımı hatalıdır",
+     "explanation": "69. satırdaki `self.app` property'si, `self._app` tanımlı değilse `_app_ctx_stack.top` (bir AppContext örneği) döner. Bir `AppContext` nesnesi üzerinde `.app_context()` çağrılamaz. Ayrıca bir istek (request) sırasındayken tekrar `app_context()` girmek istek bağlamını (request context) kaybettirebilir veya gereksiz karmaşıklık yaratır.",
+     "suggestion": "Eğer istek bağlamı zaten varsa doğrudan `request.endpoint` alınmalıdır. `app_context()` bloğunu kaldırıp `has_request_context()` kontrolü ile `request.endpoint` değerine erişilmesi önerilir."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1192,
+    "output_tokens": 301
+   }
+  },
+  "11_precommit_sorter": {
+   "seconds": 4.1,
+   "findings": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Boş dosyalarda gereksiz yeni satır ekleniyor",
+     "explanation": "Eğer girdi dosyası boşsa (`before` boş liste ise), `after` da boş liste olur. Ancak `b'\\n'.join(after) + b'\\n'` ifadesi `b'\\n'` üreterek tamamen boş bir dosyayı tek boş satırdan oluşan bir dosyaya dönüştürür ve gereksiz yere dosyada değişiklik olarak işaretlenir.",
+     "suggestion": "İçerik yalnızca `after` doluysa `+ b'\\n'` içerecek şekilde oluşturulmalı veya `if after:` kontrolü eklenmelidir."
+    },
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 39,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Eşitlik kontrolü (before_string == after_string) satır sonu uyumsuzlukları nedeniyle yanlış sonuç verebilir",
+     "explanation": "`before_string`, orijinal dosyadan okunan ham satır sonlarını (ör. `\\r\\n`) barındırırken `after_string` her zaman `\\n` ile birleştirilir. Bu durum, Windows (CRLF) satır sonlarına sahip sıralı dosyaların sürekli olarak değiştirilmiş (FAIL) algılanmasına yol açabilir.",
+     "suggestion": "Eşitlik kontrolünü yapmadan önce `before` içindeki satırların da `\\r\\n` temizlenmiş hallerini veya normalize edilmiş `before_string` yapısını kıyaslayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1853,
+    "output_tokens": 508
+   }
+  },
+  "12_syrupy_location": {
+   "seconds": 7.3,
+   "findings": [
+    {
+     "file": "src/syrupy/location.py",
+     "line": 117,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Alt dize (substring) kontrolü yanlış eşleşmelere (false positive) yol açabilir",
+     "explanation": "`self.filename in snapshot_location` ifadesi yalın dize araması yapar. Bu durum, dosya adının başka bir dosya adının veya dizin yolunun parçası olduğu senaryolarda (ör. `test.py` dosyasının `attest.py` veya `my_test.py` ile eşleşmesi) yanlış eşleşmelere neden olabilir.",
+     "suggestion": "Eşleşmeyi dosya yolu bazında `pathlib.Path` kullanarak tam yol veya `PurePath.parts` karşılaştırması ile yapmayı değerlendirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 2078,
+    "output_tokens": 262
+   }
+  },
+  "13_genrss_image": {
+   "seconds": 7.3,
+   "findings": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımsız 'image' değişkeni kullanımı (NameError)",
+     "explanation": "Satır 100 ve 101'de `channel_image` değişkeni tanımlanıp kontrol edilmesine rağmen, satır 103'te `if isinstance(image, Image):` denilerek `image` değişkeni kontrol edilmiştir. Bu durum çalışma zamanında `NameError` hatasına yol açacaktır.",
+     "suggestion": "Satır 103'teki `image` değişkenini `channel_image` olarak değiştirin (`if isinstance(channel_image, Image):`)."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3139,
+    "output_tokens": 243
+   }
+  },
+  "14_datastore_id_or_name": {
+   "seconds": 1.3,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1981,
+    "output_tokens": 46
+   }
+  },
+  "15_slack_events_headers": {
+   "seconds": 2.6,
+   "findings": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İstek başlığındaki timestamp değeri sayıya çevrilirken TypeError/ValueError riski",
+     "explanation": "İstekte 'X-Slack-Request-Timestamp' başlığı bulunmadığında `req_timestamp` None olacaktır ve `int(None)` çağrısı `TypeError` fırlatacaktır. Ayrıca başlık sayısal olmayan geçersiz bir string içerirse `ValueError` oluşur ve sunucu 500 hatası verir.",
+     "suggestion": "int(req_timestamp) işleminden önce `req_timestamp` varlığını ve sayısal olduğunu doğrulayın veya bir try-except bloğu ile geçersiz durumları yakalayıp 400/403 yanıtı dönün."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 2477,
+    "output_tokens": 285
+   }
+  }
+ }
+}

@@ -1,0 +1,312 @@
+{
+ "name": "G2_gemini-3.5-flash_norag",
+ "provider": "gemini-api",
+ "model": "gemini-3.5-flash",
+ "results": {
+  "01_pennylane_queuing": {
+   "seconds": 6.4,
+   "findings": [
+    {
+     "file": "pennylane/queuing.py",
+     "line": 149,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Hata durumunda aktif bağlamların (active_contexts) geri yüklenememesi",
+     "explanation": "stop_recording context manager'ı içinde 'yield' deyimi sırasında bir istisna (exception) oluşursa, cls._active_contexts eski haline (previously_active_contexts) geri getirilemez. Bu durum kuyruklama mekanizmasının sonraki işlemler için bozulmasına neden olur.",
+     "suggestion": "yield deyimini ve sonrasındaki atamayı try...finally bloğu içine alarak istisna oluşsa bile cls._active_contexts değerinin geri yüklenmesini sağlayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1549,
+    "output_tokens": 256
+   }
+  },
+  "02_pyupgrade_reraise": {
+   "seconds": 2.3,
+   "findings": [
+    {
+     "file": "pyupgrade.py",
+     "line": 1561,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Mantıksal operatör önceliği hatası",
+     "explanation": "elif koşulunda 'and' ve 'or' operatörleri parantez kullanılmadan bir arada kullanılmıştır. Python'da 'and' operatörünün önceliği 'or' operatöründen daha yüksek olduğu için koşul beklenenden farklı değerlendirilebilir ve hatalı eşleşmelere yol açabilir.",
+     "suggestion": "Operatör önceliğini netleştirmek için 'or' ifadesinin her iki yanındaki şartları parantez içine alın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 2345,
+    "output_tokens": 236
+   }
+  },
+  "03_beets_ifdef": {
+   "seconds": 2.7,
+   "findings": [
+    {
+     "file": "beets/library.py",
+     "line": 1757,
+     "category": "performance",
+     "severity": "low",
+     "title": "Gereksiz yere mükerrer `formatted()` metodu çağrısı yapılıyor",
+     "explanation": "`self.item.formatted()` sözlüğü ağır bir işlemle oluşturulur. Hem koşul kontrolünde hem de return ifadesinde iki kez çağrılması gereksiz yere performans kaybına yol açar.",
+     "suggestion": "Metod sonucunu bir değişkene atayın (örn. `val = self.item.formatted().get(field)`) veya doğrudan `self._get(field)` gibi dahili metotları tercih edin."
+    },
+    {
+     "file": "beets/library.py",
+     "line": 1757,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`trueval` boş string (`\"\"`) olarak verildiğinde varsayılan değere dönülemiyor",
+     "explanation": "Eğer kullanıcı `trueval` parametresine açıkça boş bir string verirse (`trueval=\"\"`), `if trueval` kontrolü `False` değerlendirilecek ve alanın kendi değeri dönülecektir. Bu durum kullanıcının `trueval` olarak boş metin dönmek istediği senaryoları bozar.",
+     "suggestion": "`trueval` varsayılan değerini `None` yapıp `if trueval is not None:` kontrolü kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 751,
+    "output_tokens": 420
+   }
+  },
+  "04_operator_secret": {
+   "seconds": 1.2,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 733,
+    "output_tokens": 61
+   }
+  },
+  "05_sequentia_dtwi": {
+   "seconds": 1.2,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 772,
+    "output_tokens": 59
+   }
+  },
+  "06_pyquery_html": {
+   "seconds": 3.4,
+   "findings": [
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1099,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Python 3 uyumluluk hatası (basestring kullanımı)",
+     "explanation": "Python 3 ortamında `basestring` yerleşik (built-in) bir tür olarak bulunmaz ve bu kod Python 3'te çalıştırıldığında `NameError` hatası fırlatır.",
+     "suggestion": "Python 2 ve 3 uyumluluğu için `basestring` yerine `six.string_types` veya uygun bir uyumluluk yardımcısı kullanılmalıdır."
+    },
+    {
+     "file": "pyquery/pyquery.py",
+     "line": 1093,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "etree.tostring unicode/str dönüşüm hatası",
+     "explanation": "`kwargs['encoding'] = str` ayarlandığında Python 2/3 sürümlerine göre `etree.tostring` string (bytes veya str) döndürebilir ve bunu `u''.join(...)` ile birleştirmek Python 2'de `UnicodeDecodeError` hatasına yol açabilir.",
+     "suggestion": "`encoding='unicode'` (veya Python 2/3 uyumlu bir kodlama mantığı) kullanılarak dönen sonucun `unicode`/`str` türünde olması garanti edilmelidir."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1320,
+    "output_tokens": 422
+   }
+  },
+  "07_mobly_logcat": {
+   "seconds": 85.3,
+   "findings": [
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 843,
+     "category": "security",
+     "severity": "high",
+     "title": "Kabuk (shell) komut çalıştırmasında Shell Injection riski",
+     "explanation": "Komut dizesi string formatlama ile oluşturulup `shell=True` ile çalıştırılmaktadır. `self.serial`, `extra_params` veya `logcat_file_path` değişkenlerinin tırnak içine alınmaması veya güvenli bir şekilde shlex/list formatında aktarılmaması komut enjeksiyonu açıklarına neden olabilir.",
+     "suggestion": "Komut parçalarını bir liste halinde hazırlayıp `shell=False` ile çalıştırın veya değişkenleri `shlex.quote()` kullanarak kaçırın."
+    },
+    {
+     "file": "mobly/controllers/android_device.py",
+     "line": 818,
+     "category": "readability",
+     "severity": "low",
+     "title": "Docstring parametre ismi ile fonksiyon parametre ismi uyuşmuyor",
+     "explanation": "Fonksiyon parametresi `clear_log` olarak adlandırılmış ancak docstring açıklamasında `clear:` olarak yazılmıştır.",
+     "suggestion": "Docstring içindeki parametre ismini `clear_log:` olarak güncelleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1104,
+    "output_tokens": 393
+   }
+  },
+  "08_resumable_media_range": {
+   "seconds": 4.9,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 3520,
+    "output_tokens": 68
+   }
+  },
+  "09_tldextract_cache": {
+   "seconds": 3.2,
+   "findings": [
+    {
+     "file": "tldextract/cache.py",
+     "line": 206,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Önbellek kaydında yanlış `namespace` kullanımı",
+     "explanation": "`run_and_cache` metoduna dışarıdan `namespace` parametresi geçilmesine ve `get` çağrısında bu parametre kullanılmasına rağmen, `self.set` çağrısında sabit olarak `namespace=\"urls\"` kullanılmıştır. Bu durum önbelleğe yazılan değerlerin farklı namespace'lerde bulunamamasına neden olur.",
+     "suggestion": "`self.set(namespace=\"urls\", ...)` satırını `self.set(namespace=namespace, ...)` olarak güncelleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1209,
+    "output_tokens": 241
+   }
+  },
+  "10_flask_minify_endpoint": {
+   "seconds": 3.0,
+   "findings": [
+    {
+     "file": "flask_minify/main.py",
+     "line": 74,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İstek bağlamı dışında `request` nesnesine erişim hatası",
+     "explanation": "Bir istek bağlamı (request context) aktif değilken `request` nesnesine erişmek Flask'ta `RuntimeError` fırlatır. `app_context()` bloğu `request` bağlamını sağlamaz, dolayısıyla istek dışında çağrıldığında kod çökecektir.",
+     "suggestion": "Erişim sırasında `RuntimeError` veya `has_request_context()` kontrolü ekleyerek failsafe yapısını güvenli hale getirin (örn. `has_request_context() and request.endpoint or ''`)."
+    },
+    {
+     "file": "flask_minify/main.py",
+     "line": 74,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`self.app`'in `None` olma durumunda `AttributeError` riski",
+     "explanation": "`self.app` None döndüğünde (uygulama ve uygulama bağlamı yoksa) `self.app.app_context()` ifadesi AttributeError fırlatır.",
+     "suggestion": "`self.app` nesnesinin varlığını kontrol edin veya bir try-except bloğu kullanarak failsafe amacını tam olarak sağlayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 580,
+    "output_tokens": 400
+   }
+  },
+  "11_precommit_sorter": {
+   "seconds": 13.7,
+   "findings": [
+    {
+     "file": "pre_commit_hooks/file_contents_sorter.py",
+     "line": 40,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Boş liste durumunda fazladan yeni satır karakteri eklenmesi",
+     "explanation": "Eğer girdi dosyası boşsa veya tüm satırlar boşluklardan oluştuğu için filtrelenirse, `after` boş bir liste olur. Bu durumda `after_string` değeri `b'\\n'` haline gelir ve orijinal boş dosya (`b''`) ile eşleşmeyerek dosyaya gereksiz yere tek bir satır sonu eklenmesine neden olur.",
+     "suggestion": "Eğer `after` boş bir liste ise `after_string = b''` olacak şekilde bir kontrol ekleyin veya `after_string = b'\\n'.join(after) + (b'\\n' if after else b'')` mantığını kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 810,
+    "output_tokens": 297
+   }
+  },
+  "12_syrupy_location": {
+   "seconds": 1.1,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 542,
+    "output_tokens": 33
+   }
+  },
+  "13_genrss_image": {
+   "seconds": 3.2,
+   "findings": [
+    {
+     "file": "genrss/__init__.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Tanımlanmamış `image` değişkeni kullanımı (NameError)",
+     "explanation": "103. satırda `isinstance(image, Image)` ifadesinde `image` değişkeni kullanılmaktadır. Ancak bu değişken önceden tanımlanmamıştır; üst satırlarda `channel_image` tanımlanmıştır. Kod bu satıra ulaştığında `NameError` fırlatacaktır.",
+     "suggestion": "`isinstance(image, Image)` kontrolünü `isinstance(channel_image, Image)` olarak güncelleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1180,
+    "output_tokens": 229
+   }
+  },
+  "14_datastore_id_or_name": {
+   "seconds": 2.1,
+   "findings": [
+    {
+     "file": "google/cloud/datastore/key.py",
+     "line": 444,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "ID değeri 0 olduğunda `or` kullanımı yanlış mantıksal yönlendirmeye sebep olur",
+     "explanation": "Python'da `0` değeri falsy kabul edilir. Eğer `self.id` değeri `0` ise, `self.id or self.name` ifadesi `self.id` yerine yanlışlıkla `self.name` değerini döndürür.",
+     "suggestion": "Eğer `self.id` `None` değilse onu döndürün, aksi halde `self.name` döndürün: `return self.id if self.id is not None else self.name`"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 653,
+    "output_tokens": 250
+   }
+  },
+  "15_slack_events_headers": {
+   "seconds": 3.0,
+   "findings": [
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 92,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Eksik veya geçersiz timestamp başlığı ValueError/TypeError fırlatabilir",
+     "explanation": "X-Slack-Request-Timestamp başlığı istekte bulunmadığında 'None' döner veya sayısal olmayan bir değer geldiğinde int() dönüşümü ValueError/TypeError fırlatarak sunucunun 500 hatası vermesine neden olur.",
+     "suggestion": "Timestamp varlığını kontrol edin ve int() dönüşümünü try-except bloğuna alarak başarısız olursa 400/403 yanıtı döndürün."
+    },
+    {
+     "file": "slackeventsapi/server.py",
+     "line": 106,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Geçersiz JSON içeriği işlenirken istisna işleme eksik",
+     "explanation": "request.data geçerli bir JSON içermiyorsa json.loads() JSONDecodeError fırlatarak isteğin çökmesine neden olur.",
+     "suggestion": "json.loads çağrısını try-except JSONDecodeError bloğuna alarak geçersiz gövdeler için 400 hatası döndürün."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1153,
+    "output_tokens": 379
+   }
+  }
+ }
+}

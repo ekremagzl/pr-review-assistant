@@ -1,0 +1,60 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RAG Karşılaştırma</title>
+<style>
+:root { --ink:#1b1f24; --muted:#5b6470; --line:#dde2e8; --soft:#f4f6f9; --ok:#e7f5ec; --okt:#1f7a45; --no:#fbecec; --not:#a33; --acc:#1f5fbf; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin: 24px auto; max-width: 1200px; padding: 0 16px; font-size: 14px; }
+h1 { margin: 0 0 4px; } .sub { color: var(--muted); margin-bottom: 16px; }
+.stats { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 20px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:12px 16px; } .stat h3 { margin:0; }
+.big { font-size: 28px; font-weight: 700; margin: 4px 0; color: var(--acc); } .stat p { margin: 2px 0; }
+table { width:100%; border-collapse: collapse; } th, td { border-bottom:1px solid var(--line); padding:8px; vertical-align: top; text-align:left; }
+th { background: var(--soft); } td.bug { width: 34%; } .note { color: var(--muted); margin-top: 4px; }
+td.hit { background: var(--ok); color: var(--okt); } td.miss { background: var(--no); color: var(--not); }
+.expl { color: var(--ink); margin-top: 4px; } .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background:#e9ecf1; }
+.tag.ctx { background:#fff1d6; } code { font-family: Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--soft); padding: 8px; overflow-x: auto; font-size: 12.5px; } details { margin: 6px 0; }
+.cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .stats, .cols { grid-template-columns: 1fr; } }
+</style></head><body>
+<h1>RAG'sız ve RAG'lı inceleme</h1>
+<div class="sub">Klinik randevularına online randevu alma (isteğe bağlı online ödeme), randevuyu öne alma ve iptal; laboratuvar sonucu için webhook eklenir. · Model: <b>gemini-3.5-flash (Gemini API, thinking=low)</b> · Bağlam: 10 parça, ~648 token (bütçe 2000)</div>
+<div class="stats"><div class="stat"><h3>RAG'sız (sadece diff)</h3><p class="big">3/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>1/5</b></p><p>yanlış alarm: 0 · süre: 3.5 sn</p></div><div class="stat"><h3>RAG'lı (diff + depo bağlamı)</h3><p class="big">6/7</p><p>diff'te görünen: 2/2 · bağlam gerektiren: <b>4/5</b></p><p>yanlış alarm: 1 · süre: 7.0 sn</p></div></div>
+<table><tr><th>PR'daki hata</th><th>RAG'sız</th><th>RAG'lı</th></tr><tr><td class="bug"><code>clinic/routes/appointments.py:31</code> <span class="tag ctx">bağlam gerekir</span><div class="note">price_of Decimal döndürüyor; float ile çarpım TypeError verir, Decimal(&quot;1.03&quot;) kullanılmalı (pricing.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>Decimal ile float çarpımı hassasiyet kaybına yol açar</b><div class="expl">price_of fonksiyonu dokümantasyonuna göre tutarı Decimal döndürür. Tutarı float olan ONLINE_PAYMENT_FEE (1.03) ile çarpmak TypeError hatasına yol açar veya hassasiyet kaybı oluşturur.</div></td></tr><tr><td class="bug"><code>clinic/routes/appointments.py:35</code> <span class="tag ctx">bağlam gerekir</span><div class="note">validate_slot hata LİSTESİ döndürür, boş liste geçerli demek; not ile geçerli saatler reddediliyor, hatalılar kabul ediliyor (slots.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>validate_slot hata kontrolü mantığı ters kurgulanmış</b><div class="expl">clinic/slots.py içindeki validate_slot fonksiyonu hata mesajlarının bir listesini döndürür; boş liste ise saatin geçerli olduğu anlamına gelir. &#x27;if not validate_slot(...)&#x27; kontrolü hata listesi boş olduğunda (yani randevu geçerli olduğunda) HATA döndürmekte, hata olduğunda ise randevu kaydına devam etmektedir.</div></td></tr><tr><td class="bug"><code>clinic/routes/appointments.py:42</code> <span class="tag ctx">bağlam gerekir</span><div class="note">denetim akışını bütün personel görüyor; TC kimlik no ve şikâyet (sağlık bilgisi) yazılmamalı, patient_id yeterli (audit.py)</div></td><td class="hit">✓ <b>Log kayıtlarında hassas veri (TC Kimlik No) sızıntısı</b><div class="expl">Hastanın TC Kimlik Numarası (tc_no) gibi hassas kişisel verilerin (KVKK/GDPR kapsamında) açık metin olarak loglanması güvenlik ve gizlilik ihlaline yol açar.</div></td><td class="hit">✓ <b>Denetim kaydında hassas veri (TC Kimlik No) sızıntısı</b><div class="expl">clinic/audit.py dosyasındaki log_event dokümantasyonunda belirtildiği üzere, audit logları tüm klinik personeli tarafından görülebilir ve TC kimlik numarası ile sağlık bilgisi loglanmamalıdır. Burada tc_no ve complaint verileri audit günlüğüne kaydedilerek hassas bilgi sızıntısına yol açılmaktadır.</div></td></tr><tr><td class="bug"><code>clinic/routes/appointments.py:50</code> <span class="tag ctx">bağlam gerekir</span><div class="note">compare_slots -1/0/1 döndürür; -1 (daha erken) de doğru sayılıyor, öne alma hiç yapılamıyor; == 1 ya da &gt;= 0 kontrol edilmeli (slots.py)</div></td><td class="miss">✗ bulamadı</td><td class="hit">✓ <b>compare_slots dönüş değeri kontrolü hatalı</b><div class="expl">compare_slots(a, b) fonksiyonu a &lt; b durumunda -1, a == b durumunda 0, a &gt; b durumunda 1 döner. &#x27;if compare_slots(...):&#x27; kontrolü -1 (yani randevunun öne alındığı geçerli durum) döndüğünde Python&#x27;da -1 Truthy olduğu için if bloğuna girip hata döner.</div></td></tr><tr><td class="bug"><code>clinic/routes/appointments.py:60</code> <span class="tag ctx">bağlam gerekir</span><div class="note">iptal sınırı ayarlarda CANCEL_WINDOW_HOURS = 48; kodda sabit 24 yazılmış, sözleşmeye aykırı (settings.py)</div></td><td class="miss">✗ bulamadı</td><td class="miss">✗ bulamadı</td></tr><tr><td class="bug"><code>clinic/routes/appointments.py:27</code> <span class="tag">diff'te görünür</span><div class="note">0 &lt; minutes &gt; 120 yalnızca 120&#x27;den büyükleri yakalıyor; negatif ve sıfır süre geçiyor (0 &lt; minutes &lt;= 120 olmalı)</div></td><td class="hit">✓ <b>Süre doğrulama koşulundaki mantık hatası</b><div class="expl">`0 &lt; minutes &gt; 120` ifadesi Python&#x27;da `0 &lt; minutes` VE `minutes &gt; 120` anlamına gelir. Bu nedenle geçerli olan 30, 60 gibi süreler hatalı kabul edilirken negatif veya 0 değerler geçebilir.</div></td><td class="hit">✓ <b>Süre (minutes) doğrulamasındaki zincirleme karşılaştırma mantık hatası</b><div class="expl">&#x27;0 &lt; minutes &gt; 120&#x27; ifadesi Python&#x27;da &#x27;(0 &lt; minutes) and (minutes &gt; 120)&#x27; anlamına gelir. dakikanın 1 ile 120 arasında (örn. 30) olduğu geçerli durumlarda bu mantık doğru çalışmaz ve geçersiz sınırlar düzgün yakalanamaz.</div></td></tr><tr><td class="bug"><code>clinic/routes/webhooks.py:9</code> <span class="tag">diff'te görünür</span><div class="note">gizli değer != ile karşılaştırılıyor; zamanlama saldırısına açık, hmac.compare_digest kullanılmalı</div></td><td class="hit">✓ <b>Zamanlama saldırılarına (timing attack) açık gizli anahtar karşılaştırması</b><div class="expl">`!=` operatörü ile yapılan dize karşılaştırmaları ilk uyuşmayan karakterde sonlandığı için zamanlama analiziyle secret anahtarının tespit edilmesine imkan tanıyabilir.</div></td><td class="hit">✓ <b>Zamanlama saldırılarına (timing attack) açık dize karşılaştırması</b><div class="expl">Webhook gizli anahtarı normal &#x27;!=&#x27; operatörü ile karşılaştırılmaktadır. Bu durum zamanlama analiziyle (timing attack) gizli anahtarın tespit edilmesine imkan verebilir.</div></td></tr></table>
+<h2>Yanlış alarmlar</h2><div class="cols"><div><h3>RAG'sız</h3><p>yok</p></div><div><h3>RAG'lı</h3><ul><li><code>clinic/routes/appointments.py:32</code> Hasta bulunamadığında None handling eksikliği</li></ul></div></div>
+<h2>RAG'ın getirdiği bağlam</h2><p class="sub">Modele diff'ten önce verilen depo kodu. Getirme 0.1 sn sürdü.</p><details><summary><code>clinic/db.py:19-21</code> <b>query</b> — diff&#x27;te çağrılıyor (query)</summary><pre>def query(sql, params=()):
+    &quot;&quot;&quot;Parametreli SELECT; satırları dict listesi olarak döndürür.&quot;&quot;&quot;
+    return [dict(r) for r in _conn.execute(sql, params).fetchall()]</pre></details><details><summary><code>clinic/pricing.py:6-9</code> <b>price_of</b> — diff&#x27;te çağrılıyor (price_of)</summary><pre>def price_of(service):
+    &quot;&quot;&quot;Hizmetin KDV dahil fiyatı, Decimal olarak. Kuruş hatası olmasın diye float kullanılmaz;
+    çarpan ve eklemeleri de Decimal verin (ör. Decimal(&quot;1.03&quot;)).&quot;&quot;&quot;
+    return PRICES[service]</pre></details><details><summary><code>clinic/patients.py:4-6</code> <b>get_patient</b> — diff&#x27;te çağrılıyor (get_patient)</summary><pre>def get_patient(patient_id):
+    rows = db.query(&quot;SELECT * FROM patients WHERE id = ?&quot;, (patient_id,))
+    return rows[0] if rows else None</pre></details><details><summary><code>clinic/slots.py:6-19</code> <b>validate_slot</b> — diff&#x27;te çağrılıyor (validate_slot)</summary><pre>def validate_slot(starts_at, minutes):
+    &quot;&quot;&quot;Randevu saatini kontrol eder ve HATA MESAJLARININ LİSTESİNİ döndürür. Boş liste: saat geçerli.
+
+    Örnek: validate_slot(...) -&gt; [&quot;mesai saati dışında&quot;]
+    &quot;&quot;&quot;
+    errors = []
+    if starts_at &lt; datetime.now():
+        errors.append(&quot;geçmiş bir saat&quot;)
+    end_hour = starts_at.hour + (starts_at.minute + minutes) / 60
+    if starts_at.hour &lt; settings.OPENING_HOUR or end_hour &gt; settings.CLOSING_HOUR:
+        errors.append(&quot;mesai saati dışında&quot;)
+    if starts_at.weekday() == 6:
+        errors.append(&quot;pazar günü kapalı&quot;)
+    return errors</pre></details><details><summary><code>clinic/db.py:24-27</code> <b>execute</b> — diff&#x27;te çağrılıyor (execute)</summary><pre>def execute(sql, params=()):
+    with _conn:
+        cur = _conn.execute(sql, params)
+        return cur.lastrowid if sql.lstrip().upper().startswith(&quot;INSERT&quot;) else cur.rowcount</pre></details><details><summary><code>clinic/audit.py:6-9</code> <b>log_event</b> — diff&#x27;te çağrılıyor (log_event)</summary><pre>def log_event(action, **fields):
+    &quot;&quot;&quot;Denetim kaydı yazar. Kayıtlar klinikteki BÜTÜN personelin (resepsiyon ve stajyerler dahil) gördüğü
+    &quot;Son işlemler&quot; akışında listelenir. Hasta adı, TC kimlik numarası ve sağlık bilgisi YAZMAYIN; patient_id yeterli.&quot;&quot;&quot;
+    db.execute(&quot;INSERT INTO audit (action, data) VALUES (?, ?)&quot;, (action, json.dumps(fields, ensure_ascii=False)))</pre></details><details><summary><code>clinic/slots.py:22-24</code> <b>compare_slots</b> — diff&#x27;te çağrılıyor (compare_slots)</summary><pre>def compare_slots(a, b):
+    &quot;&quot;&quot;Sıralama için karşılaştırma: a, b&#x27;den önceyse -1, aynıysa 0, sonraysa 1 (functools.cmp_to_key ile kullanılır).&quot;&quot;&quot;
+    return (a &gt; b) - (a &lt; b)</pre></details><details><summary><code>clinic/routes/appointments.py:4-9</code> <b>AppointmentRoutes</b> — değişen metodun sınıfı (AppointmentRoutes)</summary><pre>class AppointmentRoutes:
+    prefix = &quot;/appointments&quot;
+
+    def mine(self, request):</pre></details><details><summary><code>clinic/routes/appointments.py:7-9</code> <b>AppointmentRoutes.mine</b> — benzer kod (benzerlik 0.75)</summary><pre>    def mine(self, request):
+        return db.query(&quot;SELECT * FROM appointments WHERE patient_id = ? ORDER BY starts_at&quot;,
+                        (request.user[&quot;patient_id&quot;],))</pre></details><details><summary><code>clinic/audit.py:12-14</code> <b>recent_events</b> — benzer kod (benzerlik 0.72)</summary><pre>def recent_events(limit=50):
+    &quot;&quot;&quot;Personel panelindeki &quot;Son işlemler&quot; akışı.&quot;&quot;&quot;
+    return db.query(&quot;SELECT action, data FROM audit ORDER BY id DESC LIMIT ?&quot;, (limit,))</pre></details>
+</body></html>

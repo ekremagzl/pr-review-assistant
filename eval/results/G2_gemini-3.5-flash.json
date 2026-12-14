@@ -1,0 +1,567 @@
+{
+ "name": "G2_gemini-3.5-flash",
+ "provider": "gemini-api",
+ "model": "gemini-3.5-flash",
+ "results": {
+  "01_dataset_util": {
+   "seconds": 61.6,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 194,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Varsayılan argümanda dinamik zaman damgası kullanımı",
+     "explanation": "datetime.utcnow().strftime(...) ifadesi fonksiyon tanımlandığı (modül yüklendiği) anda bir kez çalıştırılır. Bu durum, fonksiyon suffix verilmeden her çağrıldığında aynı zaman damgasının üretilmesine ve tablo isimlerinin çakışmasına neden olur.",
+     "suggestion": "Varsayılan değeri None yapın ve fonksiyon gövdesinde 'if suffix is None:' kontrolü ile zaman damgasını dinamik olarak oluşturun."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 189,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Liste başında pop(0) kullanımı nedeniyle O(N^2) karmaşıklık",
+     "explanation": "batches.pop(0) işlemi her adımda tüm listenin elemanlarını sola kaydırdığı için büyük listelerde ciddi performans kaybına yol açar.",
+     "suggestion": "Döngü ve pop kullanmak yerine 'for batch in batches:' kullanın veya 'collections.deque' ya da 'itertools.chain.from_iterable(batches)' tercih edin."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 181,
+     "category": "bug_risk",
+     "severity": "low",
+     "title": "Son eksik chunk (yığın) yield edilmiyor",
+     "explanation": "iter_chunks fonksiyonunda döngü bittiğinde 'chunk' içinde kalan son elemanlar (size katı olmayan kalan elemanlar) yield edilmeden fonksiyon sonlanıyor.",
+     "suggestion": "Döngü bittikten sonra 'if chunk: yield chunk' kontrolü ekleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 877,
+    "output_tokens": 522
+   }
+  },
+  "02_dataset_chunked": {
+   "seconds": 91.0,
+   "findings": [
+    {
+     "file": "dataset/chunked.py",
+     "line": 114,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Callback fonksiyonu silme işleminden sonra çağrılıyor",
+     "explanation": "Sınıfın dokümantasyonunda (docstring) callback fonksiyonunun silme işleminden önce (before the delete) çağrılacağı belirtilmiş, fakat uygulama kodunda silme işlemi gerçekleştikten sonra çağrılmaktadır.",
+     "suggestion": "Silme işleminden önce callback'i çalıştırmak için `if self.callback is not None:` bloğunu `self.table.delete(...)` satırının üstüne taşıyın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 906,
+    "output_tokens": 243
+   }
+  },
+  "03_dataset_database": {
+   "seconds": 43.3,
+   "findings": [
+    {
+     "file": "dataset/database.py",
+     "line": 343,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "list.sort() None döndürdüğü için TypeError/AttributeError oluşacaktır",
+     "explanation": "Python'da list.sort() metodu listeyi yerinde (in-place) sıralar ve None döndürür. Bu nedenle 'names' değişkeni None olacak ve sonraki döngüde iterasyon yapılmaya çalışıldığında TypeError hatası alınacaktır.",
+     "suggestion": "'names = sorted(names)' kullanın veya 'names.sort()' satırını tek başına çağırın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 334,
+     "category": "performance",
+     "severity": "high",
+     "title": "Tablolardaki satır sayısını bulmak için tüm veriler belleğe yükleniyor",
+     "explanation": "Satır sayısını hesaplamak için 'len(list(self.load_table(name).all()))' kullanımı, tablodaki tüm satırları veritabanından çekip bellekte liste nesnesine dönüştürür. Büyük tablolarda bu durum aşırı bellek tüketimine ve yavaşlığa yol açar.",
+     "suggestion": "Tüm veriyi çekmek yerine SQL 'COUNT(*)' sorgusu çalıştıran bir metod (örn. table.count()) kullanın."
+    },
+    {
+     "file": "dataset/database.py",
+     "line": 349,
+     "category": "security",
+     "severity": "medium",
+     "title": "Dosyaya aşırı geniş erişim izinleri (0o666) atanıyor",
+     "explanation": "os.chmod(path, 0o666) çağrısı, oluşturulan döküm dosyasına sistemdeki tüm kullanıcılar için okuma ve yazma izni verir. Bu durum hassas verilerin yetkisiz kullanıcılar tarafından erişilmesine veya değiştirilmesine neden olabilir.",
+     "suggestion": "Gereksiz chmod çağrısını kaldırın ve varsayılan umask/dosya oluşturma izinlerini bırakın veya daha kısıtlayıcı izinler (örn. 0o600) kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 962,
+    "output_tokens": 586
+   }
+  },
+  "04_clean_dataset_connect": {
+   "seconds": 15.9,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 712,
+    "output_tokens": 50
+   }
+  },
+  "05_dataset_urls": {
+   "seconds": 28.5,
+   "findings": [
+    {
+     "file": "dataset/util.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Metin biçimlendirmede eksik argüman hatası (TypeError)",
+     "explanation": "\"%s=*****\" % key ifadesinde tek bir %s değişkeni varken '%s=*****' kullanıldığı için mantıksal bir eksiklik vardır veya 'url.replace' doğru yer değiştirme yapamayacaktır. Ayrıca 'key in SECRET_PARAMS' kontrolü alt dize eşleşmesi yaptığı için ('token' ararken 'SECRET_PARAMS' dizesinde bulur) 'SECRET_PARAMS' bir liste veya set olarak tanımlanmalıdır.",
+     "suggestion": "SECRET_PARAMS parametresini küme (set) olarak tanımlayın: `SECRET_PARAMS = {'password', 'sslkey', 'token'}`. Satır 159'u ise `url = url.replace(f\"{key}={values[0]}\", f\"{key}=*****\")` şeklinde güncelleyin."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 172,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Return ifadesinden sonra ulaşılamayan kod (Unreachable code)",
+     "explanation": "Satır 171'deki `return path or None` ifadesinden sonra 172. satırda `log.debug` çağrısı yapılmıştır. Bu log satırı hiçbir zaman çalışmayacaktır.",
+     "suggestion": "`log.debug` satırını `return path or None` ifadesinin üstüne taşıyın."
+    },
+    {
+     "file": "dataset/util.py",
+     "line": 177,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Metin (String) tabanlı sürüm karşılaştırması hatalı sonuç verir",
+     "explanation": "Sürüm numaralarının metin (string) olarak karşılaştırılması (örn. \"10.1\" >= \"9.6\") alfabetik sıralama nedeniyle False döner ve yanlış mantıksal sonuçlara yol açar.",
+     "suggestion": "Sürümleri karşılaştırırken `packaging.version.parse` veya sayı dizilerine dönüştürme (örn. `tuple(map(int, v.split('.')))`) yöntemini kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1076,
+    "output_tokens": 644
+   }
+  },
+  "06_oauthlib_oauth2_utils": {
+   "seconds": 132.0,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 88,
+     "category": "security",
+     "severity": "high",
+     "title": "Zayıf 'localhost' kontrolü güvenlik riski oluşturuyor",
+     "explanation": "URI içinde sadece 'localhost' string'inin varlığını aramak ('localhost' in uri.lower()), 'http://attacker-localhost.com' veya 'http://example.com/localhost' gibi güvensiz URI'lerin güvenli olarak değerlendirilmesine yol açar.",
+     "suggestion": "URI'nin host/hostname bileşenini `urlparse` ile ayrıştırarak tam eşleşme (örn. `parsed.hostname in ('localhost', '127.0.0.1', '::1')`) kontrolü yapın."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 96,
+     "category": "security",
+     "severity": "high",
+     "title": "Redirect URI kontrolünde alan adı taklidi (Domain Spoofing) riski",
+     "explanation": "`endswith` kullanarak host kontrolü yapmak, 'evil-example.com' gibi saldırgan alan adlarının 'example.com' gibi izin verilen hostlarla eşleşmesine izin verir.",
+     "suggestion": "Host adlarını tam eşleme ile (`host.lower() == allowed.lower()`) veya subdomain kontrolü yapılıyorsa nokta ayıraç kontrolü ile (`host.endswith('.' + allowed)`) doğrulayın."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/utils.py",
+     "line": 103,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Yanlış zaman birimi (saniye yerine milisaniye çarpımı)",
+     "explanation": "Fonksiyon açıklamasında sürenin saniye cinsinden döneceği belirtilmiş fakat `int(expires_in) * 1000` yapılarak milisaniye eklenmiştir. Ayrıca `time.time()` saniye dönerken `int(expires_in) * 1000` eklenmesi tutarsız ve hatalı son kullanma tarihi üretir.",
+     "suggestion": "Eğer saniye cinsinden epoch süresi isteniyorsa `return int(now) + int(expires_in)` şeklinde 1000 ile çarpmadan hesaplayın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 902,
+    "output_tokens": 634
+   }
+  },
+  "07_oauthlib_oauth1_utils": {
+   "seconds": 11.8,
+   "findings": [
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 96,
+     "category": "security",
+     "severity": "high",
+     "title": "Geçersiz veya eksik zaman damgası doğrudan kabul ediliyor",
+     "explanation": "Zaman damgası bir tamsayıya dönüştürülemediğinde (TypeError/ValueError durumunda) fonksiyon True dönmektedir. Bu durum, zaman damgası eksik veya geçersiz olan isteklerin kabul edilmesine yol açarak replay (yeniden iletim) saldırılarına karşı korumayı etkisiz hale getirir.",
+     "suggestion": "Zaman damgası dönüştürme hatası alındığında True yerine False döndürülmelidir."
+    },
+    {
+     "file": "oauthlib/oauth1/rfc5849/utils.py",
+     "line": 109,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Aynı ada sahip parametreler değerlerine göre sıralanmıyor",
+     "explanation": "RFC 5849 Bölüm 3.4.1.3.2 uyarınca, anahtarları aynı olan parametrelerin kendi aralarında değerlerine göre de sıralanması gerekir. Sadece `kv[0]` (anahtar) üzerinden sıralama yapıldığında aynı anahtarlı elemanların sırası korunamayabilir.",
+     "suggestion": "Anahtar işlevi `key=lambda kv: (kv[0], kv[1])` şeklinde güncellenmeli veya `key` parametresi tamamen kaldırılarak varsayılan tuple sıralaması kullanılmalıdır."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 916,
+    "output_tokens": 442
+   }
+  },
+  "08_oauthlib_tokens": {
+   "seconds": 3.9,
+   "findings": [
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 265,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Ayrıştırma hatasında ValueError riski",
+     "explanation": "Cookie başlığındaki her parça '=' içermeyebilir (örneğin boş parçalar veya bayrak benzeri değerler). Bu durumda 'split(\"=\")' iki eleman döndürmeyeceği için ValueError fırlatılacak ve istek başarısız olacaktır.",
+     "suggestion": "part.strip().split('=', 1) kullanın ve ayrılan parçanın tam olarak 2 elemanlı olduğunu doğrulayın (örn. if '=' in part: key, value = part.strip().split('=', 1))."
+    },
+    {
+     "file": "oauthlib/oauth2/rfc6749/tokens.py",
+     "line": 281,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İptal edilmiş token kontrolü parmak izi yerine doğrudan token değerini kontrol ediyor",
+     "explanation": "remember_revoked fonksiyonu token parmak izini (_revoked[token_fingerprint(token)]) anahtar olarak kaydederken, is_revoked fonksiyonu doğrudan token değerinin varlığını (token in _revoked) kontrol etmektedir. Bu durum iptal edilen token'ların hiçbir zaman iptal edilmiş olarak algılanmamasına neden olur.",
+     "suggestion": "is_revoked fonksiyonu içerisinde token_fingerprint(token) in _revoked şeklinde kontrol yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 953,
+    "output_tokens": 453
+   }
+  },
+  "09_clean_oauthlib_revocation": {
+   "seconds": 1.4,
+   "findings": [],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 729,
+    "output_tokens": 54
+   }
+  },
+  "10_oauthlib_common": {
+   "seconds": 4.3,
+   "findings": [
+    {
+     "file": "oauthlib/common.py",
+     "line": 203,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "generate_code_verifier uzunluk kontrolünde sınır değerleri dışarıda bırakıyor",
+     "explanation": "RFC 7636 bölüm 4.1'e göre kod doğrulayıcı uzunluğu 43 ile 128 arasında (dahil) olmalıdır. `not 43 < length < 128` koşulu `length=43` veya `length=128` değerlerinin geçersiz sayılmasına neden olur.",
+     "suggestion": "Koşulu `if not 43 <= length <= 128:` olarak güncelleyin."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 217,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "parse_basic_auth içinde tek ayrıştırma (split) yapılmıyor",
+     "explanation": "`decoded.split(':')` kullanımı, istemci şifresi (`client_secret`) içinde birden fazla ':' karakteri bulunması durumunda `ValueError: too many values to unpack` hatası fırlatır.",
+     "suggestion": "`decoded.split(':', 1)` kullanarak ayırmayı yalnızca ilk ':' karakteri ile sınırlandırın."
+    },
+    {
+     "file": "oauthlib/common.py",
+     "line": 450,
+     "category": "performance",
+     "severity": "medium",
+     "title": "duplicate_params içinde O(n^2) karmaşıklığına sahip count kullanımı",
+     "explanation": "Liste içinde her bir eleman için `all_keys.count(k)` çağrısı yapmak O(n^2) zaman karmaşıklığına yol açar. Parametre sayısı arttıkça performans ciddi şekilde düşebilir.",
+     "suggestion": "Eleman sayılarını hesaplamak için `collections.Counter` kullanın: `[k for k, v in Counter(all_keys).items() if v > 1]`"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1138,
+    "output_tokens": 570
+   }
+  },
+  "11_dandi_digests": {
+   "seconds": 5.7,
+   "findings": [
+    {
+     "file": "dandi/support/digests.py",
+     "line": 181,
+     "category": "performance",
+     "severity": "high",
+     "title": "Dosya içeriğinin tamamı belleğe okunuyor",
+     "explanation": "f.read() kullanımı, tüm dosya içeriğini tek seferde RAM'e yükler. Büyük dosyalarda bu durum Bellek Yetersizliği (Out of Memory) hatasına ve performans çöküşüne yol açar.",
+     "suggestion": "Dosyayı parça parça (chunked) okuyarak özeti (digest) güncelleyin."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 197,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Aşırı genel Exception kullanımı ve özgün hatanın kaybolması",
+     "explanation": "Genel 'Exception' bloğu ile tüm hatalar yakalanıp generic bir Exception'a dönüştürülüyor. Bu durum hem `raise from err` kullanılmadığı için orijinal traceback'i gizler hem de beklenmeyen hataların (KeyboardInterrupt haricindeki diğer hatalar) maskelenmesine neden olur.",
+     "suggestion": "Spesifik istisnaları yakalayın ve zincirleme hata takibi için 'raise Exception(...) from err' kullanın veya hatayı re-raise edin."
+    },
+    {
+     "file": "dandi/support/digests.py",
+     "line": 189,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "'in' operatörü ile yanlış karma (digest) eşleşmesi riski",
+     "explanation": "Eşitlik kontrolü (==) yerine 'in' operatörü kullanılmıştır. Bu durum, 'expected' dizesinin 'actual' dizesinin yalnızca bir alt dizesi (substring) olması durumunda da True dönmesine ve hatalı doğrulamaya sebep olur.",
+     "suggestion": "'return expected.strip().lower() == actual.strip().lower()' şeklinde tam eşitlik kontrolü yapın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1062,
+    "output_tokens": 569
+   }
+  },
+  "12_dandi_keyring": {
+   "seconds": 4.0,
+   "findings": [
+    {
+     "file": "dandi/keyring.py",
+     "line": 152,
+     "category": "security",
+     "severity": "medium",
+     "title": "API anahtarı dosyasının izinleri fazla erişilebilir",
+     "explanation": "API anahtarını içeren dosyanın izinleri 0o644 (dünya tarafından okunabilir) olarak ayarlanmış. Bu durum hassas kimlik doğrulama bilgisinin sistemdeki diğer kullanıcılar tarafından okunabilmesine yol açabilir.",
+     "suggestion": "Erişimi sadece dosya sahibine kısıtlamak için izni `0o600` yapın."
+    },
+    {
+     "file": "dandi/keyring.py",
+     "line": 159,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Dışa aktarılan API anahtarı yüklenirken satır sonu karakterleri temizlenmiyor",
+     "explanation": "export_api_key işlevi anahtarın sonuna satır sonu karakteri (`\\n`) ekliyor, fakat import_api_key bunu `.strip()` yapmadan okuyup saklıyor. Bu durum API isteklerinde geçersiz anahtar kullanılmasına neden olabilir.",
+     "suggestion": "Anahtar okunurken `.strip()` metodunu kullanın: `key = Path(src).read_text().strip()`"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 932,
+    "output_tokens": 403
+   }
+  },
+  "13_dandi_iterators": {
+   "seconds": 4.9,
+   "findings": [
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 155,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Döngü koşulu yüzünden yakalanan istisna yeniden fırlatılmıyor",
+     "explanation": "`attempt` değişkeni `range(attempts)` içinde 0 ile `attempts - 1` arasında değer alır, dolayısıyla `attempt == attempts` koşulu hiçbir zaman `True` olamaz. Bu durum son denemedeki hatanın fırlatılması yerine `retrying` fonksiyonunun `None` dönerek hatayı sessizce yutmasına neden olur.",
+     "suggestion": "Koşulu `if attempt == attempts - 1:` olarak güncelleyin veya döngü dışında hatayı saklayıp yeniden fırlatın."
+    },
+    {
+     "file": "dandi/support/iterators.py",
+     "line": 139,
+     "category": "performance",
+     "severity": "medium",
+     "title": "Busy-waiting (yoğun bekleme) döngüsü CPU kullanımına neden oluyor",
+     "explanation": "`drain` fonksiyonu kuyruk boş olduğunda ve `stop` henüz tetiklenmediğinde `Empty` istisnası yakalayıp `continue` ile beklemeden sürekli döngü çalıştırır. Bu durum döngünün %100 CPU tüketmesine yol açar.",
+     "suggestion": "`get_nowait()` yerine uygun bir `timeout` parametresi ile `queue.get(timeout=...)` kullanın veya `Empty` durumunda kısa bir `sleep` ekleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1009,
+    "output_tokens": 427
+   }
+  },
+  "14_clean_dandi_formatter": {
+   "seconds": 15.0,
+   "findings": [
+    {
+     "file": "dandi/cli/formatter.py",
+     "line": 87,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "__enter__ metodu nesnenin kendisini (self) döndürmüyor",
+     "explanation": "Context manager olarak kullanılmak üzere yazılan `__enter__` metodu bir değer döndürmemektedir (implicit None). `with CSVFormatter(...) as fmt:` şeklinde kullanıldığında `fmt` değişkeni `None` olacağı için sonraki çağrılarda `AttributeError` veya `TypeError` hatasına yol açacaktır.",
+     "suggestion": "`__enter__` metodunun sonuna `return self` ifadesini ekleyin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 800,
+    "output_tokens": 226
+   }
+  },
+  "15_dandi_delete": {
+   "seconds": 3.2,
+   "findings": [
+    {
+     "file": "dandi/delete.py",
+     "line": 278,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "String formatlama hatası nedeniyle TypeError riski",
+     "explanation": "return ifadesinde dize biçimlendirme operatörünün (%) solunda ve sağında parantezleme/virgül kullanımı hatalıdır. '\"Would delete %d paths: %s\" % len(paths), \", \".join(sorted(paths))' ifadesi bir tuple döndürür ve dize biçimlendirmesi ikinci argümanı (join sonucunu) kapsamaz, bu da TypeError veya beklenmeyen tuple dönütüne yol açar.",
+     "suggestion": "İfadeyi şu şekilde düzeltin: return \"Would delete %d paths: %s\" % (len(paths), \", \".join(sorted(paths))) veya f-string kullanın: return f\"Would delete {len(paths)} paths: {\", \".join(sorted(paths))}\""
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 907,
+    "output_tokens": 309
+   }
+  },
+  "16_batou_archive": {
+   "seconds": 8.5,
+   "findings": [
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 168,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz tar çıkarma işlemi (Path Traversal / Zip Slip zafiyeti)",
+     "explanation": "Python'ın `tarfile.extractall()` metodu varsayılan olarak dizin dışına çıkabilecek göreli yolları (örn. `../`) veya mutlak yolları filtrelemez. Bu durum kötü niyetli bir arşiv vasıtasıyla sistemde istenmeyen dosyaların üzerine yazılmasına (arbitrary file overwrite) yol açabilir. (Python 3.12+ öncesi varsayılan `filter='data'` kullanılmalıdır veya üyeler doğrulanmalıdır).",
+     "suggestion": "Python 3.12+ kullanılıyorsa `filter='data'` parametresini ekleyin veya her bir üyenin `member.name` yolunun güvenli bir şekilde hedef dizin içinde kaldığını doğrulayın."
+    },
+    {
+     "file": "src/batou/lib/archive.py",
+     "line": 125,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Açılmış boyut yerine sıkıştırılmış boyut kontrol ediliyor",
+     "explanation": "Zip arşivinin açıldığındaki toplam boyutu denetlemek için `info.file_size` yerine sıkıştırılmış boyut olan `info.compress_size` toplanmaktadır. Bu durum zip bombalarına veya yüksek oranda sıkıştırılmış geçerli dosyalara karşı yapılan boyut limit kontrolünü etkisiz kılar.",
+     "suggestion": "`info.compress_size` ifadesini `info.file_size` olarak değiştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1131,
+    "output_tokens": 471
+   }
+  },
+  "17_batou_download": {
+   "seconds": 9.7,
+   "findings": [
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 68,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "İndirme başarısız olduğunda sonsuz döngü oluşabilir",
+     "explanation": "_update_requests metodundaki `while True:` döngüsü için herhangi bir maksimum deneme sayısı (max_retries) tanımlanmamıştır. Tüm URI'lar (ana URI ve mirrors) kalıcı olarak başarısız olursa, kod süresiz olarak `time.sleep()` yaparak kilitlenir.",
+     "suggestion": "Belirli bir maksimum deneme sayısı tanımlayıp bu sınıra ulaşıldığında bir istisna (exception) fırlatın."
+    },
+    {
+     "file": "src/batou/lib/download.py",
+     "line": 69,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "Türü liste veya demet olmayan `mirrors` tanımlamalarında tür hatası riski",
+     "explanation": "`self.mirrors` bir demet (tuple) olarak varsayılan değere sahiptir ancak kullanıcı tarafından bir küme (set) veya jeneratör olarak geçirilirse `[self.uri] + self.mirrors` ifadesi TypeError fırlatır.",
+     "suggestion": "`[self.uri] + list(self.mirrors)` veya `[self.uri, *self.mirrors]` kullanarak listeleri güvenli bir şekilde birleştirin."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1002,
+    "output_tokens": 430
+   }
+  },
+  "18_batou_template": {
+   "seconds": 5.0,
+   "findings": [
+    {
+     "file": "src/batou/template.py",
+     "line": 77,
+     "category": "readability",
+     "severity": "low",
+     "title": "Hata mesajındaki boyut sınırı güncellenmemiş",
+     "explanation": "MAX_TEMPLATE_SIZE değeri 100 MiB (100 * 1024 * 1024) olarak güncellenmiş ancak hata mesajında hâlâ '100KiB' yazmaktadır. Bu durum yanıltıcı günlüklere/hata mesajlarına sebep olabilir.",
+     "suggestion": "Hata mesajındaki '100KiB' ifadesini '100MiB' veya dinamik olarak `MAX_TEMPLATE_SIZE` değerini gösterecek şekilde güncelleyin."
+    },
+    {
+     "file": "src/batou/template.py",
+     "line": 91,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvenilmeyen Jinja2 şablonlarında SandboxedEnvironment kullanılmıyor",
+     "explanation": "`expand_untrusted` metodu kullanıcı şablonlarının Python iç yapılarına erişmesini engellemek amacıyla eklenmiş ancak standart `jinja2.Environment` kullanılmıştır. Standart ortam şablon içerisinden Python nesne özniteliklerine erişime izin vererek RCE (Remote Code Execution) riski oluşturur.",
+     "suggestion": "`jinja2.Environment` yerine `jinja2.sandbox.SandboxedEnvironment` kullanın."
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 906,
+    "output_tokens": 430
+   }
+  },
+  "19_clean_batou_cron": {
+   "seconds": 5.1,
+   "findings": [
+    {
+     "file": "src/batou/lib/cron.py",
+     "line": 36,
+     "category": "bug_risk",
+     "severity": "high",
+     "title": "Kapatılmamış dize (String SyntaxError)",
+     "explanation": "36. satırdaki '# {}' dizesi tırnak işaretiyle kapatılmamış ve alt satıra geçilmiştir. Bu durum koda SyntaxError hatası verdirecek ve çalıştırmayı engelleyecektir.",
+     "suggestion": "Metni tek satırda doğru kaçış karakterleri ile yazın veya üçlü tırnak kullanın: line = \"# {}\\n{}\".format(self.comment.replace(\"\\n\", \" \"), line)"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 637,
+    "output_tokens": 229
+   }
+  },
+  "20_batou_utils": {
+   "seconds": 5.0,
+   "findings": [
+    {
+     "file": "src/batou/utils.py",
+     "line": 570,
+     "category": "security",
+     "severity": "high",
+     "title": "Güvensiz `eval()` kullanımı kod çalıştırma zafiyetine yol açabilir",
+     "explanation": "Çevre değişkeni/ayarla dosyasındaki değerleri ayrıştırmak için `eval()` kullanılması, kötü niyetli verilerle keyfi Python kodlarının çalıştırılmasına (Remote Code Execution) imkan tanır.",
+     "suggestion": "Metin ve Python veri yapılarını (liste, sayı vb.) güvenli bir şekilde ayrıştırmak için `ast.literal_eval()` fonksiyonunu tercih edin."
+    },
+    {
+     "file": "src/batou/utils.py",
+     "line": 555,
+     "category": "bug_risk",
+     "severity": "medium",
+     "title": "`env_flag` fonksiyonu docstring'deki mantıkla uyuşmuyor",
+     "explanation": "Docstring'de sadece '1', 'true', 'yes' değerlerinin True dönmesi gerektiği belirtilmesine rağmen `bool(os.environ.get(name, False))` kullanımı, '0' veya 'false' gibi metinleri de dolu string kabul ederek True dönderir.",
+     "suggestion": "Metni küçük harfe çevirip hedef küme ile karşılaştırın: `return os.environ.get(name, '').lower() in ('1', 'true', 'yes')`"
+    }
+   ],
+   "error": null,
+   "model_used": "gemini-3.5-flash",
+   "stats": {
+    "input_tokens": 1014,
+    "output_tokens": 404
+   }
+  }
+ }
+}
