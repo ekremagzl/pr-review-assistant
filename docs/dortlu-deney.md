@@ -79,7 +79,7 @@ doğrulanmadı); kategorisiz F1 bu bölümde aynı çıktı.
 
 ## Sınırlılıklar
 
-- Bölüm 1 ve 2'nin vakaları bu proje için yazıldı (sentetik); bağlam hataları bilerek "başka dosyaya bakmadan görülemez" diye tasarlandı.
+- Bölüm 1'de kod gerçek açık kaynak depolardan, hatalar bilerek eklendi; Bölüm 2'nin vakaları bu proje için yazıldı (sentetik) ve bağlam hataları bilerek "başka dosyaya bakmadan görülemez" diye tasarlandı.
   Bu yüzden Bölüm 2, RAG'ın en çok işe yarayacağı durumu ölçer; gerçek PR'lardaki etkisi için Bölüm 3'e bakılmalı.
 - Elle doğrulamayı Claude yaptı; kararlar ve gerekçeleri dosyada, tek tek kontrol edilebilir.
 - Her yapılandırma bir kez çalıştırıldı (tekrar yok); küçük farklar gürültü olabilir. Büyük farklar (28'e 16, 0,81'e 0,43) için bu
@@ -91,7 +91,7 @@ doğrulanmadı); kategorisiz F1 bu bölümde aynı çıktı.
 
 - **RAG projenin değerini taşıyor:** başka dosyaya bakmayı gerektiren hatalar RAG olmadan iki modelde de çoğunlukla kaçıyor (30'da 7–8),
   RAG ile 16 (yerel) ve 28'e (Gemini) çıkıyor. Gerçek PR'larda (Bölüm 3) RAG Gemini'de F1'i 0,56'dan 0,80'e çıkardı; yerel modelde
-  etkisi görülmedi (0,36 → 0,35). RAG'dan yararlanmak, bağlamı kullanabilecek güçte bir model istiyor.
+  etkisi görülmedi (0,36 → 0,34). RAG'dan yararlanmak, bağlamı kullanabilecek güçte bir model istiyor.
 - **API modeli belirgin biçimde daha doğru:** her ölçüde Gemini önde, en çok yanlış alarmda (Bölüm 2 RAG'lı: 4'e 20). Model kararının
   üç şartını (Bölüm 1 F1 ≥ 0,65; bağlam hatası ≥ 12/30; yanlış alarm ≤ 6) Gemini üçünü de geçiyor (0,810; 28/30; 4), yerel modeller
   geçemedi. Kural yalnızca yerel modeller için yazılmıştı; bu karşılaştırma bilgi amaçlı.

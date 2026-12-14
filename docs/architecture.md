@@ -1,7 +1,7 @@
 # Mimari Doküman
 
 **Proje:** Yapay Zeka Destekli Kod İnceleme Asistanı: GitHub Pull Request Analizi için RAG Tabanlı Bir Yaklaşım
-**Hazırlayan:** Ekrem Ağzıgüzel (221450034) · **Danışman:** Dr. Öğr. Üyesi Atakan Dağdemir
+**Hazırlayan:** Ekrem Ağzıgüzel (221450034) · **Danışman:** Dr. Öğr. Üyesi Atakan Daşdemir
 **Sürüm:** İş Paketi 1 sonu · Kasım 2026
 
 ---
