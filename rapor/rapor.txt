@@ -1,0 +1,729 @@
+#! 1. Projenin Önemi
+
+Kod incelemesi (code review), yazılım ekiplerinde bir değişikliğin ana koda eklenmeden önce başka bir geliştirici tarafından okunup değerlendirilmesidir. Hataların, güvenlik açıklarının ve performans sorunlarının erken yakalanmasını sağlar; ekip içinde bilgi paylaşımını da güçlendirir. Ancak inceleme zaman alan bir iştir. İnceleyicinin değişikliği anlaması, değişikliğin dokunduğu diğer dosyaları açıp okuması ve olası yan etkileri düşünmesi gerekir. Ekip büyüdükçe ve açılan pull request (PR) sayısı arttıkça inceleme bir darboğaza dönüşür; yorgun ya da acele eden bir inceleyici, özellikle başka dosyalardaki koda bağlı hataları gözden kaçırabilir.
+
+Büyük dil modelleri (LLM) kodu okuyup yorum yazabildiği için bu işin bir kısmını üstlenebilir. Ancak bu yaklaşımın üç önemli sorunu vardır:
+
+- **Bağlam eksikliği:** Bir PR'ın diff'i yalnızca değişen satırları gösterir. Değişen kodun çağırdığı bir fonksiyonun ne döndürdüğü, bir ayarın hangi değeri aldığı ya da bir yardımcı fonksiyonun hangi durumda hata fırlattığı başka dosyalardadır. Yalnızca diff'i gören bir model bu tür hataları göremez.
+- **Gizlilik ve maliyet:** Hazır API tabanlı araçlar şirketin kodunu dışarıdaki bir sunucuya gönderir. Gizli kod üzerinde çalışan ekipler için bu kabul edilemeyebilir; ayrıca her istek ücretlidir ya da kotaya tabidir.
+- **Güvenilirlik:** Model bazen var olmayan bir satıra yorum yazar, olmayan bir hatayı varmış gibi anlatır ya da aynı bulguyu tekrarlar. Çok sayıda yanlış alarm veren bir araç kısa sürede görmezden gelinir.
+
+Bu proje, bu üç soruna birlikte çözüm arar. Depo bağlamı RAG (Retrieval-Augmented Generation, getirme destekli üretim) ile modele verilerek başka dosyaya bakmayı gerektiren hataların bulunması hedeflenir. Model yerel olarak (kendi sunucumuzda) çalıştırılarak kodun dışarı çıkmaması sağlanır. Modelin çıktısı bir doğrulama katmanından geçirilerek biçimsel hatalar PR'a yazılmadan elenir. Projenin bir diğer önemli yönü ölçülebilirliktir: hataların yeri ve türü önceden bilinen bir test seti hazırlanmış, sistemin başarısı bu set üzerinde kesinlik, duyarlılık ve F1 ile sayısal olarak ölçülmüştür. Böylece "RAG işe yarıyor mu?", "yerel model API modeline göre ne kadar geride?" gibi sorulara tahminle değil ölçümle cevap verilmiştir.
+
+## Benzer Çalışmalar ve Araçlar
+
+Kod incelemesini otomatikleştirme çalışmaları üç grupta toplanabilir: kural tabanlı statik analiz araçları, kod incelemesi verisiyle eğitilmiş öğrenme tabanlı modeller ve büyük dil modellerini kullanan güncel inceleme araçları.
+
+**Statik analiz araçları.** Pylint, Flake8 ve güvenlik odaklı Bandit gibi araçlar Python kodunu önceden tanımlanmış kurallara göre tarar; SonarQube gibi platformlar bu kuralları birçok dil için bir araya getirir. Bu araçlar hızlıdır, her çalıştırmada aynı sonucu verir ve yanlış alarm oranları kurallar ayarlanarak düşürülebilir. Ancak yalnızca kuralla tanımlanabilen hataları bulabilirler. "Bu fonksiyon başka bir dosyada `None` döndürebildiği hâlde sonucu kontrol edilmeden kullanılıyor" ya da "diğer yönetici uç noktalarında olan yetki kontrolü bu uç noktada unutulmuş" gibi, kodun anlamını ve deponun geri kalanını bilmeyi gerektiren hatalar bu araçların kapsamı dışındadır.
+
+**Öğrenme tabanlı kod inceleme.** Tufano vd. (2021), gerçek kod incelemesi verisiyle eğitilen derin öğrenme modellerinin iki işi kısmen otomatikleştirebildiğini göstermiştir: kodu bir inceleyicinin isteyeceği biçimde değiştirmek ve doğal dille yazılmış bir inceleme yorumunu koda uygulamak. Microsoft araştırmacılarının geliştirdiği CodeReviewer modeli (Li vd., 2022), GitHub'daki açık kaynak projelerden toplanan dokuz programlama dilindeki kod değişiklikleri ve inceleme yorumlarıyla ön eğitilmiş ve bir değişikliğin incelemeye ihtiyacı olup olmadığını tahmin etme, inceleme yorumu üretme ve yoruma göre kodu düzeltme görevlerinde değerlendirilmiştir. Bu çalışmalar yalnızca değişikliğin kendisine bakar; deponun geri kalanından bağlam getirmez.
+
+**Depo düzeyinde bağlam ve RAG.** Getirme destekli üretim (Lewis vd., 2020), modelin bilmediği bilgiyi bir belge koleksiyonundan getirip isteme ekleme fikrine dayanır. Kod alanında RepoCoder (Zhang vd., 2023), kod tamamlama sırasında depodaki benzer kodu getirerek başarının arttığını göstermiştir. SWE-bench (Jimenez vd., 2024) ise gerçek GitHub issue'larından oluşan bir değerlendirme seti sunarak dil modellerinin bir depodaki gerçek sorunları çözme yeteneğini ölçmüştür. Bu projede kullanılan SWE-rebench veri seti (Badertdinov vd., 2025) de aynı yaklaşımla, gerçek issue'lardan ve bunların düzeltmelerinden otomatik olarak toplanmış bir veri setidir.
+
+**LLM tabanlı inceleme araçları.** GitHub Copilot'un kod inceleme özelliği, CodeRabbit ve Qodo tarafından başlatılıp bugün topluluk tarafından sürdürülen açık kaynaklı PR-Agent gibi araçlar PR'lara otomatik yorum yazmaktadır. Bu araçların çoğu kodu üreticinin sunucusunda ya da kullanıcının seçtiği bir API modelinde işler. Araçların kendi test setlerindeki başarıları ve bağlamı nasıl getirdikleri genellikle ayrıntılı olarak yayımlanmamaktadır.
+
+TABLO: Yaklaşımların karşılaştırılması
+| Özellik | Statik analiz | Öğrenme tabanlı modeller | LLM inceleme araçları | Bu proje |
+| Anlam ve mantık hataları | Sınırlı | Kısmen | Evet | Evet |
+| Başka dosyadan bağlam | Kurala bağlı | Hayır | Araca göre değişir | Evet (RAG) |
+| Kodun dışarı çıkmaması | Evet | Kurulursa evet | Çoğunlukla hayır | Evet (yerel model) |
+| Ölçülmüş başarı | Kurala göre | Yayında var | Genellikle yayımlanmaz | Evet (6. bölüm) |
+| PR başına ücret | Yok | Yok | Abonelik / API | Yok (yerel) |
+
+Bu projenin benzer araçlardan farkı, bu özellikleri bir arada sunması ve özellikle RAG'ın katkısını ve yerel model ile API modeli arasındaki farkı aynı test seti üzerinde ölçmesidir. Statik analiz araçlarının yerini almak hedeflenmemiştir; iki yaklaşım birbirini tamamlar (7.4).
+
+# 2. Projenin Amacı ve Hedefi
+
+Projenin amacı, GitHub'da açılan pull request'leri otomatik olarak inceleyen ve hata riski (bug_risk), güvenlik (security), performans (performance) ve okunabilirlik (readability) kategorilerinde satır bazlı yorum yazan bir kod inceleme asistanı geliştirmektir. Asistan bir GitHub App olarak çalışır: bir PR açıldığında ya da güncellendiğinde GitHub'dan bildirim alır, değişikliği inceler ve bulgularını ilgili satırlara yorum olarak yazar. Depo bağlamı RAG ile modele verilerek yorumların doğruluğunun artırılması ve bu etkinin deneysel olarak ölçülmesi hedeflenmiştir.
+
+TABLO: Proje kapsamı (Proje Ön Tanıtım ve Çıktı Belgesi, 13 Ekim 2026)
+| Kapsam içi | Kapsam dışı |
+| Python dili | Birden fazla dil desteği |
+| GitHub App olarak çalışma | GitLab / Bitbucket entegrasyonu |
+| En fazla 500 satır değişiklik içeren PR'lar | Kodu otomatik düzelten özellik |
+| Dört inceleme kategorisi | Sıfırdan model eğitimi |
+| Web paneli ve AWS üzerinde çalışma | |
+
+Ön tanıtım belgesinde tanımlanan başarı ölçütleri şunlardır:
+
+- En iyi yapılandırmada kesinlik (precision) en az %70, duyarlılık (recall) en az %60, F1 en az 0,65.
+- RAG'lı sürümün RAG'sıza göre F1'de en az 10 puan daha başarılı olması (özellikle başka dosyalara bakılarak anlaşılan hatalarda).
+- Bir PR'ın ortalama inceleme süresinin 60 saniyenin altında olması.
+- PR başına maliyet ve sürenin raporlanması; API modeli ile yerel modelin karşılaştırılması.
+
+Bu ölçütlere ulaşılıp ulaşılmadığı 7. bölümde tek tek değerlendirilmiştir.
+
+**Danışman geri bildirimleriyle güncellenen hedefler.** Proje ilerledikçe danışman görüşlerine göre hedefler üç noktada güncellenmiştir:
+
+- **Yerel model (10 Kasım 2026, İP1 sunumu):** Ön tanıtım belgesinde ana model ticari bir API modeli, yerel model ise karşılaştırma modeliydi. Danışman, yalnızca bir API'ye istek gönderen bir aracın kullanıcıya ek değer sunmayacağını belirterek modelin yerelde çalıştırılmasını ve ince ayar (fine-tuning) denenmesini istedi. Bu nedenle ana model yerel model olarak değiştirildi; API modeli (Gemini) karşılaştırma tabanı olarak kaldı.
+- **RAG (1 Aralık 2026, İP2 sunumu):** Danışman, RAG'ın projenin temel katkısı olduğunu vurgulayarak RAG'sız ve RAG'lı çıktıların yan yana karşılaştırılmasını istedi. Model seçim kuralında RAG'lı başarı öne alındı ve dörtlü deney bu karşılaştırmayı merkeze aldı.
+- **Çoklu ajan (11 Aralık 2026):** Danışman birden fazla ajanın denenmesini önerdi. İnceleyici ve doğrulayıcıdan oluşan iki ajanlı bir yapı denendi; sonuçları 6.6'da verilmiştir.
+
+# 3. Projenin İş-Zaman Çizelgesi
+
+Proje, ön tanıtım belgesinde her biri üç hafta süren üç iş paketine (İP) bölünmüştür. Aşağıda her iş paketinde planlanan ve gerçekleşen çalışmalar verilmiştir.
+
+## İş Paketi 1 (1.–3. Hafta): Mimari ve İlk Çalışan Sürüm
+
+Gerçekleşen dönem: 13 Ekim – 10 Kasım 2026. İP1 sunumu: 10 Kasım 2026.
+
+- **Literatür taraması ve mimari tasarım:** Benzer araçlar ve veri seti adayları incelendi. Mimari doküman (`docs/architecture.md`) hazırlandı; inceleme motorunun GitHub'dan bağımsız olması (girdisi bir diff, çıktısı bulgu listesi) temel tasarım kararı olarak belirlendi. Bu karar sayesinde deneyler GitHub'a PR açmadan, test setindeki diff'ler üzerinde aynı kodla çalıştırılabildi.
+- **GitHub App ve webhook servisi:** FastAPI ile webhook servisi yazıldı. GitHub'dan gelen isteklerin HMAC-SHA256 imzası doğrulanır; GitHub App kimlik doğrulaması (JWT ile kurulum belirteci alma) uygulandı.
+- **İlk sürüm:** PR'ın diff'ini Gemini API'ye gönderip bulguları JSON şemasına uygun biçimde alan ve PR'a yorum yazan ilk sürüm tamamlandı. Ücretsiz katmanda modelin yoğunluk hatası vermesine karşı yedek model zinciri eklendi.
+- **Test seti hazırlığı:** Lisansı uygun açık kaynak depo adayları listelendi (`docs/dataset-candidates.md`).
+- **Çıktılar:** Mimari doküman; PR açıldığında yorum yazan çalışan demo.
+
+## İş Paketi 2 (4.–6. Hafta): Yerel Model, İnce Ayar ve Doğrulama Katmanı
+
+Gerçekleşen dönem: 11 Kasım – 1 Aralık 2026. İP2 sunumu: 1 Aralık 2026.
+
+- **Yerel model:** Danışman geri bildirimi üzerine Ollama ile yerel model desteği eklendi. Sağlayıcı `.env` dosyasındaki `LLM_PROVIDER` ayarıyla seçilir; inceleme motoru hangi modelin kullanıldığını bilmez.
+- **İnce ayar (QLoRA):** Geliştirme bilgisayarında ekran kartı olmadığı için eğitim Kaggle'ın ücretsiz GPU'larında yapıldı. Qwen2.5-Coder-7B modeli, şablonlarla üretilen sentetik hata örnekleriyle QLoRA yöntemiyle (Dettmers vd., 2023) eğitildi (v1–v3). Sonuçlar 6.3'te verilmiştir.
+- **Satır bazlı yorum ve doğrulama katmanı:** Bulgular PR'ın ilgili satırlarına satır içi yorum olarak yazılmaya başlandı. Modelin diff'te olmayan dosya ya da satıra yazdığı ve tekrarladığı bulguları eleyen doğrulama katmanı eklendi.
+- **Test seti:** 10 PR ve 33 hatadan oluşan ilk etiketli test seti hazırlandı; ölçüm betikleri (`eval/`) yazıldı.
+- **Kayma:** tree-sitter ile parçalama ve RAG, ince ayar çalışmasına yer açmak için İP3'e kaydırıldı.
+
+## İş Paketi 3 (7.–9. Hafta): RAG, Panel, Bulut Kurulumu ve Deneyler
+
+Gerçekleşen dönem: 2 – 22 Aralık 2026.
+
+- **RAG:** tree-sitter ile fonksiyon düzeyinde parçalama, `nomic-embed-text` ile vektörleştirme, PostgreSQL + pgvector ile indeksleme ve yapısal + anlamsal getirme tamamlandı (3 Aralık).
+- **İnceleme geçmişi ve web paneli:** Her inceleme veritabanına kaydedilmeye başlandı; React + Vite ile, anahtarla korunan bir web paneli geliştirildi (3 Aralık).
+- **Model seçimi:** Dört hazır açık model Kaggle'da ölçüldü (4 Aralık). Daha büyük ve modeller tarafından görülmemiş yeni bir test seti (41 PR, 101 hata) hazırlandı (4–9 Aralık). Sonuç görülmeden yazılan kurala göre ana model `gpt-oss:20b` seçildi (10 Aralık).
+- **Paketleme ve bulut:** Sistem Docker Compose ile paketlendi; AWS EC2 üzerinde ekran kartlı bir sunucuya kuruldu ve canlı PR ile test edildi (11 Aralık).
+- **Çoklu ajan deneyi:** İnceleyici + doğrulayıcı ajan yapısı denendi (11 Aralık).
+- **Sürekli entegrasyon:** GitHub Actions ile her push'ta testlerin çalıştırılması sağlandı (13 Aralık).
+- **Dörtlü deney:** API ve yerel modelin RAG'sız ve RAG'lı dört yapılandırması aynı test setinde ölçüldü (12–14 Aralık).
+- **Rapor, sunum ve demo videosu:** 15–21 Aralık.
+
+## Plandan Sapmalar
+
+TABLO: Plan ile gerçekleşen arasındaki farklar
+| Konu | Planlanan | Gerçekleşen | Neden |
+| Ana model | Ticari API modeli; yerel model karşılaştırma için | Yerel model (`gpt-oss:20b`); Gemini karşılaştırma için | Danışman isteği (10 Kasım) |
+| İnce ayar | Yapılmayacaktı | QLoRA ile denendi, ana model olarak seçilmedi | Danışman isteği; sonuçlar 6.3 |
+| RAG ve tree-sitter | İP2 | İP3 | İP2'de ince ayara öncelik verildi |
+| AWS mimarisi | ECS Fargate, ALB, RDS, CloudWatch | Tek EC2 sunucu (GPU'lu) üzerinde Docker Compose | Yerel model GPU gerektiriyor; maliyet ve süre |
+| Test seti | 40–50 PR, ~100 hata | 41 PR, 101 hata (ayrıca İP2 seti: 10 PR, 33 hata) | Hedefe uygun |
+
+# 4. Projede Kullanılan Donanımlar ve Yazılımlar
+
+## Donanımlar
+
+- **Geliştirme bilgisayarı:** AMD Ryzen 7 4750U işlemci, 16 GB RAM, harici ekran kartı yok, Windows 11. Kod geliştirme, testler ve Gemini API ölçümü bu bilgisayarda yapıldı. Bu bilgisayarda 7B bir model saniyede yaklaşık 4 token üretebildiği için büyük modeller burada çalıştırılmadı.
+- **Kaggle Notebooks:** 2× NVIDIA T4 (ücretsiz). İnce ayar eğitimi ve yerel modellerin bütün ölçümleri burada yapıldı.
+- **AWS EC2 g4dn.xlarge (us-east-1):** NVIDIA T4 (16 GB), 4 vCPU, 16 GB RAM, 100 GB disk. Canlı sistemin çalıştığı sunucu. Saatlik ücreti 0,526 $'dır (isteğe bağlı fiyat, 11 Aralık 2026).
+
+## Yazılımlar
+
+- **Python 3.12, FastAPI, uvicorn:** Webhook servisi ve inceleme motoru.
+- **httpx, PyJWT, cryptography:** GitHub API istekleri ve GitHub App kimlik doğrulaması.
+- **Pydantic:** Bulgu şeması ve modelin JSON çıktısının doğrulanması.
+- **Ollama:** Yerel modellerin çalıştırılması (`gpt-oss:20b`, `nomic-embed-text`; İP2'de `qwen2.5-coder:7b` ve ince ayarlı sürümleri).
+- **Google Gemini API (google-genai):** API modeli (`gemini-3.5-flash`).
+- **tree-sitter:** Python kodunun fonksiyon, metot ve sınıf düzeyinde parçalanması.
+- **PostgreSQL + pgvector:** RAG indeksi (vektör benzerliği araması) ve inceleme geçmişi.
+- **React + Vite:** Web paneli.
+- **Docker, Docker Compose, Caddy:** Paketleme, servislerin birlikte çalıştırılması ve otomatik HTTPS sertifikası (Let's Encrypt).
+- **AWS:** EC2 (sunucu), Elastic IP (sabit adres), EventBridge Scheduler (her gece 22:00'de sunucuyu durdurma), AWS Budgets (20 $ bütçe uyarısı), IAM (en az yetkili rol).
+- **GitHub App ve GitHub Actions:** Botun GitHub'a bağlanması; her push'ta testlerin ve panel derlemesinin çalıştırılması.
+- **pytest:** Otomatik testler (64 test).
+- **Unsloth, TRL, Hugging Face Datasets:** QLoRA ince ayar eğitimi (Kaggle).
+- **matplotlib:** Rapordaki grafikler.
+
+# 5. Sistem Mimarisi ve Yöntem
+
+## 5.1. Genel Yapı
+
+Sistem dört servisten oluşur ve tek bir sunucuda Docker Compose ile birlikte çalışır (Şekil 1). Bot servisi GitHub'dan gelen webhook isteklerini alır, incelemeyi yapar ve web panelinin API'sini sunar. PostgreSQL veritabanı hem RAG indeksini hem de inceleme geçmişini tutar. Ollama, ekran kartı üzerinde dil modelini ve embedding modelini çalıştırır. Caddy, dışarıdan gelen istekleri HTTPS ile karşılayıp bota iletir. Gemini API'ye yalnızca `LLM_PROVIDER=gemini` seçildiğinde istek gönderilir.
+
+[[FIG:sekil_mimari.png|Şekil 1. Sistem mimarisi]]
+
+TABLO: Uygulamanın ana modülleri
+| Modül | Görevi |
+| `app/main.py` | Webhook, imza doğrulama, inceleme akışının yönetimi |
+| `app/github_client.py` | GitHub App kimlik doğrulama, diff ve dosya çekme, yorum yazma |
+| `app/review.py` | İnceleme motoru: istem (prompt), bulgu şeması, yorum biçimi |
+| `app/llm.py` | Sağlayıcıdan bağımsız LLM arayüzü (Gemini, Ollama) |
+| `app/validate.py` | Doğrulama katmanı |
+| `app/rag/` | Parçalama, embedding, indeksleme, getirme |
+| `app/history.py`, `app/panel.py` | İnceleme geçmişi ve panel API'si |
+| `panel/` | Web paneli (React + Vite) |
+| `eval/` | Test setleri, ölçüm ve puanlama betikleri |
+
+## 5.2. İnceleme Akışı
+
+1. GitHub, PR açıldığında, güncellendiğinde ya da yeniden açıldığında bota bir webhook isteği gönderir.
+2. Bot isteğin HMAC-SHA256 imzasını doğrular ve GitHub'a hemen 200 cevabı döner; inceleme arka planda sürer (GitHub 10 saniye içinde cevap bekler).
+3. GitHub App anahtarıyla bir JWT üretilir ve bu depo için kısa ömürlü bir kurulum belirteci alınır.
+4. PR'ın diff'i çekilir. 500 satırdan büyük PR'lar kapsam dışı olduğu için incelenmez.
+5. RAG açıksa ilgili depo kodu getirilir (5.4).
+6. Diff, satır numaraları eklenerek ve varsa bağlamla birlikte modele gönderilir; model bulguları JSON şemasına uygun döndürür.
+7. Bulgular doğrulama katmanından geçer (5.5).
+8. Geçen bulgular PR'ın ilgili satırlarına satır içi yorum olarak, genel değerlendirme ise özet yorum olarak yazılır. İnceleme veritabanına kaydedilir.
+
+Webhook uç noktası internete açık olduğu için yalnızca GitHub'dan geldiği doğrulanan istekler işlenir. GitHub her isteği, GitHub App ayarlarında tanımlanan gizli anahtarla HMAC-SHA256 yöntemiyle imzalar ve imzayı `X-Hub-Signature-256` başlığında gönderir. Bot aynı imzayı kendisi hesaplar ve iki imzayı sabit sürede karşılaştırır (`hmac.compare_digest`); böylece imzanın karakter karakter tahmin edilmesine yol açabilecek zamanlama farkları oluşmaz. İmzası tutmayan istekler 401 hatasıyla reddedilir. Yalnızca `pull_request` olaylarının `opened`, `synchronize` ve `reopened` eylemleri incelemeyi başlatır; diğer eylemler (örneğin PR'ın kapatılması ya da etiket eklenmesi) loglanıp atlanır. 500 satırdan büyük PR'larda inceleme yapılmaz, PR'a bunu açıklayan kısa bir yorum yazılır.
+
+Hatalara karşı iki önlem vardır. RAG bağlamı alınamazsa (örneğin veritabanına ulaşılamazsa) inceleme bağlamsız olarak yine yapılır. Model cevap vermezse ya da cevabı şemaya uymazsa PR'a incelemenin yapılamadığını belirten bir yorum yazılır ve inceleme veritabanına hatalı olarak kaydedilir. Böylece geliştirici incelemenin neden gelmediğini görebilir.
+
+## 5.3. İnceleme Motoru ve Bulgu Şeması
+
+İnceleme motoru ön tanıtım belgesindeki beş aşamayı uygular: diff ayrıştırma, tree-sitter ile fonksiyon bazlı parçalama, RAG ile bağlam getirme, LLM analizi ve doğrulama. Diff ayrıştırma aşamasında her satırın başına yeni dosyadaki satır numarası eklenir; böylece modelin satır numarasını kendisinin hesaplaması gerekmez.
+
+Aşağıda bu biçime temsilî bir örnek verilmiştir. Sol sütundaki sayılar yeni dosyadaki satır numaralarıdır; silinen satırlar yeni dosyada olmadığı için numarasız kalır:
+
+```
+@@ -12,6 +12,8 @@ def list_books(query, page=0):
+   12     books = catalog.search(query)
+   13 -   return books
+   13 +   start = page * PAGE_SIZE
+   14 +   return books[start:start + PAGE_SIZE]
+```
+
+Bu yöntem, ilk sürümlerde sık görülen yanlış satır sorununu büyük ölçüde gidermiştir: dil modelleri hunk başlığındaki (`@@ -12,6 +12,8 @@`) başlangıç numarasından satır saymakta zorlanmakta ve bulguyu birkaç satır kaydırarak yazmaktadır.
+
+Modelden yapılandırılmış çıktı (JSON şeması) istenir. Her bulgu şu alanları içerir: dosya, satır, kategori (`bug_risk`, `security`, `performance`, `readability`), önem derecesi (`high`, `medium`, `low`), başlık, açıklama ve öneri. Test setindeki doğru cevaplar da aynı alanları kullandığı için puanlama doğrudan bu alanlar üzerinden yapılır.
+
+TABLO: Bulgu şemasının alanları
+| Alan | Tür | Açıklama |
+| `file` | metin | Bulgunun olduğu dosyanın yolu (diff'te yazdığı gibi) |
+| `line` | tam sayı | Sorunlu satırın yeni dosyadaki numarası |
+| `category` | 4 değerden biri | `bug_risk`, `security`, `performance`, `readability` |
+| `severity` | 3 değerden biri | `high`, `medium`, `low`; yorumlar buna göre sıralanır |
+| `title` | metin | Sorunun tek cümlelik başlığı |
+| `explanation` | metin | Sorunun neden problem olduğu (1–3 cümle) |
+| `suggestion` | metin | Kısa ve somut düzeltme önerisi |
+
+Bütün sonuç bir `summary` (PR'ın 1–2 cümlelik genel değerlendirmesi) ve `findings` (bulgu listesi) alanından oluşur. Şema Pydantic ile tanımlanmıştır. Gemini'ye şema yapılandırılmış çıktı (structured output) olarak verilir; Ollama'da da aynı şema JSON Schema biçiminde `format` parametresine verilir. Modelin cevabı Pydantic ile doğrulanır; şemaya uymayan bir cevap hata sayılır.
+
+Sistem istemi (system prompt) modele dört kategoriyi, yalnızca eklenen satırlara bulgu yazmasını, emin olmadığı durumda bulgu yazmamasını ve en fazla 10 bulgu yazmasını söyler; tam metni Ek A'da verilmiştir. İstemde "yanlış alarm, kaçırılan hatadan daha kötüdür" kuralı bilinçli olarak yer alır: geliştiricilerin aracı ciddiye alması için yorumların büyük çoğunluğunun doğru olması gerekir.
+
+**Yorum biçimi.** Her bulgu ilgili satırın altına ayrı bir yorum olarak yazılır. Yorumda önem derecesini gösteren renkli bir simge (yüksek 🔴, orta 🟠, düşük 🟡), kategori, başlık, açıklama ve öneri bulunur. PR'ın genel değerlendirmesi incelemenin özet yorumuna yazılır; özet yorumun altında kullanılan model, incelenen commit, inceleme süresi ve doğrulama katmanının elediği bulgu sayısı gösterilir.
+
+## 5.4. RAG: Depo Bağlamının Getirilmesi
+
+**İndeksleme.** Bir PR ilk kez incelendiğinde, PR'ın hedef dalındaki (base) kod GitHub'dan arşiv olarak indirilir. Python dosyaları tree-sitter ile fonksiyon, metot ve sınıf parçalarına bölünür. tree-sitter tercih edilmiştir, çünkü PR'daki kod yarım ya da sözdizimi hatalı olabilir; Python'un kendi ayrıştırıcısı ilk hatada dururken tree-sitter dosyanın geri kalanını yine ayrıştırır. Her parça için çağırdığı fonksiyon adları da çıkarılır. Parçalar `nomic-embed-text` modeliyle 768 boyutlu vektörlere çevrilir ve pgvector ile PostgreSQL'e kaydedilir. Aynı depo ve commit ikinci kez indekslenmez.
+
+TABLO: Parça türleri
+| Tür | İçerik | Örnek ad |
+| `function` | Üst düzey fonksiyonun tamamı (dekoratörleriyle) | `get_user` |
+| `method` | Sınıf içindeki metodun tamamı | `UserService.get_user` |
+| `class` | Sınıf başlığı, belge metni, sınıf değişkenleri ve metotların yalnızca imzaları | `UserService` |
+| `module` | Hiçbir tanıma ait olmayan üst düzey kod (import'lar, sabitler), en fazla 40 satır | `<module>` |
+
+Sınıf parçasında metot gövdeleri tekrarlanmaz, çünkü her metot ayrıca kendi parçasıdır. Sözdizimi hatalı dosyalarda tree-sitter hatalı bölgeyi bir hata düğümüne sarar; parçalayıcı bu düğümün içindeki tanımları da arayarak dosyanın mümkün olan en büyük kısmını parçalar. Çağrı adları çıkarılırken `a.b.c()` biçimindeki bir çağrı için son ad (`c`) alınır; dekoratörler ve sınıf tabanları da çağrı sayılır (örneğin `@require_admin`).
+
+Parçalar veritabanında aşağıdaki tabloda tutulur. Ad aramaları için (depo, commit, kısa ad) üzerinde bir indeks, çağıran aramaları için `calls` dizisi üzerinde bir GIN indeksi ve vektör araması için kosinüs uzaklığına göre bir HNSW indeksi kullanılır. İndeksleme bittiğinde ayrı bir tabloya (`rag_indexes`) bir satır yazılır; böylece yarıda kalan bir indeksleme "var" sayılmaz ve bir sonraki incelemede yeniden yapılır.
+
+TABLO: RAG parça tablosu (`rag_chunks`)
+| Sütun | Tür | Açıklama |
+| `repo`, `commit_sha` | metin | Parçanın ait olduğu depo ve commit |
+| `file` | metin | Depo içindeki dosya yolu |
+| `name`, `short_name` | metin | Tam ad (`Sınıf.metot`) ve kısa ad (`metot`) |
+| `kind` | metin | `function`, `method`, `class`, `module` |
+| `start_line`, `end_line` | tam sayı | Parçanın dosyadaki satır aralığı |
+| `code` | metin | Parçanın kaynak kodu |
+| `calls` | metin dizisi | Parçanın çağırdığı adlar |
+| `embedding` | `vector(768)` | `nomic-embed-text` ile üretilen vektör |
+
+**Getirme.** Bağlam iki yoldan getirilir:
+
+- **Yapısal getirme (önce):** İsimler üzerinden kesin ilişkiler bulunur: diff'te çağrılan fonksiyonun tanımı, değişen metodun ait olduğu sınıf ve değişen fonksiyonu depoda çağıran yerler.
+- **Anlamsal getirme:** Değişen koda vektör olarak en çok benzeyen parçalar getirilir. Bu yol, deponun alışkanlıklarını yakalar; örneğin diğer yönetici uç noktalarının hepsinde bir yetki kontrolü bulunduğunu görmek.
+
+Getirilen parçalar 2000 token'lık bir bütçeye sığdırılır ve kesin ilişkiler önce gelir. Bütçe sınırı bilinçli bir tercihtir: çok fazla bağlam, küçük modelleri asıl değişiklikten uzaklaştırabilir.
+
+Getirme algoritması şu adımlardan oluşur:
+
+1. Diff'te eklenen satırlar ve bu satırların içinde bulunduğu parçalar (değişen fonksiyonlar) belirlenir.
+2. Eklenen satırlarda çağrılan adlar çıkarılır. `append`, `get`, `join` gibi her yerde kullanılan adlar ve Python'un yerleşik fonksiyonları bir yasak listesiyle atılır; bunların tanımını getirmek bütçeyi boşa harcar.
+3. Her ad için depodaki tanım aranır. Aynı adla birden fazla tanım varsa, değişen dosyanın import ettiği modüldeki tanım önce gelir.
+4. Değişen bir metot varsa ait olduğu sınıfın parçası, ayrıca değişen fonksiyonu depoda çağıran yerler eklenir.
+5. Değişen kod (yoksa eklenen satırlar) vektöre çevrilir ve en benzer parçalar getirilir; benzerliği 0,55'in altında kalanlar alınmaz.
+6. Adaylar öncelik sırasıyla (çağrılan, sınıf, çağıran, benzer) bütçeye eklenir; tekrarlar atılır. Değişen fonksiyonun eski hâli bağlama eklenmez, çünkü diff zaten onu göstermektedir.
+
+TABLO: Getirme parametreleri
+| Parametre | Değer | Anlamı |
+| Bağlam bütçesi | 2000 token | İsteme eklenen bağlamın üst sınırı |
+| Ad başına tanım / çağıran | 2 | Bir ad için en fazla kaç parça getirilir |
+| Benzer parça sayısı | 3 | Vektör aramasından en fazla kaç parça alınır |
+| En düşük benzerlik | 0,55 | Bu değerin altındaki benzer parçalar alınmaz |
+| Tek parçanın payı | %40 | Bunu aşan uzun parçalar kısaltılır (ilk 25 satır) |
+| Token tahmini | 3,5 karakter | Bütçe hesabında bir token'ın yaklaşık karşılığı |
+
+Getirilen parçalar istemde, her birinin nereden geldiğini ve neden getirildiğini belirten bir başlıkla verilir. Bağlam kodunda satır numarası verilmez; böylece model bulguyu bağlam koduna değil diff'teki satıra yazar. Bir bağlam parçasının başlığı şu biçimdedir (dosya, satır aralığı, ad ve getirilme nedeni; temsilî örnek):
+
+```
+### shop/users.py:14-27 · get_user — diff'te çağrılıyor (get_user)
+```
+
+Bağlamdan önce modele, bu kodların PR'da değişmediği ve yalnızca diff'teki satırları değerlendirmek için kullanılacağı söylenir; ayrıca çağrılan fonksiyonun `None` dönüp dönemeyeceği, argümanların sırası, aynı türdeki kodda bulunan bir kontrolün burada eksik olup olmadığı gibi sorular hatırlatılır (Ek A).
+
+## 5.5. Doğrulama Katmanı
+
+Model JSON şemasına uysa bile üç tür hata yapabilir: diff'te olmayan bir dosyaya bulgu yazmak, PR'da eklenmemiş bir satıra bulgu yazmak ve aynı bulguyu tekrar tekrar yazmak. Doğrulama katmanı bu bulguları PR'a yazılmadan önce eler. Bu katman bulgunun içeriğinin doğru olup olmadığına karar vermez; yalnızca biçim ve tutarlılık kontrolü yapar. Ayrıca satır içi yorumlar için gereklidir: GitHub yalnızca diff'te görünen satırlara yorum kabul eder ve tek bir geçersiz satır bütün incelemenin reddedilmesine yol açar. Elenen bulgular kaybolmaz; nedenleriyle birlikte kaydedilir.
+
+TABLO: Doğrulama kuralları
+| Kural | Kontrol | Sonuç |
+| Dosya | Bulgunun dosyası diff'te var mı? | Yoksa elenir: "dosya bu PR'da yok" |
+| Satır | Satır, PR'da eklenen satırlardan biri mi? | Değilse elenir: "satır bu PR'da eklenmemiş" |
+| Tekrar | Aynı dosya, satır ve kategoride başka bulgu var mı? | Önem derecesi yüksek olan kalır, diğeri elenir |
+
+Model bazen dosya yolunu eksik (`refunds.py`) ya da önekli (`b/app/refunds.py`, `./app/refunds.py`) yazar. Bu durumda yol, diff'teki dosyalarla tek anlamlı biçimde eşleşiyorsa düzeltilir; diff'te tek dosya varsa bulgu o dosyaya ait sayılır. Eşleşme belirsizse bulgu elenir. Bölüm 3'te doğrulama katmanı Gemini'nin RAG'sız modunda 1, `gpt-oss:20b`'nin iki modunda da 2'şer bulgu elemiştir. İP2'de denenen 7B modellerde elenen bulgu sayısı çok daha yüksekti, çünkü küçük modeller aynı bulguyu döngüye girerek tekrar edebilmektedir.
+
+## 5.6. İnceleme Geçmişi ve Web Paneli
+
+Her inceleme; PR bilgisi, kullanılan model, süre, bulgular ve elenen bulgularla birlikte veritabanına kaydedilir. Veritabanına ulaşılamazsa inceleme yine yapılır, yalnızca geçmişe yazılmaz. Web paneli React + Vite ile geliştirilmiştir ve iki ekrandan oluşur: incelemelerin süzülebildiği, sayfalanan bir liste ve bir incelemenin bulgularının açıklama ve önerileriyle gösterildiği ayrıntı sayfası. Kayıtlarda özel depolara ait kod bulguları bulunabileceği ve sunucu internete açık olduğu için panelin her isteği bir erişim anahtarı (`PANEL_TOKEN`) ister; anahtar tanımlı değilse panel kapalı kalır.
+
+TABLO: İnceleme geçmişi tablosu (`reviews`)
+| Sütun | Açıklama |
+| `created_at` | İncelemenin zamanı |
+| `repo`, `pr_number`, `title`, `head_sha` | İncelenen depo, PR numarası, başlığı ve commit |
+| `status` | Sonuç: tamamlandı, PR çok büyük, model hatası ya da başka bir hata |
+| `model` | Kullanılan model |
+| `rag_parts` | İsteme eklenen bağlam parçası sayısı (RAG kapalıysa boş) |
+| `rejected_count` | Doğrulama katmanının elediği bulgu sayısı |
+| `duration_s` | İnceleme süresi (saniye) |
+| `summary`, `comment_url` | Genel değerlendirme ve PR'daki yorumun adresi |
+| `findings` | Bulgular (JSONB) |
+
+TABLO: Botun HTTP uç noktaları
+| Uç nokta | Yöntem | Açıklama |
+| `/health` | GET | Servisin çalıştığını gösterir |
+| `/webhook` | POST | GitHub'dan gelen olaylar (imza doğrulamalı) |
+| `/api/reviews` | GET | İnceleme listesi: depo süzgeci, sekme (tümü, yüksek önemli, temiz, başarısız) ve sayfalama |
+| `/api/reviews/{id}` | GET | Bir incelemenin bütün bulguları |
+
+Panel API'sinin her isteği `Authorization: Bearer` başlığında erişim anahtarını taşımalıdır. Anahtar sabit sürede karşılaştırılır ve veritabanı bağlantısı ancak anahtar doğrulandıktan sonra açılır; böylece anahtarsız istekler veritabanına yük bindiremez.
+
+[[NOT:Şekil 2 buraya eklenecek: web panelinin inceleme listesi ve ayrıntı ekranı (ekran görüntüsü, AWS oturumunda alınacak).]]
+
+## 5.7. Bulut Kurulumu (AWS)
+
+Ön tanıtım belgesinde ECS Fargate, ALB ve RDS planlanmıştı. Ancak yerel model ekran kartı gerektirdiği ve Fargate ekran kartı sunmadığı için sistem, ekran kartlı tek bir EC2 sunucusunda (g4dn.xlarge, NVIDIA T4) Docker Compose ile çalıştırıldı. Bu yapı daha basit ve daha ucuzdur; bir proje ve demo için yeterlidir.
+
+- **Adres ve HTTPS:** Sunucuya sabit bir Elastic IP atandı. Caddy, Let's Encrypt'ten otomatik HTTPS sertifikası alır.
+- **Maliyet kontrolü:** 20 $'lık bir AWS Budgets uyarısı kuruldu. EventBridge Scheduler her gece 22:00'de (İstanbul saati) sunucuyu otomatik durdurur; bu iş için yalnızca bu sunucuyu durdurma yetkisi olan bir IAM rolü kullanıldı.
+- **Güvenlik:** GitHub App anahtarı ve diğer gizli bilgiler depoya eklenmez; sunucuda yalnızca ilgili servisin okuyabileceği izinlerle tutulur. SSH erişimi yalnızca geliştiricinin IP adresine açıktır. Canlı testte, GitHub'ın arşiv indirme adresindeki kısa ömürlü belirtecin HTTP kütüphanesinin loglarına düştüğü fark edildi ve bu loglar kapatıldı.
+- **Model:** `gpt-oss:20b` (Ollama'da yaklaşık 14 GB), T4'ün 16 GB belleğine tamamen sığar ve saniyede yaklaşık 45 token üretir.
+
+## 5.8. Testler ve Sürekli Entegrasyon
+
+Uygulama 64 otomatik testle sınanmaktadır (webhook, doğrulama katmanı, satır içi yorum, RAG parçalama ve getirme, inceleme geçmişi ve panel API'si vb.). Testler gerçek GitHub, model ya da veritabanı bağlantısı gerektirmez. GitHub Actions ile her push'ta ve PR'da testler ve web panelinin derlenmesi otomatik olarak çalıştırılır. Testlerde GitHub App anahtarı yerine her çalıştırmada yeni üretilen bir deneme anahtarı kullanılır; gerçek gizli bilgiler GitHub Actions'a verilmez.
+
+TABLO: Test dosyaları
+| Dosya | Sınanan konu |
+| `test_validate.py` | Doğrulama katmanı: dosya yolu düzeltme, eklenmemiş satır, tekrar |
+| `test_real_data.py` | Gerçek hata verisinden PR ve etiket üretimi |
+| `test_history_panel.py` | İnceleme geçmişi, panel API'si, erişim anahtarı |
+| `test_llm_format.py` | Model cevabının ayrıştırılması (şema ve JSON modları) |
+| `test_rag_chunker.py` | tree-sitter parçalama, sözdizimi hatalı dosyalar |
+| `test_rag_retriever.py` | Yapısal ve anlamsal getirme, bütçe |
+| `test_inline.py` | Satır içi yorumların oluşturulması |
+| `test_review_prompt.py` | İstem biçimi (RAG'lı ve RAG'sız) |
+| `test_health.py`, `test_logging.py` | Sağlık uç noktası; belirtecin loga düşmemesi |
+
+# 6. Deneyler ve Sonuçlar
+
+## 6.1. Değerlendirme Yöntemi
+
+Bir bulgu, test setindeki bir hatayla aynı dosyada, ±3 satır içinde ve aynı kategorideyse doğru kabul edilir; her hata en fazla bir bulguyla eşleşir. Eşleşmeyen bulgular yanlış alarm, bulunamayan hatalar kaçan hata sayılır. Bu sayılardan kesinlik (doğru bulguların tüm bulgulara oranı), duyarlılık (bulunan hataların tüm hatalara oranı) ve F1 (ikisinin harmonik ortalaması) hesaplanır. Doğru satırda olup kategorisi farklı yazılmış bulgular için kategoriye bakılmadan hesaplanan F1 ayrıca raporlanmıştır.
+
+Bütün sonuçlar, canlı sistemde olduğu gibi doğrulama katmanından geçirildikten sonra hesaplanmıştır. Modeller yeniden çalıştırılmamış, kaydedilen bulgulara botun uyguladığı elemenin aynısı uygulanmıştır.
+
+Puanlayıcı yalnızca yere ve kategoriye bakar; bulgunun hatayı doğru açıklayıp açıklamadığını bilemez. Bu nedenle RAG'ın asıl sınandığı bağlam hatalarında, her hatanın ±3 satırındaki bütün bulgular tek tek okunmuş ve yalnızca hatanın nedenini doğru açıklayan bulgu "bulundu" sayılmıştır (elle doğrulama). Kararlar gerekçeleriyle birlikte depoda saklanmaktadır.
+
+Ölçümlerde sonuç görülmeden önce yazılan kurallar kullanılmış; etiketler ve kurallar sonuçlar görüldükten sonra değiştirilmemiştir. Kuralın değiştirildiği tek durum (6.4) gerekçesiyle birlikte açıkça belirtilmiştir.
+
+## 6.2. Test Setleri
+
+İP2 test seti 10 PR ve 33 hatadan oluşur ve ince ayar çalışmalarında kullanılmıştır. Model seçimi ve dörtlü deney için, modellerin daha önce görmediği yeni bir set hazırlanmıştır. Etiketler hiçbir model çalıştırılmadan yazılmıştır.
+
+TABLO: Yeni test seti (toplam 41 PR, 101 hata)
+| Bölüm | Ne ölçer | Boyut | Kaynak |
+| 1. Diff'ten görülen hatalar | Tek dosyaya bakarak bulunabilen hatalar (RAG'sız) | 20 PR, 42 hata (4 PR hatasız) | 4 açık kaynak depodan (MIT/BSD/Apache) gerçek dosyalar; hatalar bilerek eklendi |
+| 2. Bağlam hataları | RAG'ın etkisi | 6 vaka, 42 hata (30'u bağlam hatası) | Bu proje için yazılmış, 5–8 dosyalı küçük depolar |
+| 3. Gerçek hatalar | Gerçek hayattaki zorluk | 15 PR, 17 hata | SWE-rebench veri setindeki gerçek hata düzeltmeleri |
+
+Bölüm 2'deki bağlam hataları, başka bir dosyaya bakmadan anlaşılamayacak biçimde tasarlanmıştır; örneğin bir fonksiyonun hata listesi döndürmesine rağmen sonucunun mantıksal değer gibi kontrol edilmesi ya da bir ayar dosyasındaki sınırın kodda farklı yazılması. Bölüm 3 hiçbir model seçiminde kullanılmamıştır; seçimden etkilenmeyen sonuç budur.
+
+TABLO: Bölüm 1'in kaynak depoları
+| Depo | Lisans | PR | Hata | Hatasız PR |
+| `pudo/dataset` | MIT | 5 | 12 | 1 |
+| `oauthlib/oauthlib` | BSD-3-Clause | 5 | 11 | 1 |
+| `dandi/dandi-cli` | Apache-2.0 | 5 | 9 | 1 |
+| `flyingcircusio/batou` | BSD-2-Clause | 5 | 10 | 1 |
+
+Bölüm 1'deki 42 hatanın birincil kategorilere dağılımı şöyledir: hata riski 19, güvenlik 12, performans 8, okunabilirlik 3. Hatasız PR'lar, modelin sorun olmayan koda yorum yazıp yazmadığını ölçmek için eklenmiştir; bu PR'lara yazılan her bulgu yanlış alarm sayılır. Bölüm 3'teki 15 PR'ın listesi Ek E'de verilmiştir.
+
+## 6.3. İnce Ayar Çalışmaları (İP2)
+
+Danışman isteği üzerine Qwen2.5-Coder-7B modeli, şablonlarla üretilmiş sentetik hata örnekleriyle QLoRA yöntemiyle eğitilmiştir. İP2 test setinin 33 hatasından 15'i eğitimde hiç görülmeyen hata türlerindendir; bu sayede modelin ezberleyip ezberlemediği ölçülebilmiştir.
+
+TABLO: İP2 test setinde sonuçlar (10 PR, 33 hata)
+| Yapılandırma | F1 | Not |
+| Gemini (API) | 0,87 | Karşılaştırma tabanı |
+| Qwen2.5-Coder-7B (ham) | 0,34 | 41 yanlış alarm |
+| İnce ayar v1 | 0,52 | Kesinlik 0,92; görülmeyen türlerde duyarlılık %13 |
+| İnce ayar v2 | 0,60 | Kesinlik 1,00, duyarlılık 0,42 |
+| İnce ayar v3 | 0,60 | Görülen türlerde %78, görülmeyen türlerde %7 |
+
+İnce ayar F1'i 0,34'ten 0,60'a çıkarmış ve yanlış alarmları neredeyse sıfıra indirmiştir. Ancak model, eğitimde görmediği hata türlerini çok az bulmuştur. Veri çeşitliliği artırıldıkça görülen türlerde başarı artarken görülmeyen türlerde düşmüştür; yani model hata bulmayı değil şablonları öğrenmiştir. Sorunun kaynağı, sentetik şablon verisinin kapalı bir hata türü listesine dayanmasıdır. Gerçek ve çeşitli veriyle eğitim (v5) planlanmış, ancak proje takvimine sığmadığı için bunun yerine daha büyük hazır açık modeller denenmiştir.
+
+## 6.4. Model Seçimi
+
+Kaggle'da (2× T4) dört hazır açık model ölçülmüştür: `qwen3-coder:30b`, `mistral-small3.2:24b`, `gpt-oss:20b` ve kontrol için `qwen2.5-coder:7b`. Ölçümden önce yazılan kurala göre bir aday, üç şartı birden sağlarsa ana model olacaktı: diff'ten görülen hatalarda F1 en az 0,65; bağlam hatalarının en az %40'ı (elle doğrulanmış); RAG'lı vakalarda az sayıda yanlış alarm. İlk ölçümde (4 Aralık) hiçbir aday üç şartı birden sağlamadı ve sonuçlar küçük sete dayandığı için birbirine ters çıktı. Bu nedenle karar, yeni ve daha büyük set üzerinde verilmeye karar verildi. Kural değişikliği yeni set hazırlanmadan ve hiçbir model çalıştırılmadan yazılmıştır; sonuç görüldükten sonra yapıldığı için burada açıkça belirtilmektedir. İki finalist yeni sette ölçülmüştür.
+
+TABLO: Yeni sette model seçimi (Kaggle, 10 Aralık 2026)
+| Şart | `qwen3-coder:30b` | `gpt-oss:20b` | Hedef |
+| 1. Bölüm 1 F1 (RAG'sız) | 0,577 ✗ | 0,427 ✗ | ≥ 0,65 |
+| 2. Bölüm 2 bağlam hatası (elle) | 10/30 (%33) ✗ | 16/30 (%53) ✓ | ≥ %40 |
+| 3. Bölüm 2 yanlış alarm | 20 ✗ | 20 ✗ | ≤ 6 |
+
+İki model de üç şartı birden sağlayamamıştır. Kurala göre daha çok şartı geçen `gpt-oss:20b` ana model seçilmiştir. İki model farklı işlerde güçlüdür: `qwen3-coder:30b` diff'ten görülen hatalarda daha iyi, `gpt-oss:20b` ise başka dosyaya bakmayı gerektiren hatalarda daha iyidir. Projenin ana katkısı RAG olduğu için kural RAG'lı başarıyı öne almaktadır. Ayrıca `gpt-oss:20b`, 16 GB'lık T4 ekran kartına sığdığı için en ucuz GPU sunucusunda çalışabilmektedir.
+
+## 6.5. Dörtlü Deney: API / Yerel Model × RAG'sız / RAG'lı
+
+Ön tanıtım belgesinde planlanan dört yapılandırma, yeni test setinde ölçülmüştür:
+
+TABLO: Dört yapılandırma
+| | RAG'sız | RAG'lı |
+| API modeli: `gemini-3.5-flash` | Y1 | Y2 |
+| Yerel model: `gpt-oss:20b` | Y3 | Y4 |
+
+Karşılaştırmanın adil olması için iki model aynı 62 istemle ölçülmüştür. RAG bağlamı bir kez, botun kendi koduyla üretilmiş ve iki modele de aynen verilmiştir; Gemini'ye gönderilen istemlerin Kaggle'dakilerle karakteri karakterine aynı olduğu kontrol edilmiştir. Gemini ölçümünde botun yedek model zinciri kapatılmış, bütün cevaplar tek modelden alınmıştır. API, 62 cevabın hepsinde model sürümü olarak `gemini-3.6-flash` bildirmiştir.
+
+TABLO: Bölüm 1: diff'ten görülen hatalar (20 PR, 42 hata, RAG'sız)
+| Yapılandırma | Doğru / yanlış alarm / kaçan | Kesinlik | Duyarlılık | F1 |
+| Y1 Gemini | 32 / 5 / 10 | 0,86 | 0,76 | 0,810 |
+| Y3 gpt-oss | 19 / 28 / 23 | 0,40 | 0,45 | 0,427 |
+
+TABLO: Bölüm 2: bağlam hataları (6 vaka, 42 hata, 30'u bağlam hatası)
+| Yapılandırma | Bulunan hata | Bağlam hatası | Yanlış alarm |
+| Y1 Gemini, RAG'sız | 18/42 | 7/30 | 3 |
+| Y2 Gemini, RAG'lı | 35/42 | 28/30 (elle) | 4 |
+| Y3 gpt-oss, RAG'sız | 16/42 | 8/30 | 22 |
+| Y4 gpt-oss, RAG'lı | 27/42 | 16/30 (elle) | 20 |
+
+TABLO: Bölüm 3: gerçek hatalar (15 PR, 17 hata)
+| Yapılandırma | Doğru / yanlış alarm / kaçan | Kesinlik | Duyarlılık | F1 |
+| Y1 Gemini, RAG'sız | 9 / 6 / 8 | 0,60 | 0,53 | 0,562 |
+| Y2 Gemini, RAG'lı | 14 / 4 / 3 | 0,78 | 0,82 | 0,800 |
+| Y3 gpt-oss, RAG'sız | 10 / 28 / 7 | 0,26 | 0,59 | 0,364 |
+| Y4 gpt-oss, RAG'lı | 10 / 31 / 7 | 0,24 | 0,59 | 0,345 |
+
+[[FIG:sekil_rag.png|Şekil 3. RAG'ın etkisi: bağlam hataları (solda) ve gerçek PR'larda F1 (sağda)]]
+
+**Bulgular:**
+
+- **RAG, bağlam hatalarında iki modelde de belirleyicidir.** RAG olmadan iki model de bağlam hatalarının çoğunu kaçırmaktadır (30'da 7–8). RAG ile Gemini 28'e, `gpt-oss:20b` 16'ya çıkmıştır. RAG yanlış alarmları artırmamıştır (Gemini 3 → 4, `gpt-oss:20b` 22 → 20).
+- **Gerçek PR'larda RAG'dan yararlanmak güçlü bir model gerektirmektedir.** Gemini'de RAG, F1'i 0,562'den 0,800'e çıkarmıştır (6 hata yeni bulundu, 1 hata kaçtı, yanlış alarm 6'dan 4'e indi). `gpt-oss:20b`'de ise gerçek PR'larda bir fark görülmemiştir (0,364 → 0,345). Yerel model, bağlamı kullanabildiği sentetik vakalarda kazanç sağlarken daha dağınık gerçek kodda sağlayamamıştır.
+- **API modeli her ölçüde belirgin biçimde daha doğrudur.** Fark en çok yanlış alarmda görülmektedir: Bölüm 2'nin RAG'lı modunda Gemini 4, `gpt-oss:20b` 20 yanlış alarm vermiştir.
+- **Elle doğrulama:** Gemini'nin RAG'lı modunda puanlayıcının eşleştirdiği 26 bulgunun hepsi hatayı doğru açıklamaktadır; kategori farkı yüzünden eşleşmeyen 2 doğru açıklama daha eklenerek 28/30 bulunmuştur. `gpt-oss:20b`'de puanlayıcının 18 eşleşmesinin 5'i hatayı doğru açıklamamaktadır; 3 doğru açıklama eklenerek 16/30 bulunmuştur.
+
+Süreler iki model arasında karşılaştırılmamıştır, çünkü Gemini Google'ın sunucularında, yerel model ise Kaggle'ın ekran kartlarında çalışmıştır. Canlı sistemdeki süreler 6.7'de verilmiştir.
+
+**Vaka bazında bağlam hataları.** Bölüm 2'deki her vakada 5 bağlam hatası vardır. Aşağıdaki tablo RAG'lı modda elle doğrulanmış sonuçları vaka bazında göstermektedir:
+
+TABLO: Bölüm 2, RAG'lı modda vaka bazında bulunan bağlam hataları (elle doğrulama)
+| Vaka | Konu | Gemini (Y2) | `gpt-oss:20b` (Y4) |
+| `03_library` | Kütüphane ödünç sistemi | 5/5 | 5/5 |
+| `04_cargo` | Kargo takip | 4/5 | 2/5 |
+| `05_clinic` | Klinik randevu | 4/5 | 2/5 |
+| `06_warehouse` | Depo stok | 5/5 | 1/5 |
+| `07_tickets` | Bilet satışı | 5/5 | 3/5 |
+| `08_blog` | Blog | 5/5 | 3/5 |
+| **Toplam** | | **28/30** | **16/30** |
+
+Gemini, bağlam getirildiğinde vakaların dördünde bütün bağlam hatalarını bulmuştur. `gpt-oss:20b`'nin başarısı vakaya göre büyük ölçüde değişmektedir (1/5 ile 5/5 arası). Getirilen bağlam iki model için de aynı olduğundan fark, modelin bağlamı yorumlamasından kaynaklanmaktadır: yerel model, gerekli kod isteme eklendiğinde bile onu her zaman kullanamamaktadır.
+
+**PR bazında gerçek hatalar.** Aşağıdaki tablo Bölüm 3'teki her PR için doğru bulgu ve yanlış alarm sayılarını göstermektedir. "Bağlam" sütunu, hatanın başka bir dosyaya bakmadan anlaşılamadığı PR'ları gösterir.
+
+TABLO: Bölüm 3, PR bazında sonuçlar (doğru / yanlış alarm)
+| PR | Hata | Bağlam | Y1 | Y2 | Y3 | Y4 |
+| 01 pennylane | 1 | | 1/0 | 1/0 | 1/1 | 0/0 |
+| 02 pyupgrade | 1 | | 1/0 | 1/0 | 1/3 | 1/3 |
+| 03 beets | 1 | | 1/1 | 1/1 | 0/2 | 0/3 |
+| 04 operator | 1 | | 0/0 | 1/0 | 0/1 | 0/0 |
+| 05 sequentia | 1 | evet | 0/0 | 1/0 | 0/0 | 1/0 |
+| 06 pyquery | 1 | | 0/2 | 0/2 | 1/4 | 1/4 |
+| 07 mobly | 1 | | 0/2 | 1/0 | 1/2 | 1/4 |
+| 08 resumable-media | 2 | evet | 0/0 | 2/0 | 0/8 | 0/1 |
+| 09 tldextract | 1 | | 1/0 | 1/0 | 1/1 | 1/0 |
+| 10 flask-minify | 1 | | 1/0 | 1/0 | 0/1 | 0/1 |
+| 11 pre-commit-hooks | 1 | | 1/0 | 1/1 | 1/0 | 1/0 |
+| 12 syrupy | 1 | | 0/0 | 1/0 | 1/0 | 1/0 |
+| 13 genrss | 1 | | 1/0 | 1/0 | 1/0 | 1/7 |
+| 14 datastore | 1 | | 1/0 | 0/0 | 0/0 | 0/1 |
+| 15 slack-events-api | 2 | | 1/1 | 1/0 | 2/5 | 2/7 |
+| **Toplam** | **17** | | **9/6** | **14/4** | **10/28** | **10/31** |
+
+Tablodan iki sonuç çıkmaktadır. Birincisi, bağlam gerektiren üç hatanın üçü de Gemini'de yalnızca RAG ile bulunmuştur (05 ve 08). İkincisi, RAG Gemini'de bağlam gerektirmeyen hatalarda da yardımcı olmuştur (04, 07, 12): bağlam, modelin değişen kodun amacını daha iyi anlamasını sağlamaktadır. `gpt-oss:20b`'nin yanlış alarmları birkaç PR'da yoğunlaşmaktadır (08'de RAG'sız 8, 13'te RAG'lı 7, 15'te 5–7). Bu PR'larda model, hatayı bulduktan sonra aynı fonksiyonun diğer satırlarına da okunabilirlik ve performans yorumları eklemeye devam etmektedir.
+
+**Örnek: RAG ile bulunan bir bağlam hatası.** `sequentia` PR'ında, özellik başına DTW uzaklığını hesaplayan metot tek boyutlu `_dtw1d` yerine çok boyutlu `_dtw` metodunu çağırmaktadır. Diff'e bakıldığında iki metot da aynı sınıfa ait olduğu ve çağrı sözdizimsel olarak doğru göründüğü için hata görülemez. RAG, diff'te çağrılan `_dtw` metodunun tanımını getirmiştir. Gemini'nin RAG'lı moddaki bulgusu:
+
+```
+[Hata riski · yüksek] `self._dtw` yerine `self._dtw1d` çağrılmalıydı
+209. satırda `self._dtw(a, b, window=window)` şeklinde çağrı yapılmış. Ancak
+depodaki `_dtw(self)` metodu herhangi bir positional argüman (a, b) veya `window`
+parametresi almaz ve bir callable döner. Tek boyutlu diziler için `self._dtw1d`
+metodunun çağrılması gerekmektedir.
+Öneri: `return self._dtw(a, b, window=window)` satırını
+`return self._dtw1d(a, b, window=window)` olarak değiştirin.
+```
+
+Bulgu, hatanın nedenini bağlamdaki koda dayanarak açıklamakta ve depodaki gerçek düzeltmenin aynısını önermektedir. Aynı PR'da Gemini RAG'sız modda hiç bulgu yazmamıştır.
+
+**Örnek: yanlış alarmlar.** `genrss` PR'ında `gpt-oss:20b` RAG'lı modda 8 bulgu yazmıştır. Bunlardan biri asıl hatayı (103. satır, yanlış değişkene uygulanan `isinstance`) doğru bulmuştur. Diğer yedisi ya aynı hatanın sonucunu ayrı bir bulgu olarak tekrar etmekte ya da "yetersiz fonksiyon açıklaması", "karmaşık değişken adları" gibi genel yorumlardır. Bu tür yorumlar doğrulama katmanından geçer, çünkü satırları diff'tedir ve aynı satırdaki bulguların kategorileri farklıdır. Yani doğrulama katmanı biçimsel hataları eler ama içerikçe zayıf bulguları eleyemez. Çoklu ajan deneyindeki doğrulayıcı ajan (6.6) bu sorunu çözmek için denenmiştir.
+
+TABLO: Ölçümde istem başına ortalama süre ve token sayıları (Bölüm 3)
+| Yapılandırma | Ortalama süre | En uzun süre | Ortalama istem token'ı | Ortalama cevap token'ı |
+| Y1 Gemini, RAG'sız | 9,1 sn | 85,3 sn | 1215 | 250 |
+| Y2 Gemini, RAG'lı | 8,1 sn | 37,8 sn | 2983 | 314 |
+| Y3 `gpt-oss:20b`, RAG'sız (Kaggle) | 15,9 sn | 40,7 sn | – | – |
+| Y4 `gpt-oss:20b`, RAG'lı (Kaggle) | 25,0 sn | 62,3 sn | – | – |
+
+RAG, istemin boyutunu yaklaşık 2,5 katına çıkarmıştır (1215 → 2983 token). Gemini'de bu, ortalama süreyi artırmamıştır; yerel modelde istem başına süre yaklaşık 9 saniye artmıştır. Yerel modelin token sayıları Kaggle ölçümünde kaydedilmemiştir.
+
+## 6.6. Çoklu Ajan Deneyi
+
+Danışmanın önerisi üzerine iki ajanlı bir yapı denenmiştir. Birinci ajan (inceleyici) bulguları üretir; ikinci ajan (doğrulayıcı) her bulguyu diff ve bağlamla birlikte yeniden değerlendirip hatalı bulduklarını eler. Doğrulayıcı yalnızca bulgu silebilir, yeni bulgu ekleyemez; bir hata olursa bütün bulgular korunur. Ajanın sisteme eklenmesi için ölçümden önce bir kural yazılmıştır: Bölüm 1 F1'inin en az 0,03 artması, bağlam hatalarında en az 12/30 bulunması ve Bölüm 2 RAG'lı yanlış alarmın 20'nin altına inmesi.
+
+TABLO: Tek ajan ve iki ajan (`gpt-oss:20b`)
+| Ölçü | Tek ajan | İki ajan |
+| Bölüm 1 F1 | 0,427 | 0,405 ✗ |
+| Bölüm 2 bağlam hatası (elle) | 16/30 | 15/30 ✓ |
+| Bölüm 2 RAG'lı yanlış alarm | 20 | 16 ✓ |
+| Bölüm 3 RAG'lı F1 | 0,345 | 0,432 |
+| Bölüm 3 RAG'lı yanlış alarm | 31 | 12 |
+| Bölüm 2 RAG'lı ortalama süre | 54 sn | 72 sn |
+
+Doğrulayıcı, gerçek PR'larda yanlış alarmları belirgin biçimde azaltmıştır (31 → 12). Ancak doğru bulguları da silmiş, Bölüm 1 F1'i düşmüştür; gerekçeleri de tutarsızdır. Örneğin bir vakada hatayı doğru açıklayan bulguyu silmiştir. Kural sağlanmadığı için ikinci ajan sisteme eklenmemiştir. Doğrulayıcının istemi, aynı set üzerinde yeniden ayarlanmamıştır; bu, sonucun iyimser görünmesini önlemek içindir.
+
+## 6.7. Canlı Sistem Testi (AWS)
+
+Sistem AWS'deki sunucuda, `gpt-oss:20b` ve RAG açık olarak canlı bir PR ile denenmiştir (11 Aralık 2026). Test PR'ına bir hatırlatma modülü eklenmiş, içine bilerek dört hata yerleştirilmiştir.
+
+- Dört hatanın dördü de doğru satırlarda bulunmuştur. Bunlardan biri (belirtecin loga yazılması) güvenlik yerine okunabilirlik kategorisinde yazılmıştır.
+- İlk inceleme 362 saniye sürmüştür. Bu süreye modelin ekran kartı belleğine ilk yüklenmesi ve deponun ilk kez indekslenmesi (7 dosya, 31 parça, 88,6 saniye) dahildir. İncelemeye yaklaşık 1400 token'lık 7 bağlam parçası eklenmiştir.
+- Aynı PR ikinci kez incelendiğinde (model bellekte ve indeks hazırken) süre 36,3 saniyedir.
+
+[[NOT:Şekil 4 buraya eklenecek: canlı test PR'ında botun satır içi yorumu ve özet yorumu (GitHub ekran görüntüsü).]]
+
+## 6.8. Maliyet
+
+- **Yerel model (AWS):** g4dn.xlarge saatlik 0,526 $'dır. Sunucu kapalıyken yalnızca disk ve sabit IP ücreti ödenir. Sunucu yalnızca çalışma saatlerinde açık tutulduğu için proje sonuna kadarki toplam maliyetin 15–25 $ arasında kalması beklenmektedir (tahmin). PR başına ek ücret yoktur.
+- **API modeli (Gemini):** Ölçüm ücretsiz katmanda yapılmıştır. Ücretsiz katmanda model başına günde yaklaşık 20 istek sınırı vardır ve gönderilen içerik Google tarafından ürün geliştirmede kullanılabilir. Ücretli katmanda içerik bu amaçla kullanılmaz; Aralık 2026 fiyatlarıyla PR başına maliyetin en fazla yaklaşık 0,006 $ olacağı tahmin edilmektedir. Fiyat sayfasına göre bu fiyatlar 1 Ocak 2027'de iki katına çıkacağından, o tarihten sonra üst tahmin yaklaşık 0,012 $'dır.
+
+TABLO: Ücretli katmanda PR başına maliyet hesabı (Gemini, RAG'lı)
+| Kalem | Değer |
+| Fiyat (1 milyon token, `gemini-3.6-flash`) | istem 0,75 $, cevap 3,75 $ (fiyat sayfasına göre 31 Aralık 2026'ya kadar) |
+| Ortalama istem / cevap (Bölüm 3, Y2) | 2983 / 314 token |
+| Ölçülen token'larla PR başına | yaklaşık 0,0034 $ |
+| Üst tahmin (düşünme token'ları ve büyük PR'lar için pay) | yaklaşık 0,006 $ |
+| Ayda 1000 PR için | yaklaşık 3,4–6 $ |
+| 1 Ocak 2027'den sonra (istem 1,50 $, cevap 7,50 $) | PR başına yaklaşık 0,0068–0,012 $; 1000 PR için 6,8–12 $ |
+
+Yerel modelde maliyet PR sayısına değil sunucunun açık kaldığı süreye bağlıdır. Sunucu günde 8 saat açık tutulduğunda günlük maliyet yaklaşık 4,2 $'dır; canlı testteki 36 saniyelik inceleme süresiyle bu sürede kuramsal olarak yaklaşık 800 PR incelenebilir. Az PR açılan bir ekip için API modeli daha ucuz, çok PR açılan ya da kodunu dışarı gönderemeyen bir ekip için yerel model daha uygundur.
+
+# 7. Sonuç ve Değerlendirme
+
+## 7.1. Hedeflerle Karşılaştırma
+
+TABLO: Başarı ölçütleri
+| Ölçüt | Hedef | En iyi yapılandırma (Y2 Gemini, RAG'lı) | Ana model (Y4 gpt-oss, RAG'lı) |
+| Kesinlik | ≥ %70 | %78 ✓ | %24 ✗ |
+| Duyarlılık | ≥ %60 | %82 ✓ | %59 ✗ |
+| F1 | ≥ 0,65 | 0,800 ✓ | 0,345 ✗ |
+| RAG'ın katkısı (F1) | ≥ +10 puan | +23,8 puan ✓ | −1,9 puan ✗ |
+| Ortalama inceleme süresi | < 60 sn | Ölçümde istem başına 1–20 sn ✓ | Canlıda 36 sn ✓ (ilk incelemede 362 sn) |
+| Maliyet ve sürenin raporlanması | Ölçülür | ✓ (6.8) | ✓ (6.8) |
+| Kullanıcı geri bildiriminde faydalılık oranı | Ölçülür | Ölçülmedi | Ölçülmedi |
+
+Kesinlik, duyarlılık ve F1 Bölüm 3'teki (gerçek PR'lar) değerlerdir. Ön tanıtım belgesindeki başarı ölçütleri en iyi yapılandırmaya göre tanımlanmıştır ve en iyi yapılandırma olan Y2 bu ölçütlerin hepsini sağlamaktadır. Danışman isteğiyle ana model yapılan yerel model ise doğruluk ölçütlerinin gerisinde kalmıştır. Kullanıcı geri bildirimi gerçek kullanıcılarla uzun süreli kullanım gerektirdiği için bu projede ölçülememiştir.
+
+## 7.2. Değerlendirme
+
+Projenin sonunda, GitHub'da açılan PR'ları otomatik inceleyip satırlara yorum yazan, RAG ile depo bağlamını kullanan, inceleme geçmişini bir web panelinde gösteren ve bulutta çalışan bir sistem ortaya çıkmıştır. Deneylerden üç temel sonuç çıkmaktadır:
+
+- **RAG projenin değerini taşımaktadır.** Başka dosyaya bakmayı gerektiren hatalar RAG olmadan iki modelde de büyük ölçüde kaçmaktadır; RAG ile bu hataların Gemini'de 28/30'u, yerel modelde 16/30'u bulunmuştur.
+- **RAG'dan tam yararlanmak güçlü bir model gerektirmektedir.** Gerçek PR'larda RAG, Gemini'nin F1'ini 0,56'dan 0,80'e çıkarırken yerel modelde etkili olmamıştır.
+- **Yerel model ile API modeli arasında bir denge vardır.** Yerel model kodun dışarı çıkmamasını, kota ve PR başına ücret olmamasını sağlar; bedeli daha düşük doğruluk ve daha fazla yanlış alarmdır. Sistem iki sağlayıcıyı da desteklediği için seçim kullanıcıya bırakılabilir: gizli kod için yerel model, kodun dışarı gönderilmesinde sakınca olmayan durumlar için daha doğru olan API modeli.
+
+## 7.3. Sınırlılıklar
+
+- Test seti hedeflenen boyuttadır (41 PR, 101 hata), ancak gerçek hatalardan oluşan Bölüm 3 yalnızca 17 hata içerir. Bu bölümde tek tek vakalar sonucu belirgin biçimde değiştirebilir; bu nedenle kesin oranlardan çok sonuçların yönü dikkate alınmalıdır.
+- Her yapılandırma bir kez çalıştırılmıştır; küçük farklar rastlantısal olabilir. Büyük farklar (örneğin 28/30'a karşı 16/30) için bu durum önemli değildir.
+- Bölüm 2'nin vakaları bu proje için yazılmıştır ve RAG'ın en çok işe yarayacağı durumu ölçer.
+- Elle doğrulama, geliştirme sürecinde kullanılan yapay zekâ asistanı (Claude) tarafından yapılmış, kararlar ve gerekçeleri tek tek kontrol edilebilir biçimde depoda saklanmıştır.
+- API modelinin sürümü sağlayıcı tarafından değiştirilebilmektedir (`gemini-3.5-flash` isteğine `gemini-3.6-flash` cevap vermiştir); bu nedenle API sonuçlarının ileride aynen tekrarlanabileceği garanti değildir.
+- Sunucu tek makinedir; yüksek erişilebilirlik ve yük dengeleme kapsam dışında bırakılmıştır.
+
+## 7.4. Gelecek Çalışmalar
+
+- **Daha büyük yerel model:** `gpt-oss:120b` gibi daha büyük açık modeller daha büyük ekran kartlı sunucularda denenebilir.
+- **Gerçek veriyle ince ayar:** Gerçek hata düzeltmelerinden oluşan çeşitli bir veri setiyle (v5 planı) ince ayar yapılarak yerel modelin görülmemiş hata türlerindeki başarısı artırılabilir.
+- **Statik analiz ile birlikte kullanım:** Statik analiz araçlarının bulguları modele girdi olarak verilebilir ya da modelin bulgularını doğrulamak için kullanılabilir.
+- **Kullanıcı geri bildirimi:** Yorumların faydalı bulunup bulunmadığı gerçek kullanıcılardan toplanarak ölçülebilir.
+- **Diğer diller ve platformlar:** tree-sitter birçok dili desteklediği için parçalama başka dillere genişletilebilir; GitLab desteği eklenebilir.
+
+## Kaynaklar
+
+- Badertdinov, I., Golubev, A. vd. (2025). SWE-rebench: An Automated Pipeline for Task Collection and Decontaminated Evaluation of Software Engineering Agents. Advances in Neural Information Processing Systems 38 (NeurIPS 2025), Datasets and Benchmarks Track. arXiv:2505.20411.
+- Dettmers, T., Pagnoni, A., Holtzman, A., Zettlemoyer, L. (2023). QLoRA: Efficient Finetuning of Quantized LLMs. Advances in Neural Information Processing Systems 36 (NeurIPS 2023). arXiv:2305.14314.
+- Jimenez, C. E., Yang, J., Wettig, A., Yao, S., Pei, K., Press, O., Narasimhan, K. (2024). SWE-bench: Can Language Models Resolve Real-World GitHub Issues? International Conference on Learning Representations (ICLR 2024). arXiv:2310.06770.
+- Lewis, P. vd. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. Advances in Neural Information Processing Systems 33 (NeurIPS 2020). arXiv:2005.11401.
+- Li, Z. vd. (2022). Automating Code Review Activities by Large-Scale Pre-training. Proceedings of the 30th ACM Joint European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE 2022), s. 1035–1047. arXiv:2203.09095.
+- Tufano, R., Pascarella, L., Tufano, M., Poshyvanyk, D., Bavota, G. (2021). Towards Automating Code Review Activities. 43rd International Conference on Software Engineering (ICSE 2021). arXiv:2101.02518.
+- Zhang, F. vd. (2023). RepoCoder: Repository-Level Code Completion Through Iterative Retrieval and Generation. Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP 2023), s. 2471–2484.
+- Amazon Web Services: EC2 isteğe bağlı fiyatlandırması. https://aws.amazon.com/ec2/pricing (Erişim: 11.12.2026)
+- CodeRabbit. https://www.coderabbit.ai (Erişim: 14.12.2026)
+- GitHub Docs: GitHub Apps, webhook'lar ve Copilot kod incelemesi. https://docs.github.com (Erişim: 14.12.2026)
+- Google: Gemini API belgeleri ve fiyatlandırma. https://ai.google.dev/gemini-api/docs/pricing (Erişim: 14.12.2026)
+- Hugging Face: nebius/SWE-rebench veri seti (CC-BY-4.0). https://huggingface.co/datasets/nebius/SWE-rebench (Erişim: 14.12.2026)
+- Ollama: gpt-oss ve nomic-embed-text model sayfaları. https://ollama.com/library (Erişim: 14.12.2026)
+- PR-Agent. https://github.com/The-PR-Agent/pr-agent (Erişim: 14.12.2026)
+- pgvector: PostgreSQL için vektör benzerliği araması. https://github.com/pgvector/pgvector (Erişim: 14.12.2026)
+- tree-sitter. https://tree-sitter.github.io (Erişim: 14.12.2026)
+- Proje deposu (özel): https://github.com/ekremagzl/pr-review-assistant
+
+#! Ekler
+
+## Ek A. Sistem İstemi ve Bağlam Girişi
+
+Modele her incelemede verilen sistem istemi (system prompt):
+
+```
+Sen deneyimli bir Python kod inceleyicisisin. Sana bir GitHub pull request'inin
+diff'i verilecek.
+
+Görevin, PR'da EKLENEN veya DEĞİŞTİRİLEN satırlardaki (+ ile başlayanlar) gerçek
+sorunları bulmak.
+
+Her bulguyu şu dört kategoriden birine koy:
+- bug_risk: hatalı mantık, yakalanmayan hata, None/sınır durumu, yanlış tip,
+  yarış durumu
+- security: injection, gizli bilgi sızıntısı, güvensiz deserialization, yetki
+  kontrolü eksikliği
+- performance: gereksiz döngü/sorgu, N+1, büyük veride verimsiz algoritma,
+  kaynak sızıntısı
+- readability: anlaşılması zor kod, yanıltıcı isimler, tekrar eden kod (sadece
+  gerçekten önemliyse)
+
+Kurallar:
+- Sadece gerçekten var olan sorunları raporla. Emin değilsen raporlama; yanlış
+  alarm, kaçırılan hatadan daha kötüdür.
+- Silinen satırlar (-) veya değişmeyen satırlar hakkında bulgu yazma.
+- "line" alanına diff'te satırın solunda yazan numarayı yaz.
+- Zevk meselesi olan stil yorumları (boşluk, tırnak tipi vb.) yapma.
+- En fazla 10 bulgu yaz, en önemlilerden başla.
+- Sorun yoksa "findings" boş liste olsun.
+- title, explanation, suggestion ve summary alanlarını Türkçe yaz.
+```
+
+RAG açıkken kullanıcı mesajında diff'ten önce verilen açıklama:
+
+```
+Diff'ten önce, değişen kodla ilgili depodaki kod parçaları veriliyor (RAG).
+
+## İlgili depo kodu (yalnızca bağlam)
+Bu kodlar PR'da DEĞİŞMEDİ; onlara bulgu yazma. Diff'teki satırları
+değerlendirirken kullan: çağrılan fonksiyon None dönebilir mi, argümanların
+sırası ve anlamı doğru mu, aynı türdeki kodda olan bir kontrol (yetki, doğrulama)
+burada eksik mi, çağrılan yardımcı fonksiyon güvensiz bir şey yapıyor mu?
+Bulguyu yine diff'teki satıra yaz; açıklamada hangi bağlam koduna dayandığını
+belirt.
+```
+
+RAG kapalıyken kullanıcı mesajı yalnızca "Aşağıdaki pull request diff'ini incele:" cümlesinden ve satır numaralı diff'ten oluşur. Bu biçim İP2'deki ile birebir aynı tutulmuştur; böylece RAG'sız ölçümler ve ince ayarlı modelin eğitim biçimi değişmemiştir.
+
+## Ek B. Örnek Model Çıktısı
+
+Modelin döndürdüğü JSON'a bir örnek (Bölüm 3, `sequentia` PR'ı, Gemini, RAG'lı). Okunabilirlik için `summary` alanı ve açıklama kısaltılmıştır:
+
+```
+{
+  "summary": "...",
+  "findings": [
+    {
+      "file": "sequentia/models/knn/base.py",
+      "line": 209,
+      "category": "bug_risk",
+      "severity": "high",
+      "title": "`self._dtw` yerine `self._dtw1d` çağrılmalıydı",
+      "explanation": "... depodaki `_dtw(self)` metodu herhangi bir positional
+                      argüman (a, b) veya `window` parametresi almaz ...",
+      "suggestion": "`return self._dtw(a, b, window=window)` satırını
+                     `return self._dtw1d(a, b, window=window)` olarak değiştirin."
+    }
+  ]
+}
+```
+
+## Ek C. Kurulum ve Çalıştırma
+
+**Geliştirme bilgisayarında (ekran kartı olmadan, Gemini ile):**
+
+1. Depo klonlanır, `.env.example` dosyası `.env` olarak kopyalanır ve değerler doldurulur (GitHub App kimliği, webhook sırrı, Gemini API anahtarı, veritabanı parolası).
+2. GitHub App'in özel anahtarı `keys/` klasörüne konur. `.env` ve `keys/` depoya eklenmez.
+3. Servisler başlatılır:
+
+```
+docker compose up -d --build
+docker compose ps
+```
+
+**Ekran kartlı sunucuda (AWS, yerel model ile):**
+
+1. Kod, Windows satır sonları karışmasın diye `git archive` ile paketlenip sunucuya kopyalanır; `.env` ve anahtar dosyası ayrıca `scp` ile kopyalanır ve içerikleri ekrana yazdırılmaz.
+2. Anahtar klasörü yalnızca konteynerdeki bot kullanıcısının okuyabileceği izinlere getirilir; `.env` dosyası yalnızca sahibinin okuyabileceği biçimde ayarlanır.
+3. `.env` dosyasında `LLM_PROVIDER=ollama`, `RAG_ENABLED=true` ve sunucunun adresi (`PUBLIC_HOST`) tanımlanır.
+4. Servisler ekran kartı ayarlarıyla başlatılır. İlk açılışta modeller indirilir (yaklaşık 14 GB):
+
+```
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+```
+
+5. GitHub App ayarlarında webhook adresi `https://<PUBLIC_HOST>/webhook` olarak girilir.
+6. `https://<PUBLIC_HOST>/health` adresi `{"ok": true}` döndürüyorsa sistem hazırdır; bir test PR'ı açılarak inceleme denenir.
+
+## Ek D. Yapılandırma Değişkenleri
+
+Bütün ayarlar `.env` dosyasından okunur. Gizli değerler (anahtarlar, parolalar) depoya eklenmez; depoda yalnızca boş değerli örnek dosya (`.env.example`) bulunur.
+
+TABLO: Ortam değişkenleri
+| Değişken | Açıklama |
+| `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY_PATH` | GitHub App kimliği ve özel anahtar dosyasının yolu |
+| `GITHUB_WEBHOOK_SECRET` | Webhook imzalarını doğrulamak için gizli anahtar |
+| `LLM_PROVIDER` | `gemini` ya da `ollama` |
+| `LLM_MODEL` | Model adı (boşsa sağlayıcının varsayılanı) |
+| `LLM_THINKING_LEVEL` | Gemini'nin düşünme düzeyi (`low`) |
+| `LLM_FALLBACK_MODELS`, `LLM_TIMEOUT_SECONDS` | Gemini yoğunken denenecek yedek modeller ve zaman aşımı |
+| `GEMINI_API_KEY` | Gemini API anahtarı |
+| `OLLAMA_FORMAT`, `OLLAMA_THINK`, `OLLAMA_NUM_PREDICT` | Yerel modelin cevap biçimi, düşünme düzeyi ve cevap uzunluğu sınırı |
+| `RAG_ENABLED`, `RAG_TOKEN_BUDGET`, `EMBED_MODEL` | RAG'ın açık olması, bağlam bütçesi ve embedding modeli |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Veritabanı bağlantısı |
+| `PANEL_TOKEN` | Web panelinin erişim anahtarı (boşsa panel kapalı) |
+| `PUBLIC_HOST` | Sunucunun dış adresi; Caddy bu ad için HTTPS sertifikası alır |
+
+##! Ek E. Gerçek Hatalar Test Seti (Bölüm 3)
+
+Her PR farklı bir açık kaynak deposundan alınmıştır; hatalar issue ile bildirilmiş ve projede düzeltilmiştir (SWE-rebench).
+
+TABLO: Bölüm 3'ün PR'ları
+| PR | Hata | Kategori | Bağlam |
+| 01 pennylane | Bağlam yöneticisi `yield`'i try/finally içine almıyor; istisnada önceki durum geri yüklenmiyor | hata riski | |
+| 02 pyupgrade | `a and b and not c or d` parantezsiz yazılmış (işlem önceliği) | hata riski | |
+| 03 beets | "Alan var mı" yerine alanın değerinin doğruluğuna bakılıyor | hata riski | |
+| 04 operator | Önbellekteki iç sözlük kopyalanmadan döndürülüyor | hata riski | |
+| 05 sequentia | Özellik başına DTW, tek boyutlu yerine çok boyutlu fonksiyonu çağırıyor | hata riski | evet |
+| 06 pyquery | `html()` öğenin ilk metnini kaçış uygulamadan ekliyor | hata riski, güvenlik | |
+| 07 mobly | Kabuk komutunda dosya yolu tırnaksız | hata riski, güvenlik | |
+| 08 resumable-media (2 hata) | Yeniden denemede aralık başlangıcı `self.start`'ı hesaba katmıyor | hata riski | evet |
+| 09 tldextract | `namespace` parametresi yok sayılıp sabit ad alanına yazılıyor | hata riski | |
+| 10 flask-minify | `getattr` varsayılanı `None` değerini kapsamıyor | hata riski | |
+| 11 pre-commit-hooks | Boş dosyaya satır sonu ekleniyor | hata riski | |
+| 12 syrupy | Dosya adı alt dize olarak eşleniyor (`in`) | hata riski | |
+| 13 genrss | `isinstance` yanlış değişkene uygulanıyor | hata riski | |
+| 14 datastore | `self.id or self.name`: id 0 iken name dönüyor | hata riski | |
+| 15 slack-events-api (2 hata) | Eksik zaman damgası ve imza başlığı kontrol edilmiyor | hata riski, güvenlik | |
