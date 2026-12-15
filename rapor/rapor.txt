@@ -103,7 +103,7 @@ TABLO: Plan ile gerçekleşen arasındaki farklar
 | Ana model | Ticari API modeli; yerel model karşılaştırma için | Yerel model (`gpt-oss:20b`); Gemini karşılaştırma için | Danışman isteği (10 Kasım) |
 | İnce ayar | Yapılmayacaktı | QLoRA ile denendi, ana model olarak seçilmedi | Danışman isteği; sonuçlar 6.3 |
 | RAG ve tree-sitter | İP2 | İP3 | İP2'de ince ayara öncelik verildi |
-| AWS mimarisi | ECS Fargate, ALB, RDS, CloudWatch | Tek EC2 sunucu (GPU'lu) üzerinde Docker Compose | Yerel model GPU gerektiriyor; maliyet ve süre |
+| AWS mimarisi | ECS Fargate, ALB, RDS, CloudWatch | Tek EC2 sunucu (GPU'lu) üzerinde Docker Compose; CloudWatch durum alarmı | Yerel model GPU gerektiriyor; maliyet ve süre |
 | Test seti | 40–50 PR, ~100 hata | 41 PR, 101 hata (ayrıca İP2 seti: 10 PR, 33 hata) | Hedefe uygun |
 
 # 4. Projede Kullanılan Donanımlar ve Yazılımlar
@@ -125,7 +125,7 @@ TABLO: Plan ile gerçekleşen arasındaki farklar
 - **PostgreSQL + pgvector:** RAG indeksi (vektör benzerliği araması) ve inceleme geçmişi.
 - **React + Vite:** Web paneli.
 - **Docker, Docker Compose, Caddy:** Paketleme, servislerin birlikte çalıştırılması ve otomatik HTTPS sertifikası (Let's Encrypt).
-- **AWS:** EC2 (sunucu), Elastic IP (sabit adres), EventBridge Scheduler (her gece 22:00'de sunucuyu durdurma), AWS Budgets (20 $ bütçe uyarısı), IAM (en az yetkili rol).
+- **AWS:** EC2 (sunucu), Elastic IP (sabit adres), EventBridge Scheduler (her gece 22:00'de sunucuyu durdurma), AWS Budgets (20 $ bütçe uyarısı), CloudWatch ve SNS (sunucu durum alarmı, e-posta), IAM (en az yetkili rol).
 - **GitHub App ve GitHub Actions:** Botun GitHub'a bağlanması; her push'ta testlerin ve panel derlemesinin çalıştırılması.
 - **pytest:** Otomatik testler (64 test).
 - **Unsloth, TRL, Hugging Face Datasets:** QLoRA ince ayar eğitimi (Kaggle).
@@ -296,7 +296,11 @@ TABLO: Botun HTTP uç noktaları
 
 Panel API'sinin her isteği `Authorization: Bearer` başlığında erişim anahtarını taşımalıdır. Anahtar sabit sürede karşılaştırılır ve veritabanı bağlantısı ancak anahtar doğrulandıktan sonra açılır; böylece anahtarsız istekler veritabanına yük bindiremez.
 
-[[NOT:Şekil 2 buraya eklenecek: web panelinin inceleme listesi ve ayrıntı ekranı (ekran görüntüsü, AWS oturumunda alınacak).]]
+Canlı sunucuda anahtar rastgele üretilmiş 43 karakterlik bir değerdir. 15 Aralık 2026'da HTTPS üzerinden yapılan denemede anahtarsız ve yanlış anahtarlı istekler 401 hatasıyla reddedilmiş, doğru anahtarla liste ve ayrıntı ekranları açılmıştır. Şekil 2a'da canlı sistemdeki inceleme listesi, Şekil 2b'de bir incelemenin ayrıntı sayfası görülmektedir.
+
+[[FIG:sekil_panel_liste.png|Şekil 2a. Web paneli: inceleme listesi (canlı sunucu, 15 Aralık 2026)|85]]
+
+[[FIG:sekil_panel_ayrinti.png|Şekil 2b. Web paneli: inceleme ayrıntısı (ilk bulgu açık)|80]]
 
 ## 5.7. Bulut Kurulumu (AWS)
 
@@ -304,6 +308,7 @@ Panel API'sinin her isteği `Authorization: Bearer` başlığında erişim anaht
 
 - **Adres ve HTTPS:** Sunucuya sabit bir Elastic IP atandı. Caddy, Let's Encrypt'ten otomatik HTTPS sertifikası alır.
 - **Maliyet kontrolü:** 20 $'lık bir AWS Budgets uyarısı kuruldu. EventBridge Scheduler her gece 22:00'de (İstanbul saati) sunucuyu otomatik durdurur; bu iş için yalnızca bu sunucuyu durdurma yetkisi olan bir IAM rolü kullanıldı.
+- **İzleme:** CloudWatch'ta, sunucunun durum kontrolü üç dakika üst üste başarısız olursa e-posta gönderen bir alarm kuruldu (Amazon SNS üzerinden). Alarm ve e-posta bildirimi AWS'nin ücretsiz kotası içindedir.
 - **Güvenlik:** GitHub App anahtarı ve diğer gizli bilgiler depoya eklenmez; sunucuda yalnızca ilgili servisin okuyabileceği izinlerle tutulur. SSH erişimi yalnızca geliştiricinin IP adresine açıktır. Canlı testte, GitHub'ın arşiv indirme adresindeki kısa ömürlü belirtecin HTTP kütüphanesinin loglarına düştüğü fark edildi ve bu loglar kapatıldı.
 - **Model:** `gpt-oss:20b` (Ollama'da yaklaşık 14 GB), T4'ün 16 GB belleğine tamamen sığar ve saniyede yaklaşık 45 token üretir.
 
@@ -508,7 +513,16 @@ Sistem AWS'deki sunucuda, `gpt-oss:20b` ve RAG açık olarak canlı bir PR ile d
 - İlk inceleme 362 saniye sürmüştür. Bu süreye modelin ekran kartı belleğine ilk yüklenmesi ve deponun ilk kez indekslenmesi (7 dosya, 31 parça, 88,6 saniye) dahildir. İncelemeye yaklaşık 1400 token'lık 7 bağlam parçası eklenmiştir.
 - Aynı PR ikinci kez incelendiğinde (model bellekte ve indeks hazırken) süre 36,3 saniyedir.
 
-[[NOT:Şekil 4 buraya eklenecek: canlı test PR'ında botun satır içi yorumu ve özet yorumu (GitHub ekran görüntüsü).]]
+15 Aralık 2026'da güncel kod sunucuya yüklendikten sonra aynı PR yeniden incelenmiştir.
+
+- Sunucu açıldıktan sonraki ilk inceleme 138 saniye sürmüştür. İncelemeye yine 7 bağlam parçası eklenmiştir.
+- Dört hata yine doğru satırlarda bulunmuştur. Belirtecin loga yazılması bu sefer de okunabilirlik kategorisinde yazılmıştır.
+- Model aynı satırda aynı kategoride bir bulguyu iki kez yazmıştır; tekrar olan bulgu doğrulama katmanında elenmiştir.
+- İnceleme sırasında bot loglarında arşiv indirme adresi ya da belirteç görülmemiştir; 5.7'de anlatılan log düzeltmesi canlıda da doğrulanmıştır.
+
+Şekil 4'te botun bu incelemede PR'a yazdığı özet yorum ve satır içi yorumlardan biri görülmektedir. Özet yorumun altında kullanılan model, bağlam parçası sayısı, süre ve doğrulamada elenen bulgu sayısı yer alır.
+
+[[FIG:sekil_pr_yorum.png|Şekil 4. Botun canlı test PR'ına yazdığı özet yorum ve satır içi yorum (GitHub, 15 Aralık 2026)|80]]
 
 ## 6.8. Maliyet
 

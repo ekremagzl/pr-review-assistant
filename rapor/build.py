@@ -118,10 +118,10 @@ def table(rows):
 images = []
 
 
-def figure(fname):
+def figure(fname, pct=98):
     data = (Path(FIGDIR) / fname).read_bytes()
     wpx, hpx = struct.unpack(">II", data[16:24])
-    cx = int(PAGE_W * 635 * 0.98)  # dxa -> EMU
+    cx = int(PAGE_W * 635 * pct / 100)  # dxa -> EMU; pct: sayfa genişliğinin yüzdesi
     cy = int(cx * hpx / wpx)
     n = len(images) + 1
     rid = f"rIdFig{n}"
@@ -191,7 +191,10 @@ while i < len(lines):
         continue
     elif ln.startswith("[[FIG:"):
         fname, cap = ln[6:-2].split("|", 1)
-        body.append(figure(fname))
+        pct = 98  # [[FIG:dosya|başlık|genişlik yüzdesi]] — yüzde isteğe bağlı
+        if "|" in cap and cap.rsplit("|", 1)[1].strip().isdigit():
+            cap, pct = cap.rsplit("|", 1)[0], int(cap.rsplit("|", 1)[1])
+        body.append(figure(fname, pct))
         body.append(fig_caption(cap))
     elif ln.startswith("[[NOT:"):
         body.append(note(ln[6:-2]))

@@ -33,7 +33,7 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
   - Ajan deneyi: `docs/ajan-deneyi.md`, yalnızca `feature/ip3-agent` dalında. Sonuç: kurala göre eklenmedi.
 - **Testler:** `.venv\Scripts\python -m pytest`. GitHub Actions: `.github/workflows/testler.yml`.
 
-## Güncel durum (15 Aralık 2026)
+## Güncel durum (15 Aralık 2026 akşamı)
 
 **Bitenler:**
 - RAG
@@ -41,27 +41,31 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
 - Docker ve AWS'de canlı bot (test PR #5)
 - Dörtlü deney (62/62)
 - GitHub Actions testleri
-- Rapor taslağı (`rapor/`, 34 sayfa). Kaynakça 14 Aralık'ta internetten tek tek doğrulandı.
+- Rapor (`rapor/`, 36 sayfa). Kaynakça 14 Aralık'ta internetten tek tek doğrulandı.
+- **AWS oturumu (15 Aralık akşamı, evden):**
+  - SSH kuralı yeni ev IPv4'üne göre güncellendi.
+  - Kod 1487585 sunucuya geçirildi.
+  - `PANEL_TOKEN` sunucuda üretildi (43 karakter, hiç gösterilmedi). Panel HTTPS üzerinden çalışıyor: anahtarsız/yanlış anahtar 401, doğru anahtar 200.
+  - CloudWatch alarmı `pr-review-bot-durum` kuruldu (StatusCheckFailed, 3×1 dk). SNS konusu `pr-review-alarm`, kullanıcının e-postasına bağlı.
+  - PR #5 yeniden incelendi: 138 sn, 4/4 hata doğru satırda, 1 tekrar bulgu elendi. Token loglama yine "okunabilirlik" kategorisinde yazıldı. Loglarda token/indirme adresi yok.
+  - Makine kullanıcı tarafından durduruldu.
+- **Rapor güncellemesi:**
+  - Şekil 2a/2b (panel) ve Şekil 4 (PR yorumu) eklendi: `rapor/sekil_panel_liste.png`, `sekil_panel_ayrinti.png`, `sekil_pr_yorum.png`. Görüntüler koyu temada.
+  - 6.7'ye 15 Aralık testi, 5.7'ye CloudWatch alarmı eklendi.
+  - `build.py`'ye şekil genişliği eklendi: `[[FIG:dosya|başlık|yüzde]]`.
+  - Panel görüntüsü için anahtarı kullanıcı panosundan kendisi yapıştırdı. Claude anahtar girmez; anahtar `ssh … | clip` ile panoya konur.
 
 **Bekleyenler (sırasıyla):**
 
-1. **AWS oturumu, evden.** Makine yaklaşık 1 saat açık kalır (~0,5 $). Makineyi kullanıcı başlatır.
-   - 15 Aralık'ta kafeden denendi: health çalıştı ama SSH zaman aşımına uğradı, çünkü SSH kuralı ev IP'sine açık. Oturum eve ertelendi.
-   1. Önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiş olabilir; port 22 kuralını kullanıcı günceller. "My IP" seçeneği kullanılmaz (IPv6 seçiyor); IPv4 /32 elle yazılır.
-   2. Güncel kodu sunucuya geçir (yöntem aşağıda).
-   3. Sunucuda uzun rastgele bir `PANEL_TOKEN` üret, ekranda gösterme. Paneli HTTPS üzerinden dene.
-   4. Basit bir CloudWatch alarmı kur.
-   5. Panelin ve bir PR yorumunun ekran görüntüsünü al.
-   6. Makineyi durdur ve gerçek AWS maliyetini not et.
-2. **Rapor güncellemesi:**
-   - Şekil 2'yi (panel) ve Şekil 4'ü (PR yorumu) ekle. Şu an sarı kesik çizgili yer tutucu kutular var.
-   - Gerçek AWS maliyetini yaz.
-   - Raporu yeniden üret (yöntem aşağıda) ve kullanıcıya gönder.
-3. **Demo videosu.** Kullanıcı "şimdilik kalsın" dedi; o söyleyince başla. En uygun zaman AWS oturumundan sonra.
-4. **Push.** Kullanıcı "şimdilik bekle" dedi; onay gelmeden push yapılmaz.
+1. **Gerçek AWS maliyeti.** Faturalama verisi yaklaşık bir gün gecikmeli. 16 Aralık'tan sonra kullanıcı Billing → Bills'te Aralık toplamına bakar. Bu rakam rapor 6.8'deki tahminin ("15–25 $") yanına yazılır, sonra rapor yeniden üretilir.
+2. **Demo videosu.** Kullanıcı "şimdilik kalsın" dedi; o söyleyince başla. Makine açık olmalı. İlk inceleme yavaş olduğu için önce bir ısınma PR'ı açılmalı.
+3. **Push.** Kullanıcı "şimdilik bekle" dedi; onay gelmeden push yapılmaz.
    - `origin/feature/ip3-rag` hâlâ 62db8d2'de. Yerelde 12'den fazla commit yalnızca bu bilgisayarda duruyor.
    - `feature/ip3-agent` dalı (6eef194) hiç push edilmedi.
-5. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
+4. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
+5. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
+
+**Bir sonraki AWS oturumunda:** önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiştir; kullanıcı port 22 kuralını günceller. "My IP" kullanılmaz; IPv4 /32 elle yazılır. Güncel IPv4: `curl -4 -s https://checkip.amazonaws.com`. AWS konsolu "Bad request" verirse tarayıcıda `aws.amazon.com` alt alanlarının çerezleri silinir; `amazon.com` silinmez.
 
 **Yapılmayacaklar:** slayt hazırlanmaz ve önerilmez. Danışmana e-posta yazılmaz ve önerilmez.
 
