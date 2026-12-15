@@ -1,0 +1,25 @@
+---
+name: ip3-deadline-2026-12-22
+description: "İP3 teslim tarihi 2026-12-22 Salı (İP2 sunumu 2026-12-01'den 3 hafta sonra); takvim ve kayma riski"
+metadata:
+  type: project
+---
+
+Kullanıcı 2026-12-03'te teslimin geçen sunumdan (2026-12-01) 3 hafta sonra olduğunu söyledi: **2026-12-22 Salı**.
+
+**Why:** İP3'te RAG'ın canlı çalışması, v5 eğitimi, 4 yapılandırmalı deney (Y1–Y4), rapor, ayrıca belgede web paneli ve AWS var. Hepsi sığmayabilir.
+**How to apply:** Takvim `docs/v5-veri-plani.md` §9'da (8 Aralık pilot kapısı, 15 Aralık model dondurma). Web paneli ve AWS'nin gerekli olup olmadığı danışmana sorulacak, cevap henüz yok. Kayma olursa baştan söyle. Bkz. [[track-work-packages]], [[advisor-feedback-rag]].
+
+**v5 pilotu (2026-12-03):** iki parquet `training/data_v5_raw/`'da (gitignore), sha256 doğrulandı; 50 kayıt seçildi (`pilot_sample.jsonl`, 36 repo). 36 repo arşivi indi (76 MB, `repos/`, açılmadı), yamaların 50/50'si arşive uyuyor, lisanslar MIT/BSD/Apache. Dönüştürme betiği `training/real_data.py` bitti: 38/50 çevrildi, bağlam getirildi, `training/data_v5_raw/pilot_inceleme.html` hazır. Sıradaki: kullanıcı sayfada 38 kaydı inceleyip `pilot_kararlar.json` verecek; öğretmen model kararı. Kullanıcı 2026-12-03'te kapıyı incelemeden önce kaynak başına %80'e sabitledi (rebench 13/16, smith 18/22), geçen kaynak görülmemiş kayıtlarla yeniden kontrol edilir. Şartlar okundu (plan §4 sonu): Gemini ve Anthropic şartları rakip model geliştirmeyi yasaklıyor, bizim duruma uygulanması belirsiz; öneri Apache-2.0 açık öğretmen (Mistral Small 3.2 24B ya da Qwen3-30B-A3B, denenmedi). Claude'un yazdığı v2–v4 şablonları da aynı soruya giriyor: danışmana sorulacak, karar çıkana kadar Claude yeni şablon yazmasın. Sonraki iş: canlı RAG testi (`RAG_ENABLED=true` satırını kullanıcı açar). SWE-rebench zayıf görünüyor. Ayrıntı: plan §4 'Dönüştürme sonucu'.
+
+**Bekleyen AWS oturumu (13 Aralık'ta kullanıcı "sonra hepsini yapmak için sıraya ekle" dedi):** tek oturumda, makine ~1 saat açık (~0,5 $), kullanıcı makineyi başlatır:
+1. Sunucuya güncel kodu geçir (httpx log düzeltmesi 37942f1).
+2. Paneli aç: sunucuda uzun rastgele `PANEL_TOKEN` üret (ekranda gösterme), HTTPS'ten dene.
+3. Basit CloudWatch alarmı.
+4. Sunum/demo için panelin ve PR yorumlarının ekran görüntüleri.
+15 Ara deneme: makine açıldı, health ok, ama kullanıcı kafedeydi (SSH kuralı ev IP'sinde) → oturum eve ertelendi. Evde önce SSH dene; zaman aşımı olursa ev IPv4'ü değişmiş olabilir, kuralı kullanıcı günceller ("My IP" kullanma). AWS konsolu "Bad request" verirse gizli pencere çözdü.
+Ayrıca bekleyen: `feature/ip3-rag` push'u (kullanıcı 13 Ara "şimdilik bekle" dedi). 15 Ara sayımı: origin/feature/ip3-rag 62db8d2'de, yerelde ondan sonra 22b95aa'dan itibaren 12+ commit yalnızca bu bilgisayarda; `feature/ip3-agent` dalı (6eef194) hiç push edilmedi. Rapor kaynakları `rapor/`'da commit edildi (74ed438); üretilen docx/pdf depoya girmez. Kaynakça 14 Ara internetten doğrulandı.
+
+**Slayt yok, demo videosu bekliyor (14 Ara):** kullanıcı "slayta gerek yok" dedi; slayt önerme. Demo videosu yapılacaklar listesinde, kullanıcı "şimdilik kalsın" dedi (AWS oturumundan sonra uygun olur; kullanıcı söyleyince başla).
+
+**Danışmana e-posta yok (14 Ara):** kullanıcı "danışmana e-posta atmamıza gerek yok" dedi. E-posta taslağını yapılacaklar listesine koyma, önerme.
