@@ -25,3 +25,9 @@ Ayrıca bekleyen: `feature/ip3-rag` push'u (kullanıcı 13 Ara "şimdilik bekle"
 **Danışmana e-posta yok (14 Ara):** kullanıcı "danışmana e-posta atmamıza gerek yok" dedi. E-posta taslağını yapılacaklar listesine koyma, önerme.
 
 **AWS oturumu yapıldı (15 Ara akşamı, evden):** SSH kuralı yeni ev IPv4'üne güncellendi. Kod 1487585 sunucuda, `PANEL_TOKEN` sunucuda üretildi (gösterilmedi), panel HTTPS'te çalışıyor (401/401/200). CloudWatch alarmı `pr-review-bot-durum` + SNS `pr-review-alarm` (e-posta) kuruldu. PR #5 yeniden incelendi: 138 sn, 4/4, 1 tekrar elendi, loglarda token yok. Ekran görüntüleri Claude in Chrome ile alındı (koyu tema), rapora Şekil 2a/2b ve 4 olarak eklendi (36 sayfa, validate geçti). Makine durduruldu. Kalan: gerçek AWS maliyeti (16 Ara'dan sonra Billing → Bills, rapor 6.8'e yazılır), demo videosu (beklemede), push (beklemede). Panel anahtarı için yöntem: `ssh … grep PANEL_TOKEN … | clip`, kullanıcı yapıştırır; Claude anahtarı kutuya yazmaz. Konsol "Bad request" → aws.amazon.com alt alan çerezlerini sil.
+
+**Push yapıldı (15 Ara akşamı, kullanıcı "push et"):** feature/ip3-rag 62db8d2..bc7f08d ve feature/ip3-agent (yeni dal) GitHub'da. Ana dala birleştirme yok.
+
+**16 Ara planı (kullanıcı 15 Ara akşamı):** (1) gerçek AWS maliyetine Billing → Bills'te bakılır, rapor 6.8'e yazılır, CLAUDE.md'deki push notuyla aynı commit'te gönderilir; (2) demo videosunu Claude çeker. Kayıt aracı: OBS kurulu, Python OpenCV var, ffmpeg yok; akış ve kurallar CLAUDE.md 'Bekleyenler' 2. maddede.
+
+**16 Ara:** Gerçek AWS maliyeti Bills'te 2,81 $ (Aralık, tahmini; EC2 1,86 $), rapor 6.8'e yazıldı. Kalan: demo videosu (Claude çekecek).

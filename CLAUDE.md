@@ -33,7 +33,7 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
   - Ajan deneyi: `docs/ajan-deneyi.md`, yalnızca `feature/ip3-agent` dalında. Sonuç: kurala göre eklenmedi.
 - **Testler:** `.venv\Scripts\python -m pytest`. GitHub Actions: `.github/workflows/testler.yml`.
 
-## Güncel durum (15 Aralık 2026 akşamı)
+## Güncel durum (16 Aralık 2026)
 
 **Bitenler:**
 - RAG
@@ -49,21 +49,25 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
   - CloudWatch alarmı `pr-review-bot-durum` kuruldu (StatusCheckFailed, 3×1 dk). SNS konusu `pr-review-alarm`, kullanıcının e-postasına bağlı.
   - PR #5 yeniden incelendi: 138 sn, 4/4 hata doğru satırda, 1 tekrar bulgu elendi. Token loglama yine "okunabilirlik" kategorisinde yazıldı. Loglarda token/indirme adresi yok.
   - Makine kullanıcı tarafından durduruldu.
+- **Push (15 Aralık akşamı, kullanıcı onayıyla):** `feature/ip3-rag` (bc7f08d'ye kadar) ve `feature/ip3-agent` GitHub'a gönderildi. Ana dala birleştirme yapılmadı.
 - **Rapor güncellemesi:**
   - Şekil 2a/2b (panel) ve Şekil 4 (PR yorumu) eklendi: `rapor/sekil_panel_liste.png`, `sekil_panel_ayrinti.png`, `sekil_pr_yorum.png`. Görüntüler koyu temada.
   - 6.7'ye 15 Aralık testi, 5.7'ye CloudWatch alarmı eklendi.
   - `build.py`'ye şekil genişliği eklendi: `[[FIG:dosya|başlık|yüzde]]`.
+- **Gerçek AWS maliyeti (16 Aralık):** Bills sayfasına göre Aralık toplamı 2,81 $ (tahmini; EC2 1,86 $, us-east-1 2,34 $, kalan 0,47 $ büyük ihtimalle KDV). Rapor 6.8'e yazıldı. Proje başındaki tahmin 15–25 $ idi.
   - Panel görüntüsü için anahtarı kullanıcı panosundan kendisi yapıştırdı. Claude anahtar girmez; anahtar `ssh … | clip` ile panoya konur.
 
 **Bekleyenler (sırasıyla):**
 
-1. **Gerçek AWS maliyeti.** Faturalama verisi yaklaşık bir gün gecikmeli. 16 Aralık'tan sonra kullanıcı Billing → Bills'te Aralık toplamına bakar. Bu rakam rapor 6.8'deki tahminin ("15–25 $") yanına yazılır, sonra rapor yeniden üretilir.
-2. **Demo videosu.** Kullanıcı "şimdilik kalsın" dedi; o söyleyince başla. Makine açık olmalı. İlk inceleme yavaş olduğu için önce bir ısınma PR'ı açılmalı.
-3. **Push.** Kullanıcı "şimdilik bekle" dedi; onay gelmeden push yapılmaz.
-   - `origin/feature/ip3-rag` hâlâ 62db8d2'de. Yerelde 12'den fazla commit yalnızca bu bilgisayarda duruyor.
-   - `feature/ip3-agent` dalı (6eef194) hiç push edilmedi.
-4. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
-5. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
+1. **Demo videosu: 16 Aralık'ta, çekimi Claude yapacak (kullanıcı 15 Ara akşamı istedi).**
+   - Makineyi kullanıcı açar (~1 saat, ~0,5 $). İlk inceleme yavaş olduğu için önce bir ısınma incelemesi yapılır (PR #5 kapat/aç).
+   - Önerilen akış: PR'ın diff'i → PR açılışı/yeniden açılışı → botun özet ve satır içi yorumları → panelde liste ve ayrıntı.
+   - Panel girişinde anahtarı kullanıcı panodan yapıştırır; videoda anahtar görünmemeli (kutu parola tipinde).
+   - Görüntüde AWS konsolu, hesap numarası, `.env` ya da token olmamalı.
+   - Kayıt aracı: bilgisayarda OBS Studio kurulu (`C:\Program Files\obs-studio`) ve Python'da OpenCV 4.10 var; ffmpeg yok. Hangisiyle kaydedileceği o gün kullanıcıyla netleşir. Kurulum ya da indirme gerekirse önce onay alınır.
+   - Tarayıcı: Claude in Chrome (kullanıcının GitHub oturumu orada açık). Uygulamanın kendi tarayıcısında GitHub oturumu yok.
+2. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
+3. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
 
 **Bir sonraki AWS oturumunda:** önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiştir; kullanıcı port 22 kuralını günceller. "My IP" kullanılmaz; IPv4 /32 elle yazılır. Güncel IPv4: `curl -4 -s https://checkip.amazonaws.com`. AWS konsolu "Bad request" verirse tarayıcıda `aws.amazon.com` alt alanlarının çerezleri silinir; `amazon.com` silinmez.
 

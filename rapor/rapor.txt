@@ -526,7 +526,7 @@ Sistem AWS'deki sunucuda, `gpt-oss:20b` ve RAG açık olarak canlı bir PR ile d
 
 ## 6.8. Maliyet
 
-- **Yerel model (AWS):** g4dn.xlarge saatlik 0,526 $'dır. Sunucu kapalıyken yalnızca disk ve sabit IP ücreti ödenir. Sunucu yalnızca çalışma saatlerinde açık tutulduğu için proje sonuna kadarki toplam maliyetin 15–25 $ arasında kalması beklenmektedir (tahmin). PR başına ek ücret yoktur.
+- **Yerel model (AWS):** g4dn.xlarge saatlik 0,526 $'dır. Sunucu kapalıyken yalnızca disk ve sabit IP ücreti ödenir. Sunucu yalnızca kurulum, test ve ekran görüntüsü oturumlarında açılmıştır. AWS faturasına göre 16 Aralık 2026 itibarıyla Aralık ayının (sunucunun kurulduğu 11 Aralık'tan bu yana) tahmini toplamı 2,81 $'dır; bunun 1,86 $'ı EC2 ücretidir. Proje başında yapılan 15–25 $'lık tahmin, sunucunun her gün birkaç saat açık kalacağı varsayımına dayanıyordu; gerçek kullanım daha az olduğu için maliyet de beklenenin çok altında kalmıştır. PR başına ek ücret yoktur.
 - **API modeli (Gemini):** Ölçüm ücretsiz katmanda yapılmıştır. Ücretsiz katmanda model başına günde yaklaşık 20 istek sınırı vardır ve gönderilen içerik Google tarafından ürün geliştirmede kullanılabilir. Ücretli katmanda içerik bu amaçla kullanılmaz; Aralık 2026 fiyatlarıyla PR başına maliyetin en fazla yaklaşık 0,006 $ olacağı tahmin edilmektedir. Fiyat sayfasına göre bu fiyatlar 1 Ocak 2027'de iki katına çıkacağından, o tarihten sonra üst tahmin yaklaşık 0,012 $'dır.
 
 TABLO: Ücretli katmanda PR başına maliyet hesabı (Gemini, RAG'lı)
