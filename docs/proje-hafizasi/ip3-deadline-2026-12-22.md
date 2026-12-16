@@ -35,3 +35,5 @@ Ayrıca bekleyen: `feature/ip3-rag` push'u (kullanıcı 13 Ara "şimdilik bekle"
 **Demo videosu çekildi (16 Ara sabah):** 'Demo Videosu.mp4' proje kökünde (2:52, altyazılı, Claude işaretleri kırpıldı; kırpılmamışı da var). Çekimdeki inceleme 34,9 sn, 7 yorum (4/4 + 3 ek uyarı). Resmi İP3 maddelerinin hepsi tamam.
 
 **Demo videosu v2 (16 Ara):** kullanıcı istedi: beklemeler kesildi, yeni altyazı kutusu, kısık sentez fon müziği → 'Demo Videosu v2.mp4' (1:23, 1080p). İlk sürüm de duruyor.
+
+**Rapor (16 Ara):** 1. bölümdeki 'kendi sunucumuzda' → 'projenin kendi sunucusunda' düzeltildi. Geriye yalnızca isteğe bağlı açık tema ekran görüntüleri kaldı.

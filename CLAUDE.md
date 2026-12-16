@@ -69,10 +69,11 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
     - Ses, Windows'un MediaComposition API'siyle eklendi; ffmpeg gerekmedi.
     - Betikler scratchpad'de: `video/v2/kurgu.py`, `muzik.py`, `birlestir.ps1`.
 
+- **Rapor 1. bölüm (16 Aralık):** "kendi sunucumuzda" ifadesi "projenin kendi sunucusunda" yapıldı (raporun geri kalanı edilgen anlatımlı; birinci çoğul şahıs kalmadı). Rapor 36 sayfa, doğrulama geçti.
+
 **Bekleyenler (sırasıyla):**
 
-1. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
-2. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
+1. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
 
 **Bir sonraki AWS oturumunda:** önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiştir; kullanıcı port 22 kuralını günceller. "My IP" kullanılmaz; IPv4 /32 elle yazılır. Güncel IPv4: `curl -4 -s https://checkip.amazonaws.com`. AWS konsolu "Bad request" verirse tarayıcıda `aws.amazon.com` alt alanlarının çerezleri silinir; `amazon.com` silinmez.
 
