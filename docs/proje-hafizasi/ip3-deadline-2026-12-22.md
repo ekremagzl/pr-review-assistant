@@ -20,7 +20,7 @@ Kullanıcı 2026-12-03'te teslimin geçen sunumdan (2026-12-01) 3 hafta sonra ol
 15 Ara deneme: makine açıldı, health ok, ama kullanıcı kafedeydi (SSH kuralı ev IP'sinde) → oturum eve ertelendi. Evde önce SSH dene; zaman aşımı olursa ev IPv4'ü değişmiş olabilir, kuralı kullanıcı günceller ("My IP" kullanma). AWS konsolu "Bad request" verirse gizli pencere çözdü.
 Ayrıca bekleyen: `feature/ip3-rag` push'u (kullanıcı 13 Ara "şimdilik bekle" dedi). 15 Ara sayımı: origin/feature/ip3-rag 62db8d2'de, yerelde ondan sonra 22b95aa'dan itibaren 12+ commit yalnızca bu bilgisayarda; `feature/ip3-agent` dalı (6eef194) hiç push edilmedi. Rapor kaynakları `rapor/`'da commit edildi (74ed438); üretilen docx/pdf depoya girmez. Kaynakça 14 Ara internetten doğrulandı.
 
-**Slayt yok, demo videosu bekliyor (14 Ara):** kullanıcı "slayta gerek yok" dedi; slayt önerme. Demo videosu yapılacaklar listesinde, kullanıcı "şimdilik kalsın" dedi (AWS oturumundan sonra uygun olur; kullanıcı söyleyince başla).
+**Slayt (14 Ara → 16 Ara):** 14 Ara kullanıcı "slayta gerek yok" demişti; 16 Ara kendisi istedi → `Bitirme Sunumu.pptx` (13 slayt, staj sunumu stilinde) hazırlandı. Başka slayt işi önerme. Demo videosu yapılacaklar listesinde, kullanıcı "şimdilik kalsın" dedi (AWS oturumundan sonra uygun olur; kullanıcı söyleyince başla).
 
 **Danışmana e-posta yok (14 Ara):** kullanıcı "danışmana e-posta atmamıza gerek yok" dedi. E-posta taslağını yapılacaklar listesine koyma, önerme.
 

@@ -77,7 +77,12 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
 
 **Bir sonraki AWS oturumunda:** önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiştir; kullanıcı port 22 kuralını günceller. "My IP" kullanılmaz; IPv4 /32 elle yazılır. Güncel IPv4: `curl -4 -s https://checkip.amazonaws.com`. AWS konsolu "Bad request" verirse tarayıcıda `aws.amazon.com` alt alanlarının çerezleri silinir; `amazon.com` silinmez.
 
-**Yapılmayacaklar:** slayt hazırlanmaz ve önerilmez. Danışmana e-posta yazılmaz ve önerilmez.
+**Sunum slaytları (16 Aralık, kullanıcı istedi):** `Bitirme Sunumu.pptx` proje kökünde, depoda değil. 13 slayt, konuşma notları içinde.
+- Tasarım, kullanıcının beğendiği staj sunumundan (`C:\Users\ThinkPad\Desktop\Staj_Sunumu.pptx`) alındı: aynı tema, arka planlar, etiketler ve ikon stili.
+- python-pptx ile üretildi; betik scratchpad'de (`slayt/yap.py`). İkonlar Windows'un Segoe Fluent Icons yazı tipinden çizildi.
+- Sayılar rapordan alındı.
+
+**Yapılmayacaklar:** danışmana e-posta yazılmaz ve önerilmez. Kullanıcı sormadan başka slayt ya da sunum işi önerilmez.
 
 ## AWS bilgileri
 
@@ -153,6 +158,7 @@ powershell -File rapor\word_guncelle.ps1 "<tam yol>\Bitirme Projesi Raporu.docx"
 
 - **Gizli dosyalar:** `.env`, `keys/*.pem`, `~/.ssh/pr-review-key.pem`.
 - **Rapor dosyaları:** `Bitirme Projesi Örnek.docx` (raporun şablonu, `build.py` buna ihtiyaç duyar) ve üretilen `Bitirme Projesi Raporu.docx` / `.pdf`.
+- **Sunum:** `Bitirme Sunumu.pptx` (proje kökü).
 - **Demo videoları:** `Demo Videosu v2.mp4` (güncel), `Demo Videosu.mp4`, `Demo Videosu (kırpılmamış).mp4` (proje kökü).
 - **Kişisel notlar:** `docs/sunum-notlari.md`, `docs/ip2-teknik-soru-cevap.pdf`.
 - **Eğitim verileri ve indirilen depolar:** `training/data_v*/` (gitignore'da).
