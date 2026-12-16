@@ -31,3 +31,7 @@ Ayrıca bekleyen: `feature/ip3-rag` push'u (kullanıcı 13 Ara "şimdilik bekle"
 **16 Ara planı (kullanıcı 15 Ara akşamı):** (1) gerçek AWS maliyetine Billing → Bills'te bakılır, rapor 6.8'e yazılır, CLAUDE.md'deki push notuyla aynı commit'te gönderilir; (2) demo videosunu Claude çeker. Kayıt aracı: OBS kurulu, Python OpenCV var, ffmpeg yok; akış ve kurallar CLAUDE.md 'Bekleyenler' 2. maddede.
 
 **16 Ara:** Gerçek AWS maliyeti Bills'te 2,81 $ (Aralık, tahmini; EC2 1,86 $), rapor 6.8'e yazıldı. Kalan: demo videosu (Claude çekecek).
+
+**Demo videosu çekildi (16 Ara sabah):** 'Demo Videosu.mp4' proje kökünde (2:52, altyazılı, Claude işaretleri kırpıldı; kırpılmamışı da var). Çekimdeki inceleme 34,9 sn, 7 yorum (4/4 + 3 ek uyarı). Resmi İP3 maddelerinin hepsi tamam.
+
+**Demo videosu v2 (16 Ara):** kullanıcı istedi: beklemeler kesildi, yeni altyazı kutusu, kısık sentez fon müziği → 'Demo Videosu v2.mp4' (1:23, 1080p). İlk sürüm de duruyor.

@@ -57,17 +57,22 @@ Ayrıntılı proje hafızası (kararlar, ölçüm sonuçları, danışman geri b
 - **Gerçek AWS maliyeti (16 Aralık):** Bills sayfasına göre Aralık toplamı 2,81 $ (tahmini; EC2 1,86 $, us-east-1 2,34 $, kalan 0,47 $ büyük ihtimalle KDV). Rapor 6.8'e yazıldı. Proje başındaki tahmin 15–25 $ idi.
   - Panel görüntüsü için anahtarı kullanıcı panosundan kendisi yapıştırdı. Claude anahtar girmez; anahtar `ssh … | clip` ile panoya konur.
 
+- **Demo videosu (16 Aralık sabahı, Claude çekti):** `Demo Videosu.mp4` (2:52, 1478×838, H.264, Türkçe altyazılı; Claude in Chrome işaretleri kırpıldı) ve `Demo Videosu (kırpılmamış).mp4` proje kökünde, depoda değil.
+  - Akış: açılış kartı → `reminders.py` → PR #5 kapat/aç → 8x bekleme → özet ve satır içi yorumlar → panel listesi ve ayrıntısı → kapanış kartı (dörtlü deney sonuçları, 2,81 $).
+  - Bu çekimdeki inceleme: 34,9 sn, 9 bulgu → 7 yorum (4 gerçek hatanın 4'ü + 3 ek uyarı), 2 bulgu doğrulamada elendi. Isınma incelemesi 162,6 sn.
+  - Kayıt betiği ve kartlar: oturum scratchpad'inde (`video/kaydedici.py`, PIL ImageGrab + OpenCV; H.264 Windows Media Foundation ile yazılıyor).
+  - **v2 (kullanıcının isteğiyle):** `Demo Videosu v2.mp4` (1:23, 1920×1080, 30 fps). Değişiklikler:
+    - Uzun beklemeler yalnızca durağan anlardan kesildi.
+    - Eski incelemenin göründüğü 65,6–72,8. saniyeler atıldı.
+    - Altyazılar "1/8 etiket + metin" biçiminde, ortalanmış ve yuvarlak köşeli kutu olarak yeniden çizildi.
+    - Arkaya sentezle üretilmiş, telifsiz, çok kısık fon müziği eklendi (ortalama -27 dBFS).
+    - Ses, Windows'un MediaComposition API'siyle eklendi; ffmpeg gerekmedi.
+    - Betikler scratchpad'de: `video/v2/kurgu.py`, `muzik.py`, `birlestir.ps1`.
+
 **Bekleyenler (sırasıyla):**
 
-1. **Demo videosu: 16 Aralık'ta, çekimi Claude yapacak (kullanıcı 15 Ara akşamı istedi).**
-   - Makineyi kullanıcı açar (~1 saat, ~0,5 $). İlk inceleme yavaş olduğu için önce bir ısınma incelemesi yapılır (PR #5 kapat/aç).
-   - Önerilen akış: PR'ın diff'i → PR açılışı/yeniden açılışı → botun özet ve satır içi yorumları → panelde liste ve ayrıntı.
-   - Panel girişinde anahtarı kullanıcı panodan yapıştırır; videoda anahtar görünmemeli (kutu parola tipinde).
-   - Görüntüde AWS konsolu, hesap numarası, `.env` ya da token olmamalı.
-   - Kayıt aracı: bilgisayarda OBS Studio kurulu (`C:\Program Files\obs-studio`) ve Python'da OpenCV 4.10 var; ffmpeg yok. Hangisiyle kaydedileceği o gün kullanıcıyla netleşir. Kurulum ya da indirme gerekirse önce onay alınır.
-   - Tarayıcı: Claude in Chrome (kullanıcının GitHub oturumu orada açık). Uygulamanın kendi tarayıcısında GitHub oturumu yok.
-2. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
-3. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
+1. `rapor/rapor.txt` 1. bölümdeki "kendi sunucumuzda" ifadesi: kullanıcı "şimdilik kalsın" dedi.
+2. **İsteğe bağlı:** ekran görüntüleri açık temada yeniden çekilebilir. Bunun için makine açık olmalı; kullanıcı isterse yapılır.
 
 **Bir sonraki AWS oturumunda:** önce SSH'yi dene. Zaman aşımı olursa ev IPv4'ü değişmiştir; kullanıcı port 22 kuralını günceller. "My IP" kullanılmaz; IPv4 /32 elle yazılır. Güncel IPv4: `curl -4 -s https://checkip.amazonaws.com`. AWS konsolu "Bad request" verirse tarayıcıda `aws.amazon.com` alt alanlarının çerezleri silinir; `amazon.com` silinmez.
 
@@ -147,6 +152,7 @@ powershell -File rapor\word_guncelle.ps1 "<tam yol>\Bitirme Projesi Raporu.docx"
 
 - **Gizli dosyalar:** `.env`, `keys/*.pem`, `~/.ssh/pr-review-key.pem`.
 - **Rapor dosyaları:** `Bitirme Projesi Örnek.docx` (raporun şablonu, `build.py` buna ihtiyaç duyar) ve üretilen `Bitirme Projesi Raporu.docx` / `.pdf`.
+- **Demo videoları:** `Demo Videosu v2.mp4` (güncel), `Demo Videosu.mp4`, `Demo Videosu (kırpılmamış).mp4` (proje kökü).
 - **Kişisel notlar:** `docs/sunum-notlari.md`, `docs/ip2-teknik-soru-cevap.pdf`.
 - **Eğitim verileri ve indirilen depolar:** `training/data_v*/` (gitignore'da).
 - **Eski Claude oturum kayıtları:** `C:\Users\ThinkPad\.claude\projects\C--Users-ThinkPad-Desktop-pr-review-assistant\*.jsonl`. Bir ayrıntı burada ya da `docs/proje-hafizasi/` içinde yoksa bu kayıtlarda aranabilir.
